@@ -101,7 +101,10 @@ the same sherpa-onnx release, and NVIDIA's Nemotron-3-Diarization from Hugging F
 
 Every file is pinned in `app/config.toml` by URL (at a fixed revision), size and SHA-256. A download
 resumes after a dropped connection (HTTP range requests) and only becomes the real file once the size
-and checksum match. Files can be deleted again from the same screen. The nine hosted services (ElevenLabs,
+and checksum match. When the file at the URL isn't the pinned size, it has changed there, and the download
+stops with a message that says so, since trying again can't help
+([#149](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/149)). Files can be deleted again from the same
+screen. The nine hosted services (ElevenLabs,
 Google, Deepgram, AssemblyAI, Microsoft Azure, Speechmatics, OpenAI, Groq and Mistral) need no download, only an
 API key.
 
@@ -229,7 +232,8 @@ for you…"* in 16 s.
 
 On the Linux test laptop:
 - The unit tests: the app's API, the hosted-service parsers, downloads (resume, a server that ignores
-  ranges, a checksum mismatch, cancel), paths, the worker command and the forced-alignment path.
+  ranges, a checksum mismatch, a file that changed at its source, cancel), paths, the worker command and the
+  forced-alignment path.
 - The desktop build: `--self-test` passes, and it transcribed the public demo clip with Cohere (51 s)
   and whisper-medium (65 s), with 7 speakers told apart by voice, the same results as from source.
 - A real model download (the 40 MB voiceprint model) through the build, with its checksum. Every

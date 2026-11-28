@@ -60,7 +60,7 @@ agrees best. `bench/compare_voiceprints.py` relabels the same Whisper words
 | Voiceprint model | Size | Wrong speaker, true count given | Wrong speaker, count estimated (`--speakers 0`) | Count estimated right |
 |---|---|---|---|---|
 | TitaNet-small (default) | 40 MB | 11.7% | 10.2% | 5 of 6 |
-| 3D-Speaker CAM++ (Chinese and English) | 28 MB | 11.7% | 10.9% | 4 of 6 |
+| 3D-Speaker CAM++ (Chinese and English) | 28 MB | 12.2% | 10.7% | 4 of 6 |
 | TitaNet-large | 101 MB | 12.2% | 10.0% | 5 of 6 |
 | WeSpeaker ResNet34 (the first default) | 26 MB | 25.7% | 22.9% | 2 of 6 |
 | WeSpeaker ResNet152 | 79 MB | 36.9% | 29.9% | 3 of 6 |
@@ -91,7 +91,10 @@ speakers than were present (2 of 5 with TitaNet-small, 3 with TitaNet-large) and
 than clustering into the true 5 (21.6% against 38.4%, and 16.0% against 41.0%). So on larger
 meetings `--speakers 0` is a reasonable choice even when the headcount is known. The other models
 also missed on 2–3-person excerpts, and not always by finding too few: CAM++ found 3 speakers for 2
-people on one excerpt and scored worse there (19.0% against 17.0% with the true count).
+people on one excerpt and scored no better there (16.9% against 16.8% with the true count). CAM++ is
+scored with the file that sherpa-onnx published on 19 November 2026, whose voiceprints no longer change with
+the length of the audio ([#149](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/149)). On every set,
+the scores of the file before it differ from these by half a point at most.
 
 ## NVIDIA Nemotron-3-Diarization
 
@@ -203,7 +206,7 @@ in the balanced power mode, on 29 October 2026.
 |---|---|---|---|---|---|---|
 | TitaNet-small voiceprints (default) | 2.5% | 13.4% | 9.8% / 2.3% / 1.3% | 11.3% | 38 of 38 | 8 |
 | TitaNet-large voiceprints | 2.5% | 13.4% | 9.8% / 2.3% / 1.3% | 11.3% | 38 of 38 | 19 |
-| 3D-Speaker CAM++ voiceprints | 2.6% | 13.5% | 9.8% / 2.3% / 1.3% | 11.3% | 38 of 38 | 11 |
+| 3D-Speaker CAM++ voiceprints | 2.5% | 13.4% | 9.8% / 2.3% / 1.3% | 11.3% | 38 of 38 | 11 |
 | Nemotron, one speaker at a time (as the app) | 2.2% | 21.4% | 18.6% / 1.9% / 0.9% | 19.2% | 29 of 38 | 29 |
 | Nemotron, overlaps included | | 21.6% | 18.7% / 2.0% / 0.9% | 19.4% | 29 of 38 | 29 |
 
@@ -230,7 +233,7 @@ interviewee. ArzEn marks no overlap, so it can't show what Nemotron's overlap is
 |---|---|---|---|---|---|---|
 | TitaNet-small voiceprints (default) | 5.3% | 29.3% | 24.4% / 1.7% / 3.2% | 55.6% | 15 of 16 | 6 |
 | TitaNet-large voiceprints | 4.2% | 28.5% | 24.4% / 1.7% / 2.4% | 55.6% | 15 of 16 | 15 |
-| 3D-Speaker CAM++ voiceprints | 4.8% | 29.0% | 24.4% / 1.7% / 2.9% | 55.6% | 14 of 16 | 9 |
+| 3D-Speaker CAM++ voiceprints | 4.9% | 29.1% | 24.4% / 1.7% / 3.0% | 55.6% | 14 of 16 | 9 |
 | Nemotron, one speaker at a time (as the app) | 2.3% | 31.6% | 30.5% / 0.6% / 0.5% | 58.4% | 14 of 16 | 34 |
 | Nemotron, overlaps included | | 26.0% | 24.0% / 1.2% / 0.7% | 34.6% | 14 of 16 | 34 |
 
@@ -280,7 +283,7 @@ mostly four people, with much overlap). They agree on these points:
   overlaps kept it has the lowest DER (26.0%, against 28.5–29.3%). The app does not use this yet:
   every word gets one speaker.
 - DER ranks the models differently. As the app uses it, Nemotron hears no one in more of the speech
-  than Silero VAD does, so its DER is the highest on both public sets (21.4% against 13.4–13.5% on
+  than Silero VAD does, so its DER is the highest on both public sets (21.4% against 13.4% on
   ArzEn, 31.6% against 28.5–29.3% on AMI). The app still gives every word there a speaker, which is
   why the wrong-speaker share is closer to what a reader of the transcript sees.
 - Its count of the people was right on all six excerpts but less often on the public sets: 29 of 38

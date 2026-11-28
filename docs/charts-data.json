@@ -39,7 +39,7 @@
   "columns": ["size_mb", "wrong_speaker_true_count", "wrong_speaker_estimated_count", "count_right", "excerpts"],
   "rows": {
    "TitaNet-small (default)": [40, 11.7, 10.2, 5, 6],
-   "3D-Speaker CAM++ (Chinese and English)": [28, 11.7, 10.9, 4, 6],
+   "3D-Speaker CAM++ (Chinese and English)": [28, 12.2, 10.7, 4, 6],
    "TitaNet-large": [101, 12.2, 10.0, 5, 6],
    "WeSpeaker ResNet34 (the first default)": [26, 25.7, 22.9, 2, 6],
    "WeSpeaker ResNet152": [79, 36.9, 29.9, 3, 6]

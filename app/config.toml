@@ -91,8 +91,10 @@ path = "models/diarization/3dspeaker_speech_campplus_sv_zh_en_16k-common_advance
 [[local.speaker_models.files]]
 url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
 path = "models/diarization/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
-size = 28281164
-sha256 = "aa3cfc16963a10586a9393f5035d6d6b57e98d358b347f80c2a30bf4f00ceba2"
+# The file of 19 November 2026 (k2-fsa/sherpa-onnx#4237): the earlier one, 28281164 bytes, gave voiceprints that
+# depended on the length of the audio under onnxruntime 1.28 and older, which sherpa-onnx 2.0 bundles (#149).
+size = 28281165
+sha256 = "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"
 
 [[local.speaker_models]]
 id = "nemotron-3-diarization"
