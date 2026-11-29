@@ -75,13 +75,13 @@ the exact name first after the VLC test; the issue set the other rules:
   at its start or end. The title (or a recording's or course's name) is cut at 150 bytes in UTF-8 and the model at 50,
   between two characters, so that a name with a version number and `-99` stays under the 255 bytes that file systems
   allow. A name that Windows reserves for a device (`CON`, `NUL`, `COM1`…, with ASCII or superscript digits), alone
-  or before a dot, gets `_` after the reserved part: `CON_`, `Con_. Law 101`. The page names a file before it fetches it, with the same rules
+  or before spaces and a dot, gets `_` after the reserved part: `CON_`, `Con_. Law 101`, `CON_ .x`. The page names a file before it fetches it, with the same rules
   (`app.js exportStem`), and a browser test checks that both give the same names.
 - Beside the recordings: *Into a folder* (the desktop's `export_folder`, and Chrome and Edge, which get the files
   from `POST /api/export` with `"as": "files"`) writes a folder course's transcripts flat, with no subfolder and no
   number, when the export's lectures are of one folder course; lectures of two or more keep the courses' subfolders
   and numbers, so that two courses don't mix in one folder. Each has its recording's name (the job's `source_name`, not the title, which the user may change), up to
-  250 bytes, and the format's extension: `Lecture 1.srt`. When that name is in the folder, the file has the model too,
+  249 bytes, and the format's extension: `Lecture 1.srt`. When that name is in the folder, the file has the model too,
   `Lecture 1 (<model>).srt`; when another file of the same export has it (a transcript of the same recording by another
   model), it has the model at once. Other courses keep the subfolder and the numbers, and a zip keeps them for every
   course.

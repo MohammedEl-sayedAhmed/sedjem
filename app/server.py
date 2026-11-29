@@ -409,9 +409,9 @@ def attachment(stem, ext, lead=""):
         name_ascii = f"transcript{stem[len(lead):]}.{ext}"
     else:
         name_ascii = name
-    name_ascii = " ".join(re.sub(r"[^A-Za-z0-9._()-]", " ", name_ascii).split())
-    if not re.search(r"[A-Za-z0-9]", name_ascii.removesuffix(f".{ext}")):
-        name_ascii = f"transcript.{ext}"
+    # (no dot at its start, which would hide the file, and no dot or space at its end, which Windows drops)
+    plain = " ".join(re.sub(r"[^A-Za-z0-9._()-]", " ", name_ascii.removesuffix(f".{ext}")).split()).strip(" .")
+    name_ascii = f"{plain}.{ext}" if re.search(r"[A-Za-z0-9]", plain) else f"transcript.{ext}"
     return f'attachment; filename="{name_ascii}"; filename*=UTF-8\'\'{urllib.parse.quote(name)}'
 
 

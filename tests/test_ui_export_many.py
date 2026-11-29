@@ -152,7 +152,8 @@ class ExportMany(UiTestCase):
             ("  a\tb\u00a0c\ufeffd\u0085e ", "", "hosted"), ("con", "M", "local"), ("ب" * 100, "م" * 40, "local"),
             ("ab" + "😀" * 80, "😀" * 20, "local"), ("a" * 148 + " .x", "M", "local"), ("", None, "local"),
             ("Captions", "YouTube captions (made by people)", "captions"), ("Con. Law 101", "M", "local"),
-            ("com١", "M", "local"), ("COM¹", "M", "local"), ("NUL.tar.gz", None, "local"))]
+            ("com١", "M", "local"), ("COM¹", "M", "local"), ("NUL.tar.gz", None, "local"), ("CON .x", "M", "local"),
+            ("Aux . notes", "M", "local"))]
         got = self.page.evaluate("""(jobs) => jobs.map((j) => [exportStem(j), exportStem(j, "v2"),
             fileSafe(fileName(j.title)), fileName(j.title, 7)])""", jobs)
         want = [[exports.stem(j), exports.stem(j, tag="v2"), exports.safe(exports.clean(j["title"])),

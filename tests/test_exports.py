@@ -152,8 +152,10 @@ class Files(unittest.TestCase):
         (path, _, other), = exports.files(exports.chosen(self.store, [a]), "json", beside=True)
         self.assertEqual(path, own + ".json", "the exact name, under 255 bytes with the extension")
         self.assertEqual(other, "ب" * 75 + f"{M}.json", "the other name is cut as a title is")
-        self.assertEqual(exports.recording({"course": {"local": "folder"}, "source_name": "ب" * 130 + ".mp4"}), "ب" * 125,
-                         "at most 250 bytes")
+        self.assertEqual(exports.recording({"course": {"local": "folder"}, "source_name": "ب" * 130 + ".mp4"}), "ب" * 124,
+                         "at most 249 bytes")
+        longest = exports.safe(exports.recording({"course": {"local": "folder"}, "source_name": "con." + "a" * 300 + ".mp4"}))
+        self.assertEqual(len(f"{longest}.json".encode()), 255, "with the _ of a reserved name: still within 255 bytes")
 
     def test_a_folder_course_lecture_whose_recording_name_is_not_kept_has_its_title(self):
         a = self.folder_course("20261021-100000-b001", "Week 1", "", 1)
@@ -187,14 +189,16 @@ class Files(unittest.TestCase):
         self.assertEqual(exports.stem({"title": "con", "model_title": "M"}), "con_ (M)", "a name Windows reserves")
         self.assertEqual(exports.stem({"title": "Con. Law 101", "model_title": "Whisper"}), "Con_. Law 101 (Whisper)",
                          "before a dot it is the device too: _ goes after the reserved part")
-        self.assertEqual([exports.safe(n) for n in ("NUL.tar.gz", "lpt9", "COM¹", "com١", "Console", "con 1")],
-                         ["NUL_.tar.gz", "lpt9_", "COM¹_", "com١", "Console", "con 1"],
+        self.assertEqual([exports.safe(n) for n in ("NUL.tar.gz", "lpt9", "COM¹", "com١", "Console", "con 1", "CON .x",
+                                                     "Aux . notes")],
+                         ["NUL_.tar.gz", "lpt9_", "COM¹_", "com١", "Console", "con 1", "CON_ .x", "Aux_ . notes"],
                          "ASCII and superscript digits only, as Windows has, and as the page's pattern")
 
     def test_the_ascii_name_of_a_download_is_never_empty(self):
         self.assertIn('filename="transcript.zip"', attachment("محاضرات الفصل", "zip"), "a course in Arabic letters")
         self.assertIn('filename="transcript (Whisper).srt"', attachment("درس (Whisper)", "srt", "درس"))
         self.assertIn('filename="Week 1.zip"', attachment("Week 1", "zip"))
+        self.assertIn('filename="2.zip"', attachment("دورة.2", "zip"), "no dot at the start: that would hide the file")
 
     def test_the_folder_of_the_recordings(self):
         a = self.folder_course("20261021-100000-b001", "One", "Lecture 1.mp4", 1)

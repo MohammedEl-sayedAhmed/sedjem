@@ -238,8 +238,9 @@ const fileName = (text, limit = 150) => {
   while (utf8.encode(chars.join("")).length > limit) chars.pop();
   return chars.join("").replace(/[ .]+$/, "");
 };
-// a name Windows reserves for a device, alone or before a dot ("Con. Law 101"), gets _ after the reserved part
-const fileSafe = (name) => (/^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i.test(name) ? name.replace(/^[^.]*/, (h) => `${h}_`) : name);
+// a name Windows reserves for a device, alone or before spaces and a dot ("Con. Law 101", "CON .x"), gets _ after
+// the reserved part
+const fileSafe = (name) => name.replace(/^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])( *(?:\..*)?)$/i, "$1_$2");
 function exportStem(j, tag = "") {
   const model = j.kind === "captions" ? "YouTube captions" : fileName(j.model_title || j.model, 50);
   return `${fileSafe(fileName(j.title) || "transcript")}${tag ? ` ${tag}` : ""}${model ? ` (${model})` : ""}`;

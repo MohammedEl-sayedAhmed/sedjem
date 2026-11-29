@@ -29,11 +29,12 @@ FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')  # what Windows refuses in 
 SPACES = re.compile(r"[\s﻿]+")  # (the page's \s has ﻿ and not \x85: both are spaces here and there)
 MAX_NAME = 150   # bytes (UTF-8) of a title, a recording's name or a course's in a file's name: with the model, the
 MAX_MODEL = 50   # version and -2, a name stays under the 255 bytes that file systems allow
-MAX_EXACT = 250  # bytes of a recording's exact name: a subtitle file's whole name, ".json" too, stays under 255
+MAX_EXACT = 249  # bytes of a recording's exact name: with the _ of a reserved name and ".json", within 255
 CAPTIONS = "YouTube captions"  # the model of a transcript made from YouTube's captions (app/youtube.py CAPTIONS_TITLE)
-# The names Windows reserves for devices, alone or before a dot ("NUL.txt" and "Con. Law" are the devices too); only
+# The names Windows reserves for devices, alone or before spaces and a dot ("NUL.txt", "Con. Law" and "CON .x" are the
+# devices too, as Windows drops the spaces before the dot); only
 # ASCII and superscript digits, as Windows has, and as the page's pattern matches (app.js fileSafe)
-RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$", re.I)
+RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])( *(?:\..*)?)$", re.I)
 
 
 def chosen(store, ids):
@@ -65,11 +66,8 @@ def clean(text, limit=MAX_NAME):
 
 def safe(name):
     """A name Windows reserves, with _ after the reserved part, so that it is no longer a device's: "CON_",
-    "Con_. Law 101"."""
-    if not RESERVED.match(name):
-        return name
-    head, dot, rest = name.partition(".")
-    return f"{head}_{dot}{rest}"
+    "Con_. Law 101", "CON_ .x"."""
+    return RESERVED.sub(r"\1_\2", name)
 
 
 def model_of(job):
