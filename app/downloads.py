@@ -8,6 +8,10 @@ deleted (a member marked executable in the package stays executable: Deno, app/y
 those are checked by `git_sha1` instead. An item with `convert` (a Whisper checkpoint in Transformers
 format, added from Hugging Face) is converted for faster-whisper once downloaded (app/hub.py), and
 counts as installed when the converted model is there.
+
+When the server gives a size other than the pinned one, or sends more bytes than that, the file has changed
+at its source (#149: sherpa-onnx replaced a speaker model under the same URL). The download stops with a
+message that says so, because trying again can't help: before #149 it started the file over, again and again.
 """
 import hashlib
 import os
@@ -19,6 +23,22 @@ import zipfile
 import requests
 
 from .config import replace_file
+
+
+def size_at_source(r):
+    """The whole file's size as the server gives it: the total of a 206's Content-Range, or a 200's
+    Content-Length. None when it doesn't say, or when the body is encoded (then the length isn't the file's)."""
+    if r.headers.get("Content-Encoding", "identity") != "identity":
+        return None
+    total = r.headers.get("Content-Range", "").rpartition("/")[2] if r.status_code == 206 else \
+        r.headers.get("Content-Length", "")
+    return int(total) if total.isascii() and total.isdigit() else None  # isdigit() alone takes "²", which int() can't
+
+
+def changed_at_source(name, size, found=None):
+    there = f"{found:,} bytes" if found is not None else f"more than {size:,} bytes"
+    return RuntimeError(f"{name} has changed at its source: it is {there} there, not {size:,}. "
+                        "Trying again won't help; a newer version of Sedjem may fix this.")
 
 
 class Cancelled(Exception):
@@ -175,7 +195,7 @@ class Downloads:
         failures = 0
         while True:
             have = part.stat().st_size if part.exists() else 0
-            if have > f["size"]:  # not what we expected: start over
+            if have > f["size"]:  # left from an earlier version of the file: start over
                 part.unlink()
                 have = 0
             if have == f["size"]:
@@ -192,10 +212,19 @@ class Downloads:
                         if 400 <= r.status_code < 500 and r.status_code not in (408, 429):
                             raise RuntimeError(f"HTTP {r.status_code} for {f['url']}")
                         r.raise_for_status()
+                    found = size_at_source(r)
+                    if found is not None and found != f["size"]:
+                        part.unlink(missing_ok=True)
+                        raise changed_at_source(dest.name, f["size"], found)
                     with open(part, "ab" if have else "wb") as out:
                         for chunk in r.iter_content(1 << 20):
                             if cancelled():
                                 raise Cancelled()
+                            have += len(chunk)
+                            if have > f["size"]:  # a server that gave no size sends more than the file has
+                                out.close()
+                                part.unlink(missing_ok=True)
+                                raise changed_at_source(dest.name, f["size"])
                             out.write(chunk)
                             job["done"] += len(chunk)
                 failures = 0
@@ -217,7 +246,9 @@ class Downloads:
                     raise Cancelled()
         if h.hexdigest() != (f.get("sha256") or f["git_sha1"]):
             part.unlink(missing_ok=True)
-            raise RuntimeError(f"{dest.name}: checksum mismatch (the download was damaged; try again)")
+            raise RuntimeError(f"{dest.name}: checksum mismatch (the download was damaged, or the file changed at "
+                               "its source; try again, and if it fails the same way, a newer version of Sedjem may "
+                               "fix this)")
         replace_file(part, dest)
         job["state"] = "downloading"
 
