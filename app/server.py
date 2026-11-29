@@ -402,13 +402,16 @@ def log_item(entry, jobs):
 def attachment(stem, ext, lead=""):
     """A Content-Disposition for a download named stem.ext (app/exports.py stem), with an ASCII name for clients that
     don't read the UTF-8 one: the name without its other letters. lead: the title at the start of stem; when it has no
-    ASCII letter or digit (a title in Arabic letters), the ASCII name has "transcript" in its place."""
+    ASCII letter or digit (a title in Arabic letters), the ASCII name has "transcript" in its place. A name with no
+    ASCII letter or digit left at all (a zip named after a course in Arabic letters) is transcript.ext."""
     name = f"{stem}.{ext}"
     if lead and stem.startswith(lead) and not re.search(r"[A-Za-z0-9]", lead):
         name_ascii = f"transcript{stem[len(lead):]}.{ext}"
     else:
         name_ascii = name
     name_ascii = " ".join(re.sub(r"[^A-Za-z0-9._()-]", " ", name_ascii).split())
+    if not re.search(r"[A-Za-z0-9]", name_ascii.removesuffix(f".{ext}")):
+        name_ascii = f"transcript.{ext}"
     return f'attachment; filename="{name_ascii}"; filename*=UTF-8\'\'{urllib.parse.quote(name)}'
 
 
@@ -1277,8 +1280,9 @@ class Handler(BaseHTTPRequestHandler):
         """{path (a folder), entries (the real paths of its recordings to transcribe; default all)} or {paths (files
         picked together), title (the course's name)}, with model, speakers, language, prompt, confirm_upload, and
         run_on and confirm_send for a paired computer: one job per recording, read in place, queued in the order of
-        the list, with the folder, or the files, as their course. Files that are all in one folder are that folder's
-        course, as the folder with only those files picked; title is then not used. Answers {"jobs": [...]}."""
+        the list, with the folder, or the files, as their course. Paths without a title whose recordings are all in
+        one folder are that folder's course, as the folder with only those files picked; with a title, they are a
+        course of files picked together with that name. Answers {"jobs": [...]}."""
         runner, store = self.app.runner, self.app.store
         p = self.body_json()
         self.not_for_assistants(p)
@@ -1288,8 +1292,11 @@ class Handler(BaseHTTPRequestHandler):
         if wanted is not None and not isinstance(wanted, list):
             raise ApiError(400, "entries must be a list of the recordings' paths")
         try:
-            if p.get("paths") is not None:  # files from one folder are that folder's (local.inspect_picked)
-                found = local.inspect_picked(p["paths"])
+            if p.get("paths") is not None:
+                # with a title (the page's list of files from several folders, with its Course name), a course of
+                # files picked together, even when the ones left ticked are all in one folder; without, files from
+                # one folder are that folder's course (local.inspect_picked)
+                found = local.inspect_files(p["paths"]) if "title" in p else local.inspect_picked(p["paths"])
                 if found["kind"] == "folder":
                     course = local.folder_course(store, found)
                     wanted = found["picked"] if wanted is None else wanted

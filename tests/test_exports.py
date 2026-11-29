@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import desktop, exports  # noqa: E402
 from app.config import Config  # noqa: E402
-from app.server import make_server  # noqa: E402
+from app.server import attachment, make_server  # noqa: E402
 
 LINES = [{"start": 0.0, "end": 2.5, "speaker": "S1", "text": "Good morning, let's start."},
          {"start": 2.5, "end": 5.0, "speaker": "S2", "text": "The login bug is fixed."}]
@@ -136,6 +136,25 @@ class Files(unittest.TestCase):
                           "Lecture 1 (Whisper).txt", "Lecture 1.txt"])
         self.assertEqual((out / "Lecture 1.txt").read_text(encoding="utf-8"), "the user's own")
 
+    def test_lectures_of_two_folder_courses_keep_their_subfolders(self):
+        a = self.folder_course("20261021-100000-b001", "One", "Lecture 1.mp4", 1)
+        make(self.app.cfg.storage, "20261021-100000-b009", "Other one", source_name="Lecture 1.mp4",
+             course={"id": "folder-" + "e" * 20, "title": "Other", "count": 1, "local": "folder", "path": "/x", "index": 1})
+        found = exports.files(exports.chosen(self.store, [a, "20261021-100000-b009"]), "srt", beside=True)
+        self.assertEqual([(p, o) for p, _, o in found],
+                         [(f"Lectures/01-One{M}.srt", None), (f"Other/01-Other one{M}.srt", None)], "no two courses in one folder")
+        plain = exports.files(exports.chosen(self.store, [a, IDS["meeting"]]), "srt", beside=True)
+        self.assertEqual([p for p, *_ in plain], ["Lecture 1.srt", f"Sprint planning{M}.srt"], "one folder course: flat")
+
+    def test_a_long_recording_name_stays_exact(self):
+        own = "ب" * 120  # 240 bytes: past the 150 of a title
+        a = self.folder_course("20261021-100000-b001", "Long", own + ".mp4", 1)
+        (path, _, other), = exports.files(exports.chosen(self.store, [a]), "json", beside=True)
+        self.assertEqual(path, own + ".json", "the exact name, under 255 bytes with the extension")
+        self.assertEqual(other, "ب" * 75 + f"{M}.json", "the other name is cut as a title is")
+        self.assertEqual(exports.recording({"course": {"local": "folder"}, "source_name": "ب" * 130 + ".mp4"}), "ب" * 125,
+                         "at most 250 bytes")
+
     def test_a_folder_course_lecture_whose_recording_name_is_not_kept_has_its_title(self):
         a = self.folder_course("20261021-100000-b001", "Week 1", "", 1)
         self.assertEqual([(p, o) for p, _, o in exports.files(exports.chosen(self.store, [a]), "srt", beside=True)],
@@ -166,6 +185,16 @@ class Files(unittest.TestCase):
         longest = exports.stem({"title": "ب" * 500, "model_title": "م" * 500}, tag="v99999") + "-99.json"
         self.assertLess(len(longest.encode("utf-8")), 255, "under the 255 bytes file systems allow")
         self.assertEqual(exports.stem({"title": "con", "model_title": "M"}), "con_ (M)", "a name Windows reserves")
+        self.assertEqual(exports.stem({"title": "Con. Law 101", "model_title": "Whisper"}), "Con_. Law 101 (Whisper)",
+                         "before a dot it is the device too: _ goes after the reserved part")
+        self.assertEqual([exports.safe(n) for n in ("NUL.tar.gz", "lpt9", "COM¹", "com١", "Console", "con 1")],
+                         ["NUL_.tar.gz", "lpt9_", "COM¹_", "com١", "Console", "con 1"],
+                         "ASCII and superscript digits only, as Windows has, and as the page's pattern")
+
+    def test_the_ascii_name_of_a_download_is_never_empty(self):
+        self.assertIn('filename="transcript.zip"', attachment("محاضرات الفصل", "zip"), "a course in Arabic letters")
+        self.assertIn('filename="transcript (Whisper).srt"', attachment("درس (Whisper)", "srt", "درس"))
+        self.assertIn('filename="Week 1.zip"', attachment("Week 1", "zip"))
 
     def test_the_folder_of_the_recordings(self):
         a = self.folder_course("20261021-100000-b001", "One", "Lecture 1.mp4", 1)

@@ -193,7 +193,7 @@ async function expFreeName(dir, name, other) {
   for (const tried of expNames(name, other)) {
     try { await dir.getFileHandle(tried); } catch (e) {
       if (e.name === "NotFoundError") return tried;
-      throw e;
+      if (e.name !== "TypeMismatchError") throw e;  // a folder has the name: it is in use too
     }
   }
 }

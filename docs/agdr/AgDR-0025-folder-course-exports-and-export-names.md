@@ -55,7 +55,9 @@ the exact name first after the VLC test; the issue set the other rules:
 - Files from one folder: `POST /api/local/inspect` with `{"paths"}` answers as for the folder (`"kind": "folder"`,
   its name, real path, and list with the folder's own numbers) when every recording picked is directly in one folder (real
   paths, links followed) and no folder is among the paths; other files picked are skipped either way. It adds `"picked"`, the ids of the entries that were picked, and the page ticks only those.
-  `POST /api/local` with `{"paths"}` does the same. The course is found by the folder's real path, as in AgDR 24, so
+  `POST /api/local` with `{"paths"}` and no `title` does the same; with a `title`, which the page sends for a list
+  of files from several folders, the files stay a course of picked files with that name, even when the ones left
+  ticked are all in one folder. The course is found by the folder's real path, as in AgDR 24, so
   files picked later from the folder, and the folder itself, join it. When the folder can't be listed, or a picked
   file isn't in its list (a folder of more than 300 recordings), the files stay a course of picked files, so none is
   left out. Files from different folders, and files from a browser (`{"names"}`, which have no folder), stay a course
@@ -72,12 +74,14 @@ the exact name first after the VLC test; the issue set the other rules:
   `< > : " / \ | ? *` and control characters become spaces, whitespace becomes one space, and a name has no dot or space
   at its start or end. The title (or a recording's or course's name) is cut at 150 bytes in UTF-8 and the model at 50,
   between two characters, so that a name with a version number and `-99` stays under the 255 bytes that file systems
-  allow. A name that Windows reserves gets `_`. The page names a file before it fetches it, with the same rules
+  allow. A name that Windows reserves for a device (`CON`, `NUL`, `COM1`…, with ASCII or superscript digits), alone
+  or before a dot, gets `_` after the reserved part: `CON_`, `Con_. Law 101`. The page names a file before it fetches it, with the same rules
   (`app.js exportStem`), and a browser test checks that both give the same names.
 - Beside the recordings: *Into a folder* (the desktop's `export_folder`, and Chrome and Edge, which get the files
   from `POST /api/export` with `"as": "files"`) writes a folder course's transcripts flat, with no subfolder and no
-  number. Each has its recording's name (the job's `source_name`, not the title, which the user may change) and the
-  format's extension: `Lecture 1.srt`. When that name is in the folder, the file has the model too,
+  number, when the export's lectures are of one folder course; lectures of two or more keep the courses' subfolders
+  and numbers, so that two courses don't mix in one folder. Each has its recording's name (the job's `source_name`, not the title, which the user may change), up to
+  250 bytes, and the format's extension: `Lecture 1.srt`. When that name is in the folder, the file has the model too,
   `Lecture 1 (<model>).srt`; when another file of the same export has it (a transcript of the same recording by another
   model), it has the model at once. Other courses keep the subfolder and the numbers, and a zip keeps them for every
   course.
@@ -90,6 +94,8 @@ the exact name first after the VLC test; the issue set the other rules:
 
 - VLC and mpv show the right subtitles for a folder course's lectures written *Into a folder*, when the folder had no
   file with the name.
+- A recording whose name has a character that Windows refuses (such as `?`, which Linux and macOS allow) gets a space
+  there, so its subtitle file doesn't have the video's exact name, and mpv doesn't load it by default.
 - VLC's subtitle menu also lists the files whose names contain the video's name: for `Lecture 1.mp4`, that includes
   `Lecture 1 (Whisper).srt` and `Lecture 10.srt`. VLC shows the exact name first.
 - When the exact name was taken, the file with the model is the one VLC may not show first, and mpv doesn't load it by

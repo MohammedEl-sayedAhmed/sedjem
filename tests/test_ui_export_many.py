@@ -35,9 +35,11 @@ PICKER = """window.showSaveFilePicker = async (opts) => ({ name: opts.suggestedN
 FOLDER = """(() => {
   window.__written = {};
   window.__existing = [];
+  window.__folders = [];
   const dir = (prefix) => ({ name: prefix ? prefix.slice(0, -1) : "Exports",
     getDirectoryHandle: async (n) => dir(prefix + n + "/"),
     getFileHandle: async (n, opts) => {
+      if (window.__folders.includes(prefix + n)) throw new DOMException("a folder", "TypeMismatchError");
       if (!opts?.create && !(prefix + n in window.__written) && !window.__existing.includes(prefix + n)) {
         throw new DOMException("not found", "NotFoundError");
       }
@@ -149,7 +151,8 @@ class ExportMany(UiTestCase):
             ('Week 1: "Intro" / basics?', 'Mo<d>el: "x"/y\\z|?', "local"), (".hidden. ", None, "local"),
             ("  a\tb\u00a0c\ufeffd\u0085e ", "", "hosted"), ("con", "M", "local"), ("ب" * 100, "م" * 40, "local"),
             ("ab" + "😀" * 80, "😀" * 20, "local"), ("a" * 148 + " .x", "M", "local"), ("", None, "local"),
-            ("Captions", "YouTube captions (made by people)", "captions"))]
+            ("Captions", "YouTube captions (made by people)", "captions"), ("Con. Law 101", "M", "local"),
+            ("com١", "M", "local"), ("COM¹", "M", "local"), ("NUL.tar.gz", None, "local"))]
         got = self.page.evaluate("""(jobs) => jobs.map((j) => [exportStem(j), exportStem(j, "v2"),
             fileSafe(fileName(j.title)), fileName(j.title, 7)])""", jobs)
         want = [[exports.stem(j), exports.stem(j, tag="v2"), exports.safe(exports.clean(j["title"])),
@@ -210,6 +213,21 @@ class FolderCourseIntoAFolder(UiTestCase):
         self.page.wait_for_selector(".toast >> text=Saved 2 files in Exports. 1 got another name")
         self.assertEqual(sorted(self.page.evaluate("() => window.__written")), [f"Lecture 1{M}.srt", "Lecture 10.srt"],
                          "no subfolder, no number; the name in use gives way to the one with the model")
+
+    def test_a_folder_with_a_files_name_is_a_name_in_use(self):
+        self.page.add_init_script(NO_PICKER)
+        self.page.add_init_script(FOLDER)
+        self.open()
+        expect(self.page.locator("#jobList .lec")).to_have_count(2)
+        self.page.click("#exportManyBtn")
+        self.page.wait_for_selector("#exportMany[open] #expList")
+        self.page.evaluate("() => window.__folders.push('Lecture 10.srt')")
+        self.page.check("#expAll")
+        self.page.select_option("#expFormat", "srt")
+        self.page.click("#expFolder")
+        self.page.wait_for_selector(".toast >> text=Saved 2 files in Exports. 1 got another name")
+        self.assertEqual(sorted(self.page.evaluate("() => window.__written")), ["Lecture 1.srt", "Lecture 10 (Cohere Transcribe Arabic).srt"],
+                         "the export goes on, with the other name")
 
 if __name__ == "__main__":
     unittest.main()

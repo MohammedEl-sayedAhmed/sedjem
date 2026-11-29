@@ -357,11 +357,15 @@ class Api(unittest.TestCase):
         self.assertEqual(later["jobs"][0]["course"]["id"], first["jobs"][0]["course"]["id"],
                          "files picked later from the folder join its course")
         self.assertEqual([j["course"]["title"] for j in first["jobs"]], ["Signals and systems"] * 2)
-        # paths sent straight to POST /api/local are the folder's too, numbered by their places in the folder
-        status, direct = self.add(paths=[str(a)], title="not used")
+        # paths sent straight to POST /api/local without a title are the folder's too, numbered by their places in it
+        status, direct = self.add(paths=[str(a)])
         self.assertEqual((status, direct["jobs"][0]["course"]),
                          (201, {**first["jobs"][0]["course"], "index": 2}), "the folder's course, its number 2")
-        for j in first["jobs"] + later["jobs"] + direct["jobs"]:
+        # with a title (the page's list of files from several folders, some unticked), the name typed is kept
+        status, named = self.add(paths=[str(a)], title="Week 1")
+        self.assertEqual((status, named["jobs"][0]["course"]["local"], named["jobs"][0]["course"]["title"]),
+                         (201, "files", "Week 1"))
+        for j in first["jobs"] + later["jobs"] + direct["jobs"] + named["jobs"]:
             self.wait(j["id"])
 
     def test_2d_files_past_the_folders_list_stay_files_picked_together(self):

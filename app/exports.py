@@ -22,7 +22,6 @@ from pathlib import Path
 
 from . import report
 from . import transcript as T
-from .courses import RESERVED
 
 COMBINED = ("txt", "md", "json")  # subtitles have one timeline for each file, so they aren't put in one
 RULE = "\n" + "-" * 60 + "\n\n"  # between the transcripts of a combined text file
@@ -30,7 +29,11 @@ FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')  # what Windows refuses in 
 SPACES = re.compile(r"[\s﻿]+")  # (the page's \s has ﻿ and not \x85: both are spaces here and there)
 MAX_NAME = 150   # bytes (UTF-8) of a title, a recording's name or a course's in a file's name: with the model, the
 MAX_MODEL = 50   # version and -2, a name stays under the 255 bytes that file systems allow
+MAX_EXACT = 250  # bytes of a recording's exact name: a subtitle file's whole name, ".json" too, stays under 255
 CAPTIONS = "YouTube captions"  # the model of a transcript made from YouTube's captions (app/youtube.py CAPTIONS_TITLE)
+# The names Windows reserves for devices, alone or before a dot ("NUL.txt" and "Con. Law" are the devices too); only
+# ASCII and superscript digits, as Windows has, and as the page's pattern matches (app.js fileSafe)
+RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$", re.I)
 
 
 def chosen(store, ids):
@@ -61,8 +64,12 @@ def clean(text, limit=MAX_NAME):
 
 
 def safe(name):
-    """A name Windows reserves, with _ after it."""
-    return f"{name}_" if RESERVED.match(name) else name
+    """A name Windows reserves, with _ after the reserved part, so that it is no longer a device's: "CON_",
+    "Con_. Law 101"."""
+    if not RESERVED.match(name):
+        return name
+    head, dot, rest = name.partition(".")
+    return f"{head}_{dot}{rest}"
 
 
 def model_of(job):
@@ -82,12 +89,13 @@ def stem(job, title=None, tag=""):
 
 
 def recording(job):
-    """The name of the recording of a lecture of a folder course, without its extension, as it is in the folder; ""
-    for any other transcript, or when the job doesn't keep it."""
+    """The name of the recording of a lecture of a folder course, without its extension, as it is in the folder, up to
+    MAX_EXACT bytes (a character that Windows refuses, such as ?, still becomes a space); "" for any other
+    transcript, or when the job doesn't keep it."""
     course = job.get("course") if isinstance(job.get("course"), dict) else {}
     if course.get("local") != "folder":
         return ""
-    return clean(os.path.splitext(os.path.basename(str(job.get("source_name") or "")))[0])
+    return clean(os.path.splitext(os.path.basename(str(job.get("source_name") or "")))[0], MAX_EXACT)
 
 
 def folder_of(jobs):
@@ -103,14 +111,16 @@ def folder_of(jobs):
 def files(jobs, fmt, beside=False):
     """[(path, text, other)]: one file for each transcript, its path relative to the zip or the folder, with / between
     folders. Lecture numbers have as many digits as the course's count, at least two, so they sort in order.
-    beside: the files go Into a folder, where a folder course's lectures are put flat, each with its recording's own
-    name; other is then the name to use when that one is taken in the folder (its recording's name with the model),
-    else None. A name taken by another file of the export gets other at once, then -2, -3."""
+    beside: the files go Into a folder, where the lectures of a folder course are put flat, each with its recording's
+    own name, when they are of one folder course (lectures of two keep the courses' subfolders and numbers); other is
+    then the name to use when that one is taken in the folder (its recording's name with the model), else None. A
+    name taken by another file of the export gets other at once, then -2, -3."""
+    courses = [job.get("course") if isinstance(job.get("course"), dict) else {} for job, _ in jobs]
+    flat = beside and len({c.get("id") for c in courses if c.get("local") == "folder"}) == 1
     out, used = [], set()
-    for job, data in jobs:
-        course = job.get("course") if isinstance(job.get("course"), dict) else {}
+    for (job, data), course in zip(jobs, courses):
         other = None
-        if beside and course.get("local") == "folder":
+        if flat and course.get("local") == "folder":
             own = recording(job)
             if own and f"{safe(own)}.{fmt}".lower() not in used:  # "Lecture 1", else "Lecture 1 (Cohere…)"
                 base, other = safe(own), f"{stem(job, own)}.{fmt}"
@@ -170,6 +180,7 @@ def write(folder, found):
         if folder not in dest.parents:
             raise ValueError(f"not inside the folder: {path}")
         dest.parent.mkdir(parents=True, exist_ok=True)
+        target = dest
         for target in names(dest, other):
             try:
                 with open(target, "x", encoding="utf-8") as f:  # "x": fails if the name is taken, even by a file

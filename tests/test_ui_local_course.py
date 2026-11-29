@@ -250,6 +250,24 @@ class LocalCourses(UiTestCase):
         self.page.wait_for_selector(".local-found .yt-list")
         self.assertEqual(self.page.inner_text(".local-found .yt-chosen .name"), "Signals and systems")
 
+    def test_a_typed_name_stays_when_the_files_left_ticked_are_in_one_folder(self):
+        self.open()
+        paths = [str(self.folder / NAMES[0]), str(self.folder / NAMES[1]), str(self.other / "Extra.wav")]  # two folders
+        self.page.evaluate("""([paths]) => {
+            window.pywebview = { api: { pick_files: async () => paths, pick_folder: async () => "" } };
+            renderNew();
+        }""", [paths])
+        self.page.click("#drop")
+        self.page.wait_for_selector(".local-found .yt-list")
+        self.page.locator("[data-local-entry]").first.uncheck()  # Extra.wav, the other folder's: the rest are in one
+        self.page.fill("#courseName", "Kept name")
+        self.hosted()
+        self.page.click("#startBtn")
+        self.page.wait_for_selector(".course-bar")
+        jobs = self.course_jobs("Kept name", 2)
+        self.assertEqual([(j["course"]["local"], j["course"]["index"]) for j in jobs], [("files", 1), ("files", 2)],
+                         "the course the page showed, with the name typed, numbered among the ones picked")
+
     def test_files_picked_in_the_window_from_one_folder_are_that_folders_course(self):
         self.open()
         paths = [str(self.folder / NAMES[2]), str(self.folder / NAMES[1])]
