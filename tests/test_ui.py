@@ -69,7 +69,7 @@ class TranscriptPage(UiTestCase):
         self.assertLessEqual(width, 18)
         self.page.click("#exportMenu a[data-fmt='txt']")
         saved = self.page.wait_for_function("() => window.__saved").json_value()
-        self.assertEqual(saved["name"], "Sprint-review.txt")
+        self.assertEqual(saved["name"], "Sprint review (Cohere Transcribe Arabic).txt")
         self.assertIn("ال API معتمد", saved["text"])
 
     def test_details_show_where_it_ran_with_logos(self):

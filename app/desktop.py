@@ -30,7 +30,7 @@ from . import session
 from .session import Session
 from . import history
 from .config import FROZEN, ROOT, Config
-from .server import NotLocal, make_server, slug
+from .server import NotLocal, make_server
 
 WM_CLASS = "Sedjem"  # the window class on Linux, which the desktop matches to sedjem.desktop for the icon
 LAUNCHER = """[Desktop Entry]
@@ -158,13 +158,16 @@ class Api:
         data = store.transcript(job_id)
         lines = data["lines"] if data else engines.partial_lines(store.dir(job_id))
         edited = bool(data and data.get("edited"))
-        name = f"{slug(job.get('title'))}{'' if version is None else f'-v{int(version)}'}.{fmt}"
+        # named with the title it has now, as the page names it (app/exports.py stem); a lecture of a folder course
+        # opens the dialog in the folder of its recording
+        name = f"{exports.stem(job, tag='' if version is None else f'v{int(version)}')}.{fmt}"
+        here = exports.folder_of([job])
         if version is not None:  # a version picked in History (0 is the model's output)
             found = history.at(store, job_id, int(version), self._app.cfg)
             if found is None:
                 return None
             job, lines, edited = found
-        result = self._window.create_file_dialog(self._dialog("SAVE"), save_filename=name)
+        result = self._window.create_file_dialog(self._dialog("SAVE"), save_filename=name, **self._start(here))
         path = result[0] if isinstance(result, (list, tuple)) else result
         if not path:
             return None
@@ -172,6 +175,11 @@ class Api:
         Path(path).write_text(T.EXPORTS[fmt][0](job, lines, details), encoding="utf-8")
         self._app.usage.exported(fmt)  # one more export of this format in the usage counts (app/usage.py)
         return str(path)
+
+    @staticmethod
+    def _start(folder):
+        """The dialog's starting folder, when there is one: the folder of a folder course's recordings."""
+        return {"directory": folder} if folder else {}
 
     def _chosen(self, ids, fmt):
         """The transcripts the Export dialog chose, with a transcript (app/exports.py), or [] for anything amiss."""
@@ -183,34 +191,40 @@ class Api:
             return []
 
     def save_many(self, ids, fmt, combined=False):
-        """The Export dialog's zip, or its one combined file, saved where the user picks here: the path, or None."""
+        """The Export dialog's zip, or its one combined file, saved where the user picks here: the path, or None. The
+        dialog opens in the folder of the recordings when the transcripts are lectures of one folder course."""
         jobs = self._chosen(ids, fmt)
         if not jobs:
             return None
         one = bool(combined) and fmt in exports.COMBINED
-        name = f"{exports.name(jobs, slug)}.{fmt if one else 'zip'}"
-        result = self._window.create_file_dialog(self._dialog("SAVE"), save_filename=name)
+        name = f"{exports.name(jobs)}.{fmt if one else 'zip'}"
+        result = self._window.create_file_dialog(self._dialog("SAVE"), save_filename=name,
+                                                 **self._start(exports.folder_of([j for j, _ in jobs])))
         path = result[0] if isinstance(result, (list, tuple)) else result
         if not path:
             return None
-        data = exports.combined(jobs, fmt).encode() if one else exports.zipped(exports.files(jobs, fmt, slug))
+        data = exports.combined(jobs, fmt).encode() if one else exports.zipped(exports.files(jobs, fmt))
         Path(path).write_bytes(data)
         self._app.usage.exported(fmt, len(jobs))
         return str(path)
 
     def export_folder(self, ids, fmt):
         """The transcripts chosen in the Export dialog, a file for each (app/exports.py), written into a folder picked
-        here: {"folder", "count"}, or None when none was picked or there is nothing to export."""
+        here: {"folder", "count", "renamed"}, or None when none was picked or there is nothing to export. A file never
+        replaces one that is already in the folder: its name gets -2, -3, and "renamed" counts those. The dialog opens
+        in the folder of the recordings when the transcripts are lectures of one folder course. A folder course's
+        files go flat into the folder picked, named like the recordings."""
         jobs = self._chosen(ids, fmt)
         if not jobs:
             return None
-        result = self._window.create_file_dialog(self._dialog("FOLDER"))
+        result = self._window.create_file_dialog(self._dialog("FOLDER"),
+                                                 **self._start(exports.folder_of([j for j, _ in jobs])))
         folder = result[0] if isinstance(result, (list, tuple)) else result
         if not folder:
             return None
-        count = exports.write(folder, exports.files(jobs, fmt, slug))
+        count, renamed = exports.write(folder, exports.files(jobs, fmt, beside=True))
         self._app.usage.exported(fmt, count)
-        return {"folder": str(folder), "count": count}
+        return {"folder": str(folder), "count": count, "renamed": renamed}
 
     def open_url(self, url):
         if isinstance(url, str) and url.startswith("https://"):

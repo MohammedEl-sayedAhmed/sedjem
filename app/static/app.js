@@ -227,8 +227,24 @@ function mixDir(text) {
 }
 const EXPORT_TYPES = { txt: ["Text", "text/plain"], srt: ["Subtitles", "application/x-subrip"], vtt: ["Web subtitles", "text/vtt"],
   md: ["Markdown", "text/markdown"], json: ["JSON", "application/json"] };
-// the same file name the server suggests (server.py slug): letters, digits, _ and -, spaces to -
-const fileSlug = (t) => (t || "").replace(/[^\p{L}\p{N}_\s-]/gu, "").trim().replace(/\s+/g, "-").slice(0, 80) || "transcript";
+// An export's file name, as the server names it (app/exports.py clean, safe and stem): the characters Windows,
+// macOS or Linux refuse become spaces, one space between words, no space or dot at either end, at most so many bytes
+// in UTF-8 (cut between two characters), _ after a name Windows reserves; then the title, a History version's tag
+// and the model in brackets: "Lecture 1 v2 (Cohere Transcribe Arabic)".
+const fileName = (text, limit = 150) => {
+  const chars = Array.from(String(text || "").replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, " ").replace(/[\s\x85]+/g, " ")
+    .replace(/^[ .]+|[ .]+$/g, ""));
+  const utf8 = new TextEncoder();
+  while (utf8.encode(chars.join("")).length > limit) chars.pop();
+  return chars.join("").replace(/[ .]+$/, "");
+};
+// a name Windows reserves for a device, alone or before spaces and a dot ("Con. Law 101", "CON .x"), gets _ after
+// the reserved part
+const fileSafe = (name) => name.replace(/^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])( *(?:\..*)?)$/i, "$1_$2");
+function exportStem(j, tag = "") {
+  const model = j.kind === "captions" ? "YouTube captions" : fileName(j.model_title || j.model, 50);
+  return `${fileSafe(fileName(j.title) || "transcript")}${tag ? ` ${tag}` : ""}${model ? ` (${model})` : ""}`;
+}
 const DL_ACTIVE = new Set(["queued", "downloading", "verifying", "unpacking", "converting"]);
 // The speaker models (Settings → Models), and the one that labels the speakers now (null: none is downloaded)
 const speakerModels = () => S.status?.speaker_models?.models || [];
@@ -1401,7 +1417,7 @@ async function saveExport(e, a, version) {
   // In a browser the export is fetched with the page's secret (a plain link can't send it), then saved
   e.preventDefault();
   closeMenus();
-  const name = `${fileSlug(j.title)}${version == null ? "" : `-v${version}`}.${fmt}`;
+  const name = `${exportStem(j, version == null ? "" : `v${version}`)}.${fmt}`;
   let handle = null;
   if (window.showSaveFilePicker) {
     try {  // ask first, while the click still counts as the user's action

@@ -668,8 +668,9 @@ class Api(unittest.TestCase):
         self.assertFalse(any((self.tmp / "courses").rglob("*")), "a Drive course has no files in the courses folder")
         status, files = self.call("POST", "/api/export", {"ids": [j["id"] for j in r["jobs"]], "format": "txt", "as": "files"})
         self.assertEqual((status, [f["path"] for f in files["files"]]),
-                         (200, ["Signals-and-systems/01-Lecture-1---Welcome.txt", "Signals-and-systems/03-Lecture-10---Filters.txt"]),
-                         "exported as a course")
+                         (200, ["Signals and systems/01-Lecture 1 - Welcome (ElevenLabs Scribe).txt",
+                                "Signals and systems/03-Lecture 10 - Filters (ElevenLabs Scribe).txt"]),
+                         "exported as a course: a Drive folder's course keeps its subfolder and numbers")
         self.assertEqual(usage.library_facts(self.app.store.list())["courses"], "0", "only YouTube courses are counted")
         status, again = self.add(url, entries=[self.lectures[1]])
         self.assertEqual((status, again["jobs"][0]["course"]), (201, {**course, "index": 2}), "the same course again")
