@@ -342,6 +342,11 @@ class Api(unittest.TestCase):
         # one file picked from the folder is a one-element list of paths: also the folder's
         status, one = self.call("POST", "/api/local/inspect", {"paths": [str(a)]})
         self.assertEqual((status, one["kind"], one["picked"]), (200, "folder", [os.path.join(real, a.name)]))
+        # a file that isn't a recording, from another folder, is skipped and doesn't count
+        notes = self.second_folder().parent / "notes.txt"
+        notes.write_text("notes")
+        status, also = self.call("POST", "/api/local/inspect", {"paths": [str(a), str(notes)]})
+        self.assertEqual((status, also["kind"], also["picked"]), (200, "folder", [os.path.join(real, a.name)]))
         # a folder picked among files, or files of two folders, is not one folder's
         status, mixed = self.call("POST", "/api/local/inspect", {"paths": [str(a), str(self.folder / "Exams")]})
         self.assertEqual((status, mixed["kind"]), (200, "files"))

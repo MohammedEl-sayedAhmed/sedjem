@@ -232,16 +232,11 @@ def _picked(found, sizes=True):
             "cut": len(found["files"]) > MAX_FILES}
 
 
-def _same_folder(paths):
-    """The real path of the folder that every one of these paths is a file directly in, or None (one of them is a
-    folder or isn't there, or they are in different folders). Each path is followed to its real file, as list_files
-    does."""
-    parents = {}
-    for path in paths:
-        real = os.path.realpath(full_path(path, "file"))
-        if not os.path.isfile(real):
-            return None
-        parents[_key(os.path.dirname(real))] = os.path.dirname(real)
+def _same_folder(entries):
+    """The real path of the folder that every one of these recordings is directly in, or None when they are in
+    different folders. entries: inspect_files's, whose ids are the recordings' real paths, so the disk isn't read
+    again."""
+    parents = {_key(os.path.dirname(e["id"])): os.path.dirname(e["id"]) for e in entries}
     return next(iter(parents.values())) if len(parents) == 1 else None
 
 
@@ -251,14 +246,14 @@ def inspect_files(paths):
 
 
 def inspect_picked(paths):
-    """What the page is shown for paths picked together: inspect_files, but when all of them are files directly in one
-    folder, the answer is that folder's (inspect_folder), as when the folder is chosen, with "picked": the ids of the
-    entries that were picked, in the list's order, so that the page ticks only those. The files are then the folder's
-    course (folder_course), and files picked later from the folder, or the folder itself, join it. When the folder
-    can't be listed, or a recording picked isn't in its list (it holds more than MAX_FILES), they stay files picked
-    together, so none is left out."""
+    """What the page is shown for paths picked together: inspect_files, but when all the recordings picked are directly
+    in one folder, and no folder is among the paths, the answer is that folder's (inspect_folder), as when the folder
+    is chosen, with "picked": the ids of the entries that were picked, in the list's order, so that the page ticks only
+    those. (Other files picked are skipped either way.) The files are then the folder's course (folder_course), and
+    files picked later from the folder, or the folder itself, join it. When the folder can't be listed, or a recording
+    picked isn't in its list (it holds more than MAX_FILES), they stay files picked together, so none is left out."""
     picked = inspect_files(paths)  # LocalError when none is a recording
-    folder = _same_folder(paths)
+    folder = None if picked["skipped"]["folders"] else _same_folder(picked["entries"])
     if folder is None:
         return picked
     try:

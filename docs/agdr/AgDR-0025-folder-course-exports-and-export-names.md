@@ -53,8 +53,8 @@ models' transcripts still get two names, and a folder and the files picked from 
 the exact name first after the VLC test; the issue set the other rules:
 
 - Files from one folder: `POST /api/local/inspect` with `{"paths"}` answers as for the folder (`"kind": "folder"`,
-  its name, real path, and list with the folder's own numbers) when every path is a file directly in one folder (real
-  paths, links followed). It adds `"picked"`, the ids of the entries that were picked, and the page ticks only those.
+  its name, real path, and list with the folder's own numbers) when every recording picked is directly in one folder (real
+  paths, links followed) and no folder is among the paths; other files picked are skipped either way. It adds `"picked"`, the ids of the entries that were picked, and the page ticks only those.
   `POST /api/local` with `{"paths"}` does the same. The course is found by the folder's real path, as in AgDR 24, so
   files picked later from the folder, and the folder itself, join it. When the folder can't be listed, or a picked
   file isn't in its list (a folder of more than 300 recordings), the files stay a course of picked files, so none is
