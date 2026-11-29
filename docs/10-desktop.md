@@ -101,10 +101,10 @@ the same sherpa-onnx release, and NVIDIA's Nemotron-3-Diarization from Hugging F
 
 Every file is pinned in `app/config.toml` by URL (at a fixed revision), size and SHA-256. A download
 resumes after a dropped connection (HTTP range requests) and only becomes the real file once the size
-and checksum match. When the file at the URL isn't the pinned size, it has changed there, and the download
-stops with a message that says so, since trying again can't help
-([#149](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/149)). Files can be deleted again from the same
-screen. The nine hosted services (ElevenLabs,
+and checksum match. When the server gives a size other than the pinned one, or sends more bytes than that,
+the file has changed at its source, and the download stops with a message that says so, since trying again
+can't help ([#149](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/149)). Files can be deleted again
+from the same screen. The nine hosted services (ElevenLabs,
 Google, Deepgram, AssemblyAI, Microsoft Azure, Speechmatics, OpenAI, Groq and Mistral) need no download, only an
 API key.
 

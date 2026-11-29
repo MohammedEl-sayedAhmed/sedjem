@@ -93,8 +93,8 @@ meetings `--speakers 0` is a reasonable choice even when the headcount is known.
 also missed on 2–3-person excerpts, and not always by finding too few: CAM++ found 3 speakers for 2
 people on one excerpt and scored no better there (16.9% against 16.8% with the true count). CAM++ is
 scored with the file that sherpa-onnx published on 19 November 2026, whose voiceprints no longer change with
-the length of the audio ([#149](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/149)). On every set,
-the scores of the file before it differ from these by half a point at most.
+the length of the audio ([#149](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/149)). On each set as a
+whole, the scores of the file before it differ from these by half a point at most.
 
 ## NVIDIA Nemotron-3-Diarization
 

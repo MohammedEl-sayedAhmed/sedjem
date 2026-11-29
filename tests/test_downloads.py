@@ -1,4 +1,5 @@
 """Tests for model downloads, the model paths and the worker command (no network: a local server)."""
+import gzip
 import hashlib
 import os
 import shutil
@@ -9,12 +10,13 @@ import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from app.config import Config  # noqa: E402
-from app.downloads import Downloads  # noqa: E402
+from app.downloads import Downloads, size_at_source  # noqa: E402
 from app.engines import local_command, worker_command  # noqa: E402
 
 PAYLOAD = os.urandom(3_000_000)
@@ -22,7 +24,7 @@ PAYLOAD = os.urandom(3_000_000)
 
 class Files(BaseHTTPRequestHandler):
     """Serves PAYLOAD with Range support; /norange ignores ranges; /slow sends slowly; /nolength sends no
-    Content-Length (the body ends when the connection closes)."""
+    Content-Length (the body ends when the connection closes); /gzip sends it compressed, ranges ignored."""
     ranges = []
     gets = []
 
@@ -31,6 +33,14 @@ class Files(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.gets.append(self.path)
+        if self.path.startswith("/gzip"):  # compressed, though the client asked for the file as it is
+            body = gzip.compress(PAYLOAD)
+            self.send_response(200)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         start = 0
         rng = self.headers.get("Range")
         if rng and not self.path.startswith("/norange"):
@@ -205,6 +215,27 @@ class DownloadTests(unittest.TestCase):
         dl.start(["t"])
         self.assertEqual(self.wait(dl)["state"], "done")
         self.assertEqual((self.home / "models/test/model.bin").read_bytes(), PAYLOAD)
+
+    def test_a_compressed_body_is_not_taken_for_a_changed_file(self):
+        # its Content-Length is the compressed size, not the file's
+        self.assertNotEqual(len(gzip.compress(PAYLOAD)), len(PAYLOAD))
+        self.item("/gzip")
+        dl = Downloads(self.cfg)
+        dl.start(["t"])
+        self.assertEqual(self.wait(dl)["state"], "done")
+        self.assertEqual((self.home / "models/test/model.bin").read_bytes(), PAYLOAD)
+
+    def test_the_size_at_the_source(self):
+        def size(status, headers):
+            return size_at_source(SimpleNamespace(status_code=status, headers=headers))
+        self.assertEqual(size(200, {"Content-Length": "42"}), 42)
+        self.assertEqual(size(206, {"Content-Range": "bytes 10-41/42", "Content-Length": "32"}), 42)
+        self.assertIsNone(size(206, {"Content-Range": "bytes 10-41/*"}), "the server doesn't know the whole size")
+        self.assertIsNone(size(200, {}))
+        self.assertIsNone(size(200, {"Content-Length": "42", "Content-Encoding": "gzip"}), "the compressed size")
+        self.assertEqual(size(200, {"Content-Length": "42", "Content-Encoding": "identity"}), 42)
+        for odd in ("²", "4²", "-1", "4 2", ""):  # "²" passes isdigit() but not int()
+            self.assertIsNone(size(200, {"Content-Length": odd}), odd)
 
     def test_cancel(self):
         self.item("/slow")

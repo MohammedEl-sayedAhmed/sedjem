@@ -9,9 +9,9 @@ those are checked by `git_sha1` instead. An item with `convert` (a Whisper check
 format, added from Hugging Face) is converted for faster-whisper once downloaded (app/hub.py), and
 counts as installed when the converted model is there.
 
-A file whose size at its source is not the pinned size has changed there (#149: sherpa-onnx replaced a
-speaker model under the same URL). The download stops with a message that says so, because trying again
-can't help: before #149 it started the file over, again and again.
+When the server gives a size other than the pinned one, or sends more bytes than that, the file has changed
+at its source (#149: sherpa-onnx replaced a speaker model under the same URL). The download stops with a
+message that says so, because trying again can't help: before #149 it started the file over, again and again.
 """
 import hashlib
 import os
@@ -32,7 +32,7 @@ def size_at_source(r):
         return None
     total = r.headers.get("Content-Range", "").rpartition("/")[2] if r.status_code == 206 else \
         r.headers.get("Content-Length", "")
-    return int(total) if total.isdigit() else None
+    return int(total) if total.isascii() and total.isdigit() else None  # isdigit() alone takes "²", which int() can't
 
 
 def changed_at_source(name, size, found=None):
