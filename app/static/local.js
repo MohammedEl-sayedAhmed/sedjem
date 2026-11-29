@@ -23,14 +23,15 @@ function localClear() {
   Object.assign(LOCAL, { found: null, picked: new Set(), files: null, name: "", adding: false, sent: null });
 }
 
-// A listing to show in place of the file: every recording picked to start with, and for files picked together the
-// name the server suggests ("Files added on 23 Nov 2026"), to change.
+// A listing to show in place of the file: every recording picked to start with (found.picked, when the server lists
+// a folder for files picked together from it: only those, the rest unticked), and for files picked together from
+// several folders the name the server suggests ("Files added on 23 Nov 2026"), to change.
 function localShow(found, files = null) {
   const f = S.form;
   if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
   Object.assign(f, { file: null, path: null, seconds: null, previewUrl: null });
   Object.assign(LOCAL, { found, files, name: found.kind === "files" ? found.title : "", adding: false, sent: null,
-                         picked: new Set(found.entries.map((e) => e.id)) });
+                         picked: new Set(found.picked || found.entries.map((e) => e.id)) });
   renderNew();
 }
 

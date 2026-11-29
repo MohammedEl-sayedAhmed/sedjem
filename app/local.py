@@ -19,10 +19,12 @@ same extensions and in the same order without a copy of either.
 
 A course's id is "folder-" or "files-" and 20 random hexadecimal digits. A folder's course keeps the folder's real
 path in job.json, so adding the same folder again joins its course (folder_course); the id doesn't come from the
-path, so it tells nothing about the path to someone who sees only the id. Files picked together make a new course
-each time, numbered 1, 2, 3 in the order of their names. A folder's course is named after the folder; files picked
-together get the name the user gives, or "Files added on <day>" (files_course). Assistants see a course's title and
-each lecture's title, never a path (app/mcp.py).
+path, so it tells nothing about the path to someone who sees only the id. Files picked together in the desktop app
+that are all in one folder are that folder's course, as the folder with only those files picked (inspect_picked,
+#150). Files picked together from several folders, and files from a browser, make a new course each time, numbered
+1, 2, 3 in the order of their names. A folder's course is named after the folder; files picked together get the name
+the user gives, or "Files added on <day>" (files_course). Assistants see a course's title and each lecture's title,
+never a path (app/mcp.py).
 """
 import os
 import re
@@ -230,9 +232,42 @@ def _picked(found, sizes=True):
             "cut": len(found["files"]) > MAX_FILES}
 
 
+def _same_folder(paths):
+    """The real path of the folder that every one of these paths is a file directly in, or None (one of them is a
+    folder or isn't there, or they are in different folders). Each path is followed to its real file, as list_files
+    does."""
+    parents = {}
+    for path in paths:
+        real = os.path.realpath(full_path(path, "file"))
+        if not os.path.isfile(real):
+            return None
+        parents[_key(os.path.dirname(real))] = os.path.dirname(real)
+    return next(iter(parents.values())) if len(parents) == 1 else None
+
+
 def inspect_files(paths):
     """Paths picked together (list_files), each entry's id its real path."""
     return _picked(list_files(paths))
+
+
+def inspect_picked(paths):
+    """What the page is shown for paths picked together: inspect_files, but when all of them are files directly in one
+    folder, the answer is that folder's (inspect_folder), as when the folder is chosen, with "picked": the ids of the
+    entries that were picked, in the list's order, so that the page ticks only those. The files are then the folder's
+    course (folder_course), and files picked later from the folder, or the folder itself, join it. When the folder
+    can't be listed, or a recording picked isn't in its list (it holds more than MAX_FILES), they stay files picked
+    together, so none is left out."""
+    picked = inspect_files(paths)  # LocalError when none is a recording
+    folder = _same_folder(paths)
+    if folder is None:
+        return picked
+    try:
+        whole = inspect_folder(folder)
+    except LocalError:
+        return picked
+    ids = {_key(e["id"]) for e in picked["entries"]}
+    chosen = [e["id"] for e in whole["entries"] if _key(e["id"]) in ids]
+    return {**whole, "picked": chosen} if len(chosen) == len(ids) else picked
 
 
 def inspect_names(names, folders=0):
@@ -246,7 +281,7 @@ def inspect(path=None, paths=None, names=None, folders=0):
     if names is not None:
         return inspect_names(names, folders)
     if paths is not None:
-        return inspect_files(paths)
+        return inspect_picked(paths)
     given = full_path(path, "file or folder")
     real = os.path.realpath(given)
     if not os.path.exists(real):

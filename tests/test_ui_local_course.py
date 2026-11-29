@@ -53,6 +53,9 @@ class LocalCourses(UiTestCase):
             wav(cls.folder / name, 300 + 50 * n)
         (cls.folder / "Slides.pdf").write_text("slides")
         (cls.folder / "Exams").mkdir()
+        cls.other = cls.home / "Elsewhere"
+        cls.other.mkdir()
+        wav(cls.other / "Extra.wav", 500)
         cls.bare = cls.home / "Only notes"
         cls.bare.mkdir()
         (cls.bare / "notes.txt").write_text("notes")
@@ -222,7 +225,7 @@ class LocalCourses(UiTestCase):
 
     def test_the_desktop_windows_pickers(self):
         self.open()
-        paths = [str(self.folder / n) for n in NAMES]
+        paths = [str(self.folder / NAMES[0]), str(self.folder / NAMES[1]), str(self.other / "Extra.wav")]  # two folders
         self.page.evaluate("""([paths, folder]) => {
             window.pywebview = { api: { pick_files: async () => paths, pick_folder: async () => folder } };
             renderNew();
@@ -232,8 +235,7 @@ class LocalCourses(UiTestCase):
         self.page.wait_for_selector(".local-found .yt-list")
         self.assertEqual(self.page.inner_text(".local-found .yt-chosen .sub"), "Picked together on this computer")
         self.assertIn("read where it is, not copied", self.page.inner_text(".yt-caps"))
-        self.assertEqual(self.texts(".yt-list .t"), ["Lecture 1 - Welcome.wav", "Lecture 2 - Signals.wav",
-                                                     "Lecture 10 - Filters.wav"])
+        self.assertEqual(self.texts(".yt-list .t"), ["Extra.wav", "Lecture 2 - Signals.wav", "Lecture 10 - Filters.wav"])
         self.page.fill("#courseName", "Picked in the window")
         self.hosted()
         self.page.click("#startBtn")
@@ -241,12 +243,43 @@ class LocalCourses(UiTestCase):
         jobs = self.course_jobs("Picked in the window", 3)
         self.assertEqual([j["course"]["index"] for j in jobs], [1, 2, 3])
         detail = self.api("GET", f"/api/jobs/{jobs[0]['id']}")["json"]["job"]
-        self.assertEqual(detail["source_path"], os.path.realpath(self.folder / NAMES[2]), "read in place")
+        self.assertEqual(detail["source_path"], os.path.realpath(self.other / "Extra.wav"), "read in place")
         self.page.goto(f"{self.base}/#/new")
         self.page.wait_for_selector("#pickFolder")
         self.page.click("#pickFolder")
         self.page.wait_for_selector(".local-found .yt-list")
         self.assertEqual(self.page.inner_text(".local-found .yt-chosen .name"), "Signals and systems")
+
+    def test_files_picked_in_the_window_from_one_folder_are_that_folders_course(self):
+        self.open()
+        paths = [str(self.folder / NAMES[2]), str(self.folder / NAMES[1])]
+        self.page.evaluate("""([paths]) => {
+            window.pywebview = { api: { pick_files: async () => paths, pick_folder: async () => "" } };
+            renderNew();
+        }""", [paths])
+        self.page.click("#drop")
+        self.page.wait_for_selector(".local-found .yt-list")
+        self.assertEqual(self.page.inner_text(".local-found .yt-chosen .name"), "Signals and systems")
+        self.assertIn("Folder on this computer", self.page.inner_text(".local-found .yt-chosen .sub"))
+        self.assertEqual(self.texts(".yt-list .n"), ["1", "2", "3"], "the folder's own numbers")
+        self.assertEqual(self.texts(".yt-list .t"), ["Lecture 1 - Welcome.wav", "Lecture 2 - Signals.wav", "Lecture 10 - Filters.wav"])
+        self.assertEqual(self.page.eval_on_selector_all("[data-local-entry]", "bs => bs.map((b) => b.checked)"),
+                         [True, True, False], "only the files picked are ticked")
+        self.assertIn("2 of 3 picked", self.page.inner_text(".yt-list-head"))
+        self.assertEqual(self.page.locator("#courseName").count(), 0, "a folder's course is named after the folder")
+        before = {j["id"] for j in self.api("GET", "/api/jobs")["json"]["jobs"]}
+        self.hosted()
+        self.page.click("#startBtn")
+        self.page.wait_for_selector(".course-bar")
+        jobs, end = [], time.time() + 60
+        while time.time() < end and not (len(jobs) == 2 and all(j["status"] == "done" for j in jobs)):
+            time.sleep(0.2)
+            jobs = [j for j in self.api("GET", "/api/jobs")["json"]["jobs"] if j["id"] not in before]
+        jobs.sort(key=lambda j: j["course"]["index"])
+        self.assertEqual([(j["source_name"], j["course"]["index"], j["course"]["title"], j["course"]["local"]) for j in jobs],
+                         [("Lecture 1 - Welcome.wav", 1, "Signals and systems", "folder"),
+                          ("Lecture 2 - Signals.wav", 2, "Signals and systems", "folder")],
+                         "numbered by their places in the folder, in the folder's course")
 
     def widths(self):
         """The width of the first row's name and of its size, in pixels."""

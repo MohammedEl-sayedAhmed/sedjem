@@ -399,19 +399,17 @@ def log_item(entry, jobs):
             "saved": entry.get("action") == "save_version" and version is not None, "version": version}
 
 
-def attachment(stem, ext, tag=""):
-    """A Content-Disposition for a download named stem.ext, with an ASCII name for clients that don't read the
-    UTF-8 one (a title in Arabic letters has none: transcript then)."""
+def attachment(stem, ext, lead=""):
+    """A Content-Disposition for a download named stem.ext (app/exports.py stem), with an ASCII name for clients that
+    don't read the UTF-8 one: the name without its other letters. lead: the title at the start of stem; when it has no
+    ASCII letter or digit (a title in Arabic letters), the ASCII name has "transcript" in its place."""
     name = f"{stem}.{ext}"
-    ascii_name = re.sub(r"[^A-Za-z0-9._-]", "", name)
-    if not re.search(r"[A-Za-z0-9]", ascii_name.rsplit(".", 1)[0].removesuffix(tag)):
-        ascii_name = f"transcript{tag}.{ext}"
-    return f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{urllib.parse.quote(name)}'
-
-
-def slug(text):
-    s = re.sub(r"[^\w\s-]", "", text or "", flags=re.UNICODE).strip()
-    return re.sub(r"\s+", "-", s)[:80] or "transcript"
+    if lead and stem.startswith(lead) and not re.search(r"[A-Za-z0-9]", lead):
+        name_ascii = f"transcript{stem[len(lead):]}.{ext}"
+    else:
+        name_ascii = name
+    name_ascii = " ".join(re.sub(r"[^A-Za-z0-9._()-]", " ", name_ascii).split())
+    return f'attachment; filename="{name_ascii}"; filename*=UTF-8\'\'{urllib.parse.quote(name)}'
 
 
 def parse_options(p, cfg, model):
@@ -1054,13 +1052,15 @@ class Handler(BaseHTTPRequestHandler):
             self.app.usage.count(copies=1)
         elif self.command == "GET":  # an export
             self.app.usage.exported(fmt)
-        tag = f"-v{n}" if n else ""
-        self.reply(200, body, ctype, {"Content-Disposition": attachment(f"{slug(job.get('title'))}{tag}", fmt, tag)})
+        stem = exports.stem(job, tag=f"v{n}" if n else "")  # (the title it has now, as the page names it)
+        lead = exports.safe(exports.clean(job.get("title")) or "transcript")
+        self.reply(200, body, ctype, {"Content-Disposition": attachment(stem, fmt, lead)})
 
     def export_many(self, _params):
         """{ids, format, combined, as}: the transcripts chosen in the Export dialog, in the order given
         (app/exports.py). A zip with a file for each (as "zip", the default); their files as JSON, for the page to
-        write into a folder (as "files"); or with combined: true, one file with them all (text, Markdown or JSON).
+        write into a folder (as "files": each with its path, its text, and the other name to use when its name is
+        taken in the folder, or null); or with combined: true, one file with them all (text, Markdown or JSON).
         Transcriptions that have no transcript yet are left out."""
         p = self.body_json(limit=500_000)
         ids = p.get("ids")
@@ -1082,12 +1082,12 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "none of these transcriptions has a transcript yet")
         self.app.usage.exported(fmt, len(jobs))  # a file of this format for each (app/usage.py)
         if p.get("as") == "files" and not combined:
-            return self.json({"files": [{"path": a, "text": b} for a, b in exports.files(jobs, fmt, slug)]})
-        stem = exports.name(jobs, slug)
+            return self.json({"files": [{"path": a, "text": b, "other": c} for a, b, c in exports.files(jobs, fmt, beside=True)]})
+        stem = exports.name(jobs)
         if combined:
             body, ctype, ext = exports.combined(jobs, fmt).encode(), T.EXPORTS[fmt][1], fmt
         else:
-            body, ctype, ext = exports.zipped(exports.files(jobs, fmt, slug)), "application/zip", "zip"
+            body, ctype, ext = exports.zipped(exports.files(jobs, fmt)), "application/zip", "zip"
         self.reply(200, body, ctype, {"Content-Disposition": attachment(stem, ext)})
 
     # transcripts of one recording: grouping, comparing and combining them (app/compare.py)
@@ -1277,7 +1277,8 @@ class Handler(BaseHTTPRequestHandler):
         """{path (a folder), entries (the real paths of its recordings to transcribe; default all)} or {paths (files
         picked together), title (the course's name)}, with model, speakers, language, prompt, confirm_upload, and
         run_on and confirm_send for a paired computer: one job per recording, read in place, queued in the order of
-        the list, with the folder, or the files, as their course. Answers {"jobs": [...]}."""
+        the list, with the folder, or the files, as their course. Files that are all in one folder are that folder's
+        course, as the folder with only those files picked; title is then not used. Answers {"jobs": [...]}."""
         runner, store = self.app.runner, self.app.store
         p = self.body_json()
         self.not_for_assistants(p)
@@ -1287,9 +1288,13 @@ class Handler(BaseHTTPRequestHandler):
         if wanted is not None and not isinstance(wanted, list):
             raise ApiError(400, "entries must be a list of the recordings' paths")
         try:
-            if p.get("paths") is not None:
-                found = local.inspect_files(p["paths"])
-                course = local.files_course(p.get("title"), found["count"])
+            if p.get("paths") is not None:  # files from one folder are that folder's (local.inspect_picked)
+                found = local.inspect_picked(p["paths"])
+                if found["kind"] == "folder":
+                    course = local.folder_course(store, found)
+                    wanted = found["picked"] if wanted is None else wanted
+                else:
+                    course = local.files_course(p.get("title"), found["count"])
             else:
                 found = local.inspect_folder(p.get("path"))
                 course = local.folder_course(store, found)

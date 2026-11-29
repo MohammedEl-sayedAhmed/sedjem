@@ -100,7 +100,18 @@ applied, or you can copy the text. *Export…* at the foot of the sidebar export
 transcriptions, a whole course or all of them, pick one format, and get a zip with a file for each (a
 course's lectures numbered in a folder of their own), one combined file in text, Markdown or JSON, or,
 in Chrome, Edge and the desktop app, the files in a folder you pick. *Export course* on a lecture's page
-opens it with the course ticked. Arabic lines are laid out right to left automatically. There are
+opens it with the course ticked. An exported file's name has the model in brackets after the title, for
+example `Sprint planning (Cohere Transcribe Arabic).srt`, so two models' transcripts of one recording have
+two names. A version from *History* has its number after the title: `Sprint planning v2 (Cohere Transcribe
+Arabic).srt`. The model is the transcription's model title, else the model's id; a transcript made from
+YouTube's captions has `(YouTube captions)`. A name keeps its spaces. The characters that Windows, macOS or
+Linux refuse (`< > : " / \ | ? *` and control characters) become spaces, a name has no dot or space at its
+start or end, and the title and the model are cut so that a name stays under 255 bytes. The zip and the
+combined file are named after the course when every transcript is a lecture of one course, else
+`sedjem-transcripts`. *Into a folder* never replaces a file: a name that is already in the folder gives way to
+another name (`-2`, `-3`), and the message says how many files got another name. A folder course's files go
+beside its recordings, with the recordings' names ([folders and files as
+courses](#folders-and-files-as-courses)). Arabic lines are laid out right to left automatically. There are
 light and dark themes, the layout works in a narrow window, and the page loads nothing from outside
 (no CDN, web fonts or analytics scripts; the app's anonymous usage counts are sent by its server, as
 [privacy](#privacy) says). The one exception is YouTube's player, which the page loads only to play a
@@ -306,7 +317,9 @@ from a folder: each recording is read where it is, as a file's path is.
   its own as before. The browser's own way to pick a folder isn't used, because it would upload a copy of every file.
 - In the desktop app, *Choose folder* under the drop area opens the system's folder picker. Its file picker takes one
   recording or several at once: one is read in place on its own, and several are listed as a course, also read in
-  place.
+  place. Files picked together that are all in one folder are that folder's course: the page lists the folder, in its
+  own order and with its own numbers, and ticks only the files you picked. Files you pick later from that folder, or
+  the folder itself, join the same course. Files from different folders are a course of picked files, as below.
 - Several files dropped on the drop area, or picked together in a browser's file picker, are listed in the same way
   and become one course. They are uploaded, one after another, as one file is. A folder dropped with them is counted
   and skipped, with a note that a folder is added by its path.
@@ -328,6 +341,19 @@ adds to the same course. Files added together get the name typed in *Course name
 and the day; they are numbered 1, 2, 3 among the ones picked, and each time they are added they make a new course.
 When one of them fails to upload, the ones before it stay in the course and are marked as added in the list, and
 *Start* adds the rest to the same course.
+
+In the desktop app, the dialogs for a folder course's transcripts open in the folder of its recordings: *Export* on a
+lecture's page, *Export course*, and *Export…* when every transcript ticked is a lecture of that course. *Into a
+folder*, in the desktop app and in Chrome and Edge, writes a folder course's files flat into the folder you choose,
+with no course subfolder and no number, each with its recording's name and the format's extension: `Lecture 1.mp4`
+gives `Lecture 1.srt`. The name is the recording's name in the folder, not the transcription's title, which you may
+change. When a file with that name is already in the folder, or the export has another transcript of the same
+recording, the file has the model too: `Lecture 1 (Cohere Transcribe Arabic).srt`, then `-2`, `-3`. Video players
+show a subtitle file with the video's exact name: VLC shows it first, and mpv by default loads no other name. VLC also
+loads the files whose names contain the video's name, so `Lecture 1 (Whisper).srt` is in its subtitle menu for
+`Lecture 1.mp4`, and so is `Lecture 10.srt`. Other courses keep the course subfolder and the numbers, and a zip keeps
+them for every course. Why, and what was tested, is in
+[AgDR 25](agdr/AgDR-0025-folder-course-exports-and-export-names.md).
 
 The course works as a Drive folder's: shown once in the sidebar with its lectures, the lectures before and after it on
 each lecture's page, *Export course*, and the button that hides the course from assistants. It has no files in the
@@ -935,8 +961,8 @@ says only whether Sedjem answers.
 | `POST /api/jobs?model=&speakers=&language=&prompt=&title=&name=&modified=&confirm_upload=` | the body is the file; `modified` is the file's modified time in milliseconds, kept as the recording's date when its tags have none |
 | `POST /api/jobs` with JSON `{"path": …, "model": …, …}` | a file on this computer, read in place |
 | `POST /api/jobs?…&course_title=&course_index=&course_count=&course=` | an uploaded file that is one of several added together as a course: its number among them, how many there are and the course's name; the first one's answer gives the course's `id` in `course`, which the others send as `course` |
-| `POST /api/local/inspect` with `{"path": …}`, `{"paths": […]}` or `{"names": […], "folders": …}` | a file's path: the file, as `POST /api/probe` gives it, with `"kind": "file"`; a folder's full path (`"kind": "folder"`): its name, its real `path`, its recordings in natural name order, each with its real path as `id`, `name`, `title`, `index` and `size`, and in `skipped` how many subfolders (`folders`), other files (`files`) and links to files outside it (`links`) were left out, with `"cut": true` when there were more than 300; paths picked together, or the names of files to upload (`"kind": "files"`), listed in the same way, with the course's suggested name as `title` |
-| `POST /api/local` with `{"path": …, "entries": […], "model": …, …}` or `{"paths": […], "title": …, …}` | one transcription for each recording of a folder (all of them without `entries`, which are their real paths), or for each of the paths, read in place and queued in the list's order with the folder, or the files, as their `course` (`id`, `title`, `count`, `index`, and `local`: `"folder"` with the folder's real `path`, or `"files"`); takes `run_on` and `confirm_send` as `POST /api/jobs` does |
+| `POST /api/local/inspect` with `{"path": …}`, `{"paths": […]}` or `{"names": […], "folders": …}` | a file's path: the file, as `POST /api/probe` gives it, with `"kind": "file"`; paths that are all files directly in one folder: that folder's listing (`"kind": "folder"`, as below), with `"picked"`, the ids of the entries picked; a folder's full path (`"kind": "folder"`): its name, its real `path`, its recordings in natural name order, each with its real path as `id`, `name`, `title`, `index` and `size`, and in `skipped` how many subfolders (`folders`), other files (`files`) and links to files outside it (`links`) were left out, with `"cut": true` when there were more than 300; paths picked together, or the names of files to upload (`"kind": "files"`), listed in the same way, with the course's suggested name as `title` |
+| `POST /api/local` with `{"path": …, "entries": […], "model": …, …}` or `{"paths": […], "title": …, …}` | one transcription for each recording of a folder (all of them without `entries`, which are their real paths), or for each of the paths, read in place and queued in the list's order with the folder, or the files, as their `course` (`id`, `title`, `count`, `index`, and `local`: `"folder"` with the folder's real `path`, or `"files"`); paths that are all files directly in one folder are that folder's course, as `{"path", "entries"}` with those files, and `title` is not used; takes `run_on` and `confirm_send` as `POST /api/jobs` does |
 | `"assistant": "<name>"` in `POST /api/jobs`, `POST /api/link/inspect`, `POST /api/link` and `POST /api/jobs/<id>/cancel` | a request from the MCP server for an assistant: held to the rules the user set in *Settings → Assistants*, and each job it starts has `"assistant": {"client": "<name>"}` ([starting transcriptions](11-assistants.md#starting-transcriptions)) |
 | `GET /api/jobs`, `GET /api/jobs/<id>` | the list, newest first, each with `changed` (when its latest version was saved, else when it finished or was added) and `recorded` (when the recording was made, else when it was added); one job with its lines (partial while it runs), its `details`, and the same as the labelled `detail_groups` the page shows |
 | `PATCH /api/jobs/<id>` | `title`, `speaker_names`, `lines`, or `merge: {from, into}`; with `base_version`, 409 and no change when that isn't the latest version |
@@ -944,7 +970,7 @@ says only whether Sedjem answers.
 | `POST /api/jobs/<id>/branch` with `{"version": …, "name": …}` | a branch: a new transcript of the recording that starts as that version |
 | `POST /api/jobs/<id>/main` with `{"main": true}` | the recording's main transcript (`false` unmarks it) |
 | `GET /api/jobs/<id>/audio`, `GET /api/jobs/<id>/export/{txt,srt,vtt,md,json}` | `?details=0` leaves the details out of an export |
-| `POST /api/export` with `{"ids": […], "format": …}` | many transcripts at once, in the order given: a zip with a file for each; with `"combined": true`, one file (`txt`, `md` or `json`); with `"as": "files"`, the files as JSON (`path` and `text`). Transcriptions without a transcript are left out |
+| `POST /api/export` with `{"ids": […], "format": …}` | many transcripts at once, in the order given: a zip with a file for each; with `"combined": true`, one file (`txt`, `md` or `json`); with `"as": "files"`, the files as JSON for *Into a folder*: `path`, `text`, and `other`, the name to use when `path` is taken in the folder (a folder course's lecture, which is flat and has its recording's name), else `null`. Each file's name has the model in brackets, except a folder course's lecture in `"as": "files"`, which has it only in `other`. Transcriptions without a transcript are left out |
 | `GET /api/jobs/<id>/video` | the job's `video.mp4`, when its `video` field (`{"width", "height"}`) is set; both media calls answer byte ranges |
 | `POST /api/link/inspect` with `{"url": …}` | a YouTube video or playlist: its videos in order, their lengths, and which have captions made by people; a Google Drive file: its name and length; or a Drive folder (`"kind": "folder"`): its name, its audio and video files in natural name order, each with its `name`, `title`, `index` and `type`, and in `skipped` how many subfolders (`folders`) and other files (`files`) were left out, with `"cut": true` when there were more than 300 (`"site"` says which site). `POST /api/youtube/inspect`, its name before Drive links, does the same |
 | `POST /api/link` with `{"url": …, "model": …, "entries": […], "captions": true, "stream": false, …}` | one transcription per video (all of them without `entries`), queued in playlist order, one for a Drive file, or one for each file of a Drive folder (all of them without `entries`), queued in the folder's order with the folder as their `course` (`id`, `title`, `url`, `count`, `index`); with `"stream": true`, each YouTube video downloads only the sound, and its job has `"stream": true` so that its page plays the video from YouTube. A Drive job has `drive_id`, and ignores `captions` and `stream`. `POST /api/youtube` does the same |

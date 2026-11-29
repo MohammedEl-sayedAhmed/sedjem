@@ -30,7 +30,8 @@ Sedjem picks the first of these that works:
    Windows 10 and 11), WebKit on macOS, GTK WebKit or Qt on Linux. It adds native *Open* and *Save*
    dialogs: recordings picked with *choose files* are read in place rather than copied (several become a course),
    *Choose folder* adds a folder's recordings as a course, read in place too, and exports are saved where you
-   choose. On Windows, Sedjem first checks that the WebView2 runtime is
+   choose (the dialog opens in the folder of the recordings for a folder course, and *Into a folder* never
+   replaces a file that is already there). On Windows, Sedjem first checks that the WebView2 runtime is
    installed, because without it pywebview would quietly fall back to the old Internet Explorer
    engine, which can't run the app.
 2. An app-mode browser window: Edge, Chrome, Chromium or Brave with `--app` (no tabs or address bar)

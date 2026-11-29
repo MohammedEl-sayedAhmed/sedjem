@@ -395,10 +395,11 @@ class HistoryApi(unittest.TestCase):
         job = self.app.store.get(jid)
         status, txt, headers = self.call("GET", f"{base}/export/txt?version=1&details=0")
         self.assertEqual(txt.decode(), T.to_txt({**job, "title": "Weekly sync", "speaker_names": {}}, fixed))
-        self.assertIn("Weekly-sync-v1.txt", headers["Content-Disposition"])
+        self.assertIn("Weekly%20sync%20v1%20%28whisper-medium%20code-switching%29.txt", headers["Content-Disposition"],
+                      "the version after the title, then the model")
         status, txt, headers = self.call("GET", f"{base}/export/txt?version=0&details=0")
         self.assertEqual(txt.decode(), T.to_txt(job, lines), "version 0: the model's output")
-        self.assertIn("Weekly-sync-v0.txt", headers["Content-Disposition"])
+        self.assertIn("Weekly%20sync%20v0%20%28whisper-medium%20code-switching%29.txt", headers["Content-Disposition"])
         self.assertEqual(self.call("GET", f"{base}/export/txt?details=0")[1].decode(), T.to_txt(job, lines),
                          "the current version")
         # the details that come with an export say whether that version was corrected by hand

@@ -120,7 +120,7 @@ function expSync() {
 function expName(ids, ext) {
   const jobs = expJobs().filter((j) => ids.includes(j.id)), courses = new Set(jobs.map((j) => j.course?.id));
   const course = courses.size === 1 && jobs[0].course ? jobs[0].course.title : "";
-  return `${course ? fileSlug(course) : "sedjem-transcripts"}.${ext}`;
+  return `${(course ? fileSafe(fileName(course)) : "") || "sedjem-transcripts"}.${ext}`;
 }
 
 async function expFetch(body) {  // POST /api/export with the page's secret, as api.req, but for a file
@@ -172,15 +172,41 @@ async function exportMany() {
   finally { EXP.busy = false; if ($("#exportMany").open) expSync(); }
 }
 
+// The message after files were saved into a folder: how many, where, and how many got another name because a file
+// with their name was already there (a file is never replaced).
+const expSaved = (count, renamed, where) => `Saved ${count} file${count === 1 ? "" : "s"} in ${where}` +
+  (renamed ? `. ${renamed} got another name, because a file with ${renamed === 1 ? "its" : "their"} name was already there` : "");
+
+// The names to try for a file in a folder, in order, as app/exports.py names gives them: the name, its other name
+// (a folder course's lecture: its recording's name with the model), then the last of them with -2, -3 before the
+// extension.
+function* expNames(name, other) {
+  yield name;
+  const last = other && other !== name ? other : name;
+  if (last !== name) yield last;
+  const dot = last.lastIndexOf("."), stem = dot > 0 ? last.slice(0, dot) : last, ext = dot > 0 ? last.slice(dot) : "";
+  for (let n = 2; ; n++) yield `${stem}-${n}${ext}`;
+}
+
+// The first of those names that no file in the folder (a directory handle) has yet. A file is never replaced.
+async function expFreeName(dir, name, other) {
+  for (const tried of expNames(name, other)) {
+    try { await dir.getFileHandle(tried); } catch (e) {
+      if (e.name === "NotFoundError") return tried;
+      throw e;
+    }
+  }
+}
+
 // A file each, into a folder: picked and written by the desktop window, else by the browser (Chrome and Edge),
-// which asks for the folder first and then writes what the server gives it, a course's lectures in a folder of
-// their own
+// which asks for the folder first and then writes what the server gives it: a course's lectures in a folder of
+// their own, a folder course's flat, each with its recording's name (app/exports.py files)
 async function exportToFolder() {
   const ids = expIds(), fmt = EXP.format;
   if (!ids.length || EXP.busy) return;
   const d = desktopApi();
   if (d && d.export_folder) {
-    try { const r = await d.export_folder(ids, fmt); if (r) expDone(`Saved ${r.count} file${r.count === 1 ? "" : "s"} in ${r.folder}`); } catch (e) { toast(e.message, "error"); }
+    try { const r = await d.export_folder(ids, fmt); if (r) expDone(expSaved(r.count, r.renamed, r.folder)); } catch (e) { toast(e.message, "error"); }
     return;
   }
   let dir;
@@ -192,15 +218,18 @@ async function exportToFolder() {
   expSync();
   try {
     const { files } = await (await expFetch({ ids, format: fmt, as: "files" })).json();
+    let renamed = 0;
     for (const f of files) {
       const parts = f.path.split("/");
       let here = dir;
       for (const p of parts.slice(0, -1)) here = await here.getDirectoryHandle(p, { create: true });
-      const out = await (await here.getFileHandle(parts.at(-1), { create: true })).createWritable();
+      const name = await expFreeName(here, parts.at(-1), f.other);
+      renamed += name !== parts.at(-1) ? 1 : 0;
+      const out = await (await here.getFileHandle(name, { create: true })).createWritable();
       await out.write(f.text);
       await out.close();
     }
-    expDone(`Saved ${files.length} file${files.length === 1 ? "" : "s"} in ${dir.name}`);
+    expDone(expSaved(files.length, renamed, dir.name));
   } catch (e) { toast(`Could not save: ${e.message}`, "error"); }
   finally { EXP.busy = false; if ($("#exportMany").open) expSync(); }
 }
