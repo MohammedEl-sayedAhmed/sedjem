@@ -1,6 +1,6 @@
 # Sedjem statistics
 
-Updated on 2026-11-29 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-10-05.
+Updated on 2026-11-30 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-10-05.
 
 <a href="charts/activity-light.svg#gh-light-mode-only"><img src="charts/activity-light.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
 <a href="charts/activity-dark.svg#gh-dark-mode-only"><img src="charts/activity-dark.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
@@ -9,15 +9,18 @@ Updated on 2026-11-29 by the Repository stats workflow on main (`.github/workflo
 
 | | |
 |---|---|
-| Downloads of the app, all releases | 188 |
-| Clones since 2026-10-05 | 5,298 (1,102 unique per day, added up) |
-| Page views since 2026-10-05 | 867 (189 unique per day, added up) |
+| Downloads of the app, all releases | 201 |
+| Clones since 2026-10-05 | 5,507 (1,130 unique per day, added up) |
+| Page views since 2026-10-05 | 910 (193 unique per day, added up) |
 | Stars, forks, watchers | 11, 0, 0 |
 
 ## Downloads by release
 
 | Release | File | Downloads |
 |---|---|---|
+| v0.3.7 | Sedjem-0.3.7-linux-x64.tar.gz | 2 |
+| v0.3.7 | Sedjem-0.3.7-setup.exe | 5 |
+| v0.3.7 | SHA256SUMS.txt | 4 |
 | v0.3.7-preview.20261129 | Sedjem-0.3.7-preview.20261129-linux-x64.tar.gz | 1 |
 | v0.3.7-preview.20261129 | Sedjem-0.3.7-preview.20261129-setup.exe | 1 |
 | v0.3.7-preview.20261129 | SHA256SUMS.txt | 2 |
@@ -25,8 +28,8 @@ Updated on 2026-11-29 by the Repository stats workflow on main (`.github/workflo
 | v0.3.7-preview.20261125 | Sedjem-0.3.7-preview.20261125-setup.exe | 1 |
 | v0.3.7-preview.20261125 | SHA256SUMS.txt | 1 |
 | v0.3.6 | Sedjem-0.3.6-linux-x64.tar.gz | 4 |
-| v0.3.6 | Sedjem-0.3.6-setup.exe | 6 |
-| v0.3.6 | SHA256SUMS.txt | 5 |
+| v0.3.6 | Sedjem-0.3.6-setup.exe | 12 |
+| v0.3.6 | SHA256SUMS.txt | 11 |
 | v0.3.6-preview.20261124 | Sedjem-0.3.6-preview.20261124-linux-x64.tar.gz | 1 |
 | v0.3.6-preview.20261124 | Sedjem-0.3.6-preview.20261124-setup.exe | 2 |
 | v0.3.6-preview.20261124 | SHA256SUMS.txt | 2 |
@@ -60,6 +63,7 @@ Updated on 2026-11-29 by the Repository stats workflow on main (`.github/workflo
 
 | Day | Clones | Unique cloners | Views | Unique visitors |
 |---|---|---|---|---|
+| 2026-11-29 | 209 | 28 | 43 | 4 |
 | 2026-11-28 | 82 | 19 | 6 | 2 |
 | 2026-11-27 | 12 | 10 | 0 | 0 |
 | 2026-11-26 | 112 | 7 | 2 | 2 |
@@ -89,17 +93,16 @@ Updated on 2026-11-29 by the Repository stats workflow on main (`.github/workflo
 | 2026-11-02 | 53 | 24 | 11 | 5 |
 | 2026-11-01 | 215 | 80 | 3 | 2 |
 | 2026-10-31 | 78 | 29 | 14 | 7 |
-| 2026-10-30 | 627 | 76 | 101 | 4 |
 
-## Where visitors came from (the 14 days to 2026-11-29)
+## Where visitors came from (the 14 days to 2026-11-30)
 
 | Site | Views | Unique visitors |
 |---|---|---|
-| github.com | 12 | 6 |
+| github.com | 12 | 5 |
 | Google | 8 | 7 |
 | mohammedel-sayedahmed.github.io | 5 | 3 |
+| linkedin.com | 2 | 2 |
 | com.linkedin.android | 1 | 1 |
-| linkedin.com | 1 | 1 |
 
 ## Reading the numbers
 
