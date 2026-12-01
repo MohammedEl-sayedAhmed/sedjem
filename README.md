@@ -1,6 +1,6 @@
 # Sedjem statistics
 
-Updated on 2026-11-30 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-10-05.
+Updated on 2026-12-01 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-10-05.
 
 <a href="charts/activity-light.svg#gh-light-mode-only"><img src="charts/activity-light.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
 <a href="charts/activity-dark.svg#gh-dark-mode-only"><img src="charts/activity-dark.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
@@ -9,32 +9,32 @@ Updated on 2026-11-30 by the Repository stats workflow on main (`.github/workflo
 
 | | |
 |---|---|
-| Downloads of the app, all releases | 201 |
-| Clones since 2026-10-05 | 5,507 (1,130 unique per day, added up) |
-| Page views since 2026-10-05 | 910 (193 unique per day, added up) |
+| Downloads of the app, all releases | 210 |
+| Clones since 2026-10-05 | 5,608 (1,164 unique per day, added up) |
+| Page views since 2026-10-05 | 916 (196 unique per day, added up) |
 | Stars, forks, watchers | 11, 0, 0 |
 
 ## Downloads by release
 
 | Release | File | Downloads |
 |---|---|---|
-| v0.3.7 | Sedjem-0.3.7-linux-x64.tar.gz | 2 |
-| v0.3.7 | Sedjem-0.3.7-setup.exe | 5 |
-| v0.3.7 | SHA256SUMS.txt | 4 |
+| v0.3.8-preview.20261201 | Sedjem-0.3.8-preview.20261201-linux-x64.tar.gz | 1 |
+| v0.3.8-preview.20261201 | Sedjem-0.3.8-preview.20261201-setup.exe | 1 |
+| v0.3.8-preview.20261201 | SHA256SUMS.txt | 1 |
+| v0.3.7 | Sedjem-0.3.7-linux-x64.tar.gz | 3 |
+| v0.3.7 | Sedjem-0.3.7-setup.exe | 7 |
+| v0.3.7 | SHA256SUMS.txt | 5 |
 | v0.3.7-preview.20261129 | Sedjem-0.3.7-preview.20261129-linux-x64.tar.gz | 1 |
 | v0.3.7-preview.20261129 | Sedjem-0.3.7-preview.20261129-setup.exe | 1 |
 | v0.3.7-preview.20261129 | SHA256SUMS.txt | 2 |
 | v0.3.7-preview.20261125 | Sedjem-0.3.7-preview.20261125-linux-x64.tar.gz | 1 |
 | v0.3.7-preview.20261125 | Sedjem-0.3.7-preview.20261125-setup.exe | 1 |
 | v0.3.7-preview.20261125 | SHA256SUMS.txt | 1 |
-| v0.3.6 | Sedjem-0.3.6-linux-x64.tar.gz | 4 |
-| v0.3.6 | Sedjem-0.3.6-setup.exe | 12 |
+| v0.3.6 | Sedjem-0.3.6-linux-x64.tar.gz | 5 |
+| v0.3.6 | Sedjem-0.3.6-setup.exe | 13 |
 | v0.3.6 | SHA256SUMS.txt | 11 |
-| v0.3.6-preview.20261124 | Sedjem-0.3.6-preview.20261124-linux-x64.tar.gz | 1 |
-| v0.3.6-preview.20261124 | Sedjem-0.3.6-preview.20261124-setup.exe | 2 |
-| v0.3.6-preview.20261124 | SHA256SUMS.txt | 2 |
-| v0.3.5 | Sedjem-0.3.5-linux-x64.tar.gz | 4 |
-| v0.3.5 | Sedjem-0.3.5-setup.exe | 30 |
+| v0.3.5 | Sedjem-0.3.5-linux-x64.tar.gz | 5 |
+| v0.3.5 | Sedjem-0.3.5-setup.exe | 31 |
 | v0.3.5 | SHA256SUMS.txt | 25 |
 | v0.3.4 | Sedjem-0.3.4-linux-x64.tar.gz | 7 |
 | v0.3.4 | Sedjem-0.3.4-setup.exe | 14 |
@@ -57,12 +57,13 @@ Updated on 2026-11-30 by the Repository stats workflow on main (`.github/workflo
 | v0.1.0 | Sedjem-0.1.0-linux-x64.tar.gz | 4 |
 | v0.1.0 | Sedjem-0.1.0-setup.exe | 14 |
 | v0.1.0 | SHA256SUMS.txt | 2 |
-| 12 deleted releases | the app's files | 29 |
+| 13 deleted releases | the app's files | 32 |
 
 ## Last 30 days
 
 | Day | Clones | Unique cloners | Views | Unique visitors |
 |---|---|---|---|---|
+| 2026-11-30 | 101 | 34 | 6 | 3 |
 | 2026-11-29 | 209 | 28 | 43 | 4 |
 | 2026-11-28 | 82 | 19 | 6 | 2 |
 | 2026-11-27 | 12 | 10 | 0 | 0 |
@@ -92,15 +93,14 @@ Updated on 2026-11-30 by the Repository stats workflow on main (`.github/workflo
 | 2026-11-03 | 14 | 10 | 12 | 6 |
 | 2026-11-02 | 53 | 24 | 11 | 5 |
 | 2026-11-01 | 215 | 80 | 3 | 2 |
-| 2026-10-31 | 78 | 29 | 14 | 7 |
 
-## Where visitors came from (the 14 days to 2026-11-30)
+## Where visitors came from (the 14 days to 2026-12-01)
 
 | Site | Views | Unique visitors |
 |---|---|---|
 | github.com | 12 | 5 |
-| Google | 8 | 7 |
-| mohammedel-sayedahmed.github.io | 5 | 3 |
+| Google | 9 | 8 |
+| mohammedel-sayedahmed.github.io | 6 | 4 |
 | linkedin.com | 2 | 2 |
 | com.linkedin.android | 1 | 1 |
 
