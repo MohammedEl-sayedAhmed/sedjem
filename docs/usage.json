@@ -251,6 +251,276 @@
     }
    },
    "skipped": 0
+  },
+  "2026-11": {
+   "month": "2026-11",
+   "exported": "2026-12-01",
+   "installs": {
+    "active": 22,
+    "new": 20,
+    "countries": {
+     "count": 5,
+     "installs": {
+      "EG": 18,
+      "other": 4
+     }
+    },
+    "regions": {
+     "EG: Cairo Governorate": 6,
+     "EG: Giza": 5,
+     "EG: Alexandria": 3,
+     "other": 8
+    },
+    "systems": {
+     "Windows": 20,
+     "other": 2
+    },
+    "system_versions": {
+     "Windows 10.0.26200": 7,
+     "Windows 10.0.26300": 6,
+     "Windows 10.0.19045": 4,
+     "other": 5
+    },
+    "versions": {
+     "0.3.2": 8,
+     "0.3.5": 4,
+     "other": 10
+    },
+    "locales": {
+     "en-us": 19,
+     "other": 3
+    }
+   },
+   "retention": {
+    "install_age": {
+     "0": 19,
+     "1": 3
+    }
+   },
+   "settings": {
+    "channel": {
+     "stable": 0.955,
+     "latest": 0.045
+    },
+    "update_check": {
+     "on": 0.409,
+     "off": 0.364,
+     "unasked": 0.227
+    },
+    "language": {
+     "ar": 1.0
+    },
+    "speaker_model": {
+     "titanet_small": 1.0
+    },
+    "device": {
+     "auto": 1.0
+    },
+    "mcp_write": {
+     "on": 0.045,
+     "off": 0.955
+    },
+    "update_check_on": 0.409
+   },
+   "hardware": {
+    "kind": {
+     "installer": 19,
+     "linux-build": 1,
+     "source": 2
+    },
+    "ui": {
+     "desktop": 22
+    },
+    "cpu": {
+     "intel": 21,
+     "amd": 1
+    },
+    "gpu": {
+     "none": 3,
+     "intel": 8,
+     "nvidia": 11
+    },
+    "gpu_vram": {
+     "none": 11,
+     "under 4": 4,
+     "4-8": 7
+    },
+    "cuda": {
+     "yes": 10,
+     "no": 12
+    },
+    "vulkan": {
+     "yes": 19,
+     "no": 3
+    },
+    "ram": {
+     "under 8": 1,
+     "8-16": 18,
+     "16-32": 3
+    },
+    "cores": {
+     "under 4": 1,
+     "4-8": 14,
+     "8-16": 5,
+     "over 16": 2
+    },
+    "power": {
+     "balanced": 2,
+     "unknown": 20
+    },
+    "disk_free": {
+     "10-50": 7,
+     "50-200": 13,
+     "over 200": 2
+    }
+   },
+   "library": {
+    "library": {
+     "0": 19,
+     "1-9": 1,
+     "10-49": 2
+    },
+    "courses": {
+     "0": 20,
+     "1-4": 2
+    }
+   },
+   "adoption": {
+    "models": {
+     "cohere": 0.182,
+     "whisper_medium": 0.136,
+     "whisper_large": 0.045,
+     "other_local": 0.0,
+     "titanet_large": 0.045,
+     "campp": 0.045,
+     "nemotron": 0.045
+    },
+    "hosted_keys": {
+     "elevenlabs": 0.0,
+     "speechmatics": 0.0,
+     "gemini": 0.0,
+     "deepgram": 0.0,
+     "assemblyai": 0.0,
+     "azure": 0.0,
+     "openai": 0.0,
+     "groq": 0.0,
+     "mistral": 0.0
+    }
+   },
+   "weekly": {
+    "active_installs": {
+     "2026-W45": 3,
+     "2026-W46": 5,
+     "2026-W47": 8,
+     "2026-W48": 2
+    },
+    "days_used": 2.56,
+    "starts": 4.44,
+    "transcriptions": 8.72,
+    "hours": 5.47
+   },
+   "runs": {
+    "transcriptions": 157,
+    "hours": 98.5,
+    "models": {
+     "cohere": 10,
+     "whisper_medium": 143,
+     "whisper_large": 0,
+     "other_local": 2,
+     "hosted": 2
+    },
+    "hosted_share": 0.013,
+    "hosted_services": {
+     "elevenlabs": 2,
+     "speechmatics": 0,
+     "gemini": 0,
+     "deepgram": 0,
+     "assemblyai": 0,
+     "azure": 0,
+     "openai": 0,
+     "groq": 0,
+     "mistral": 0
+    },
+    "speaker_models": {
+     "titanet_small": 155,
+     "titanet_large": 0,
+     "campp": 0,
+     "nemotron": 0
+    },
+    "speakers": {
+     "labelled": 157,
+     "given": 44,
+     "estimated": 113
+    },
+    "lengths": {
+     "under 5": 17,
+     "5-30": 71,
+     "30-60": 42,
+     "over 60": 27
+    },
+    "languages": {
+     "ar": 156,
+     "en": 1,
+     "auto": 0
+    }
+   },
+   "devices": {
+    "cpu_runs": 134,
+    "gpu_runs": 21,
+    "gpu_fallbacks": 1,
+    "gpu_share": 0.135,
+    "fallback_rate": 0.045,
+    "real_time_factor": {
+     "cohere": 0.17,
+     "whisper_medium": 0.97,
+     "whisper_large": null,
+     "other_local": 0.05,
+     "hosted": 0.08
+    }
+   },
+   "rates": {
+    "ended": 161,
+    "failed": 0.012,
+    "failed_read": 0.0,
+    "failed_model": 0.006,
+    "failed_hosted": 0.006,
+    "failed_download": 0.0,
+    "cancelled": 0.0
+   },
+   "features": {
+    "weeks_using": {
+     "youtube": 0.056,
+     "editing": 0.0,
+     "compare": 0.0,
+     "combine": 0.0,
+     "export": 0.5,
+     "copy": 0.333,
+     "assistants": 0.0
+    },
+    "youtube": 27,
+    "youtube_captions": 2,
+    "courses_created": 1,
+    "compares": 0,
+    "combines": 0,
+    "edit_sessions": 0,
+    "renames": 0,
+    "merges": 0,
+    "branches": 0,
+    "restores": 0,
+    "copies": 126,
+    "assistant_requests": 0,
+    "assistant_saves": 0,
+    "model_downloads": 20,
+    "update_installs": 6,
+    "exports": {
+     "txt": 46,
+     "srt": 2,
+     "vtt": 35,
+     "md": 0,
+     "json": 17
+    }
+   },
+   "skipped": 0
   }
  },
  "website": {
@@ -297,44 +567,29 @@
     }
    },
    "skipped": 0
-  }
- },
- "so_far": {
-  "month": "2026-11",
-  "through": "2026-11-29",
-  "app": {
+  },
+  "2026-11": {
    "month": "2026-11",
-   "exported": "2026-11-29",
-   "installs": {
-    "active": 20,
-    "new": 18,
-    "countries": {
-     "count": 5
+   "exported": "2026-12-01",
+   "page_views": 229,
+   "visitors": 69,
+   "countries": {
+    "count": 7,
+    "page_views": {
+     "EG": 180,
+     "US": 27,
+     "QA": 9,
+     "SA": 9,
+     "other": 4
     }
    },
-   "runs": {
-    "transcriptions": 97,
-    "hours": 78.0
-   }
-  },
-  "website": {
-   "month": "2026-11",
-   "exported": "2026-11-29",
-   "page_views": 222,
-   "visitors": 62,
-   "countries": {
-    "count": 7
-   },
-   "downloads": {
-    "clicks": 10
-   },
    "visits": {
-    "total": 221,
+    "total": 228,
     "countries": {
-     "EG": 176,
-     "US": 25,
+     "EG": 180,
+     "US": 26,
+     "QA": 9,
      "SA": 9,
-     "QA": 7,
      "SG": 2,
      "CN": 1,
      "FR": 1
@@ -368,9 +623,51 @@
      "2026-11-26": 0,
      "2026-11-27": 0,
      "2026-11-28": 148,
-     "2026-11-29": 0
+     "2026-11-29": 2,
+     "2026-11-30": 5
     }
-   }
+   },
+   "pages": {
+    "en": 156,
+    "ar": 73,
+    "404": 0
+   },
+   "systems": {
+    "Linux": 147,
+    "Windows": 50,
+    "Android": 14,
+    "iOS": 12,
+    "macOS": 5,
+    "other": 1
+   },
+   "devices": {
+    "phone": 58,
+    "tablet": 46,
+    "desktop": 125
+   },
+   "referrers": {
+    "none": 207,
+    "sites": {
+     "linkedin.com": 12,
+     "com.linkedin.android": 3,
+     "other": 7
+    }
+   },
+   "sources": {
+    "none": 208,
+    "tags": {
+     "linkedin": 21
+    }
+   },
+   "downloads": {
+    "clicks": 11,
+    "platforms": {
+     "windows": 9,
+     "linux": 1,
+     "source": 1
+    }
+   },
+   "skipped": 0
   }
  }
 }
