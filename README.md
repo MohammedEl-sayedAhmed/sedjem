@@ -239,7 +239,7 @@ Totals from the app's anonymous usage counts, published once a month
 ([how they are made](docs/13-usage-counts.md#public-totals)):
 
 <!-- usage-totals:start -->
-In October 2026, 4 installs ran Sedjem, in 1 country, and 3 were new. They made 5 transcriptions of 5.0 hours of audio, 0% of them with hosted services. Every month's totals are in [docs/usage.json](docs/usage.json).
+In November 2026, 22 installs ran Sedjem, in 5 countries, and 20 were new. They made 157 transcriptions of 98.5 hours of audio, 1% of them with hosted services. Every month's totals are in [docs/usage.json](docs/usage.json).
 <!-- usage-totals:end -->
 
 ## More

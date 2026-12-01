@@ -258,6 +258,7 @@ are kept in `aptabase/`, which git ignores, and never go into the repository. Th
 <!-- usage-totals:start -->
 | Month | Active installs | New installs | Countries | Transcriptions | Hours | Hosted |
 |---|---|---|---|---|---|---|
+| November 2026 | 22 | 20 | 5 | 157 | 98.5 | 1% |
 | October 2026 | 4 | 3 | 1 | 5 | 5.0 | 0% |
 
 Each month's other totals (retention, settings, hardware, the models downloaded, weekly use, the runs, speed, failures and features) are in [docs/usage.json](usage.json).
