@@ -1,6 +1,6 @@
 # Sedjem statistics
 
-Updated on 2026-12-04 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-10-05.
+Updated on 2026-12-05 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-10-05.
 
 <a href="charts/activity-light.svg#gh-light-mode-only"><img src="charts/activity-light.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
 <a href="charts/activity-dark.svg#gh-dark-mode-only"><img src="charts/activity-dark.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
@@ -9,9 +9,9 @@ Updated on 2026-12-04 by the Repository stats workflow on main (`.github/workflo
 
 | | |
 |---|---|
-| Downloads of the app, all releases | 213 |
-| Clones since 2026-10-05 | 5,842 (1,233 unique per day, added up) |
-| Page views since 2026-10-05 | 969 (205 unique per day, added up) |
+| Downloads of the app, all releases | 216 |
+| Clones since 2026-10-05 | 5,890 (1,270 unique per day, added up) |
+| Page views since 2026-10-05 | 981 (215 unique per day, added up) |
 | Stars, forks, watchers | 11, 0, 0 |
 
 ## Downloads by release
@@ -22,7 +22,7 @@ Updated on 2026-12-04 by the Repository stats workflow on main (`.github/workflo
 | v0.3.8-preview.20261201 | Sedjem-0.3.8-preview.20261201-setup.exe | 1 |
 | v0.3.8-preview.20261201 | SHA256SUMS.txt | 1 |
 | v0.3.7 | Sedjem-0.3.7-linux-x64.tar.gz | 4 |
-| v0.3.7 | Sedjem-0.3.7-setup.exe | 9 |
+| v0.3.7 | Sedjem-0.3.7-setup.exe | 12 |
 | v0.3.7 | SHA256SUMS.txt | 5 |
 | v0.3.7-preview.20261129 | Sedjem-0.3.7-preview.20261129-linux-x64.tar.gz | 1 |
 | v0.3.7-preview.20261129 | Sedjem-0.3.7-preview.20261129-setup.exe | 1 |
@@ -60,6 +60,8 @@ Updated on 2026-12-04 by the Repository stats workflow on main (`.github/workflo
 
 | Day | Clones | Unique cloners | Views | Unique visitors |
 |---|---|---|---|---|
+| 2026-12-04 | 33 | 23 | 5 | 4 |
+| 2026-12-03 | 15 | 14 | 7 | 6 |
 | 2026-12-02 | 45 | 29 | 24 | 4 |
 | 2026-12-01 | 189 | 40 | 29 | 5 |
 | 2026-11-30 | 101 | 34 | 6 | 3 |
@@ -88,18 +90,15 @@ Updated on 2026-12-04 by the Repository stats workflow on main (`.github/workflo
 | 2026-11-07 | 157 | 29 | 32 | 6 |
 | 2026-11-06 | 132 | 27 | 32 | 5 |
 | 2026-11-05 | 15 | 9 | 2 | 2 |
-| 2026-11-04 | 17 | 10 | 6 | 2 |
-| 2026-11-03 | 14 | 10 | 12 | 6 |
 
-## Where visitors came from (the 14 days to 2026-12-04)
+## Where visitors came from (the 14 days to 2026-12-05)
 
 | Site | Views | Unique visitors |
 |---|---|---|
-| github.com | 15 | 6 |
-| Google | 11 | 10 |
-| mohammedel-sayedahmed.github.io | 7 | 6 |
+| github.com | 18 | 7 |
+| Google | 13 | 12 |
+| mohammedel-sayedahmed.github.io | 5 | 4 |
 | linkedin.com | 3 | 3 |
-| com.linkedin.android | 1 | 1 |
 
 ## Reading the numbers
 
