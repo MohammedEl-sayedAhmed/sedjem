@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="550" viewBox="0 0 800 550" role="img" aria-labelledby="title desc" font-family='system-ui, -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
 <title id="title">Sedjem on GitHub: downloads, stars and forks, clones and page views</title>
-<desc id="desc">Four charts on one time axis, from 26 September 2026 to 5 December 2026. Downloads of the app, all releases, as a running total: 216 on 5 December 2026, recorded since 19 October 2026. Releases: v0.1.0 on 26 September 2026, v0.2.0 on 19 October 2026, v0.3.0 on 29 October 2026, v0.3.1 on 29 October 2026, v0.3.2 on 30 October 2026, v0.3.3 on 9 November 2026, v0.3.4 on 13 November 2026, v0.3.5 on 18 November 2026, v0.3.6 on 24 November 2026, v0.3.7 on 29 November 2026, v0.3.7-preview.20261129 on 29 November 2026, v0.3.8-preview.20261201 on 1 December 2026. Stars: 11, the first on 28 September 2026. Forks: none yet. Clones per day: 5,890 since 5 October 2026, the most 627 on 30 October 2026. Page views per day: 981 since 5 October 2026, the most 101 on 30 October 2026.</desc>
+<desc id="desc">Four charts on one time axis, from 26 September 2026 to 6 December 2026. Downloads of the app, all releases, as a running total: 217 on 6 December 2026, recorded since 19 October 2026. Releases: v0.1.0 on 26 September 2026, v0.2.0 on 19 October 2026, v0.3.0 on 29 October 2026, v0.3.1 on 29 October 2026, v0.3.2 on 30 October 2026, v0.3.3 on 9 November 2026, v0.3.4 on 13 November 2026, v0.3.5 on 18 November 2026, v0.3.6 on 24 November 2026, v0.3.7 on 29 November 2026, v0.3.7-preview.20261129 on 29 November 2026, v0.3.8-preview.20261201 on 1 December 2026. Stars: 11, the first on 28 September 2026. Forks: none yet. Clones per day: 5,946 since 5 October 2026, the most 627 on 30 October 2026. Page views per day: 985 since 5 October 2026, the most 101 on 30 October 2026.</desc>
 <rect x="0.5" y="0.5" width="799" height="549" rx="6" fill="#ffffff" stroke="#d1d9e0"/>
 <text x="20" y="32" font-size="15" fill="#1f2328" font-weight="600">Sedjem on GitHub</text>
-<text x="780" y="32" font-size="12" fill="#59636e" text-anchor="end">26 Sep to 5 Dec 2026</text>
-<g data-panel="downloads" data-x="2026-09-26 2026-12-05 56.08 4.17" data-y="250 234 114">
+<text x="780" y="32" font-size="12" fill="#59636e" text-anchor="end">26 Sep to 6 Dec 2026</text>
+<g data-panel="downloads" data-x="2026-09-26 2026-12-06 56.06 4.11" data-y="250 234 114">
 <text x="20" y="66" font-size="13" fill="#1f2328" font-weight="600">Downloads of the app, all releases</text>
 <text x="20" y="84" font-size="12" fill="#59636e">Running total of the installer and the Linux archive</text>
 <line x1="54" y1="210" x2="350" y2="210" stroke="#e4e8ec"/>
@@ -19,27 +19,27 @@
 <text x="48" y="118" font-size="11" fill="#59636e" text-anchor="end">250</text>
 <line x1="54" y1="234" x2="350" y2="234" stroke="#b8c0c8"/>
 <text x="48" y="238" font-size="11" fill="#59636e" text-anchor="end">0</text>
-<text x="76.93" y="250" font-size="11" fill="#59636e" text-anchor="middle">Oct</text>
-<text x="206.17" y="250" font-size="11" fill="#59636e" text-anchor="middle">Nov</text>
-<text x="331.24" y="250" font-size="11" fill="#59636e" text-anchor="middle">Dec</text>
-<g data-release="v0.3.8-preview.20261201" data-date="2026-12-01"><line x1="331.24" y1="106" x2="331.24" y2="234" stroke="#8c959f"/><text x="251.74" y="102" font-size="11" fill="#59636e">v0.3.8-preview.20261201</text></g>
-<g data-release="v0.3.7-preview.20261129" data-date="2026-11-29"><line x1="322.9" y1="114" x2="322.9" y2="234" stroke="#8c959f"/></g>
-<g data-release="v0.3.7" data-date="2026-11-29"><line x1="322.9" y1="114" x2="322.9" y2="234" stroke="#8c959f"/></g>
-<g data-release="v0.3.6" data-date="2026-11-24"><line x1="302.06" y1="114" x2="302.06" y2="234" stroke="#8c959f"/></g>
-<g data-release="v0.3.5" data-date="2026-11-18"><line x1="277.04" y1="114" x2="277.04" y2="234" stroke="#8c959f"/></g>
-<g data-release="v0.3.4" data-date="2026-11-13"><line x1="256.2" y1="114" x2="256.2" y2="234" stroke="#8c959f"/></g>
-<g data-release="v0.3.3" data-date="2026-11-09"><line x1="239.52" y1="114" x2="239.52" y2="234" stroke="#8c959f"/></g>
-<g data-release="v0.3.2" data-date="2026-10-30"><line x1="197.83" y1="106" x2="197.83" y2="234" stroke="#8c959f"/><text x="182.43" y="102" font-size="11" fill="#59636e">v0.3.2</text></g>
-<g data-release="v0.3.1" data-date="2026-10-29"><line x1="193.66" y1="114" x2="193.66" y2="234" stroke="#8c959f"/></g>
-<g data-release="v0.3.0" data-date="2026-10-29"><line x1="193.66" y1="114" x2="193.66" y2="234" stroke="#8c959f"/></g>
-<g data-release="v0.2.0" data-date="2026-10-19"><line x1="151.97" y1="106" x2="151.97" y2="234" stroke="#8c959f"/><text x="136.57" y="102" font-size="11" fill="#59636e">v0.2.0</text></g>
-<g data-release="v0.1.0" data-date="2026-09-26"><line x1="56.08" y1="106" x2="56.08" y2="234" stroke="#8c959f"/><text x="40.68" y="102" font-size="11" fill="#59636e">v0.1.0</text></g>
-<path d="M151.97,228.72 L156.14,227.76 L160.31,226.8 L164.48,226.32 L176.99,226.32 L181.15,225.84 L185.32,225.36 L189.49,225.36 L193.66,221.52 L197.83,214.32 L202,212.88 L206.17,208.56 L210.34,207.6 L214.51,205.68 L218.68,204.24 L222.85,201.84 L227.01,200.88 L231.18,199.44 L235.35,198.48 L239.52,195.12 L243.69,193.2 L247.86,191.28 L252.03,189.84 L256.2,185.04 L260.37,182.64 L264.54,182.64 L268.7,178.32 L272.87,177.84 L277.04,174 L281.21,169.68 L285.38,165.36 L289.55,164.4 L293.72,162.48 L297.89,158.64 L302.06,156.24 L306.23,147.12 L310.39,145.2 L318.73,145.2 L322.9,143.76 L327.07,137.52 L331.24,133.2 L339.58,132.72 L343.75,131.76 L347.92,130.32 L347.92,234 L151.97,234 Z" fill="#0b7f7d" fill-opacity="0.12"/>
-<path d="M151.97,228.72 L156.14,227.76 L160.31,226.8 L164.48,226.32 L176.99,226.32 L181.15,225.84 L185.32,225.36 L189.49,225.36 L193.66,221.52 L197.83,214.32 L202,212.88 L206.17,208.56 L210.34,207.6 L214.51,205.68 L218.68,204.24 L222.85,201.84 L227.01,200.88 L231.18,199.44 L235.35,198.48 L239.52,195.12 L243.69,193.2 L247.86,191.28 L252.03,189.84 L256.2,185.04 L260.37,182.64 L264.54,182.64 L268.7,178.32 L272.87,177.84 L277.04,174 L281.21,169.68 L285.38,165.36 L289.55,164.4 L293.72,162.48 L297.89,158.64 L302.06,156.24 L306.23,147.12 L310.39,145.2 L318.73,145.2 L322.9,143.76 L327.07,137.52 L331.24,133.2 L339.58,132.72 L343.75,131.76 L347.92,130.32" fill="none" stroke="#0b7f7d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" data-series="downloads" data-points="2026-10-19:11 2026-10-20:13 2026-10-21:15 2026-10-22:16 2026-10-25:16 2026-10-26:17 2026-10-27:18 2026-10-28:18 2026-10-29:26 2026-10-30:41 2026-10-31:44 2026-11-01:53 2026-11-02:55 2026-11-03:59 2026-11-04:62 2026-11-05:67 2026-11-06:69 2026-11-07:72 2026-11-08:74 2026-11-09:81 2026-11-10:85 2026-11-11:89 2026-11-12:92 2026-11-13:102 2026-11-14:107 2026-11-15:107 2026-11-16:116 2026-11-17:117 2026-11-18:125 2026-11-19:134 2026-11-20:143 2026-11-21:145 2026-11-22:149 2026-11-23:157 2026-11-24:162 2026-11-25:181 2026-11-26:185 2026-11-28:185 2026-11-29:188 2026-11-30:201 2026-12-01:210 2026-12-03:211 2026-12-04:213 2026-12-05:216"/>
-<circle cx="347.92" cy="130.32" r="4" fill="#0b7f7d"/>
-<text x="355.92" y="134.32" font-size="12" fill="#1f2328" font-weight="600" data-label="downloads">216</text>
+<text x="76.61" y="250" font-size="11" fill="#59636e" text-anchor="middle">Oct</text>
+<text x="204.06" y="250" font-size="11" fill="#59636e" text-anchor="middle">Nov</text>
+<text x="327.39" y="250" font-size="11" fill="#59636e" text-anchor="middle">Dec</text>
+<g data-release="v0.3.8-preview.20261201" data-date="2026-12-01"><line x1="327.39" y1="106" x2="327.39" y2="234" stroke="#8c959f"/><text x="251.74" y="102" font-size="11" fill="#59636e">v0.3.8-preview.20261201</text></g>
+<g data-release="v0.3.7-preview.20261129" data-date="2026-11-29"><line x1="319.17" y1="114" x2="319.17" y2="234" stroke="#8c959f"/></g>
+<g data-release="v0.3.7" data-date="2026-11-29"><line x1="319.17" y1="114" x2="319.17" y2="234" stroke="#8c959f"/></g>
+<g data-release="v0.3.6" data-date="2026-11-24"><line x1="298.61" y1="114" x2="298.61" y2="234" stroke="#8c959f"/></g>
+<g data-release="v0.3.5" data-date="2026-11-18"><line x1="273.94" y1="114" x2="273.94" y2="234" stroke="#8c959f"/></g>
+<g data-release="v0.3.4" data-date="2026-11-13"><line x1="253.39" y1="114" x2="253.39" y2="234" stroke="#8c959f"/></g>
+<g data-release="v0.3.3" data-date="2026-11-09"><line x1="236.94" y1="114" x2="236.94" y2="234" stroke="#8c959f"/></g>
+<g data-release="v0.3.2" data-date="2026-10-30"><line x1="195.83" y1="106" x2="195.83" y2="234" stroke="#8c959f"/><text x="180.43" y="102" font-size="11" fill="#59636e">v0.3.2</text></g>
+<g data-release="v0.3.1" data-date="2026-10-29"><line x1="191.72" y1="114" x2="191.72" y2="234" stroke="#8c959f"/></g>
+<g data-release="v0.3.0" data-date="2026-10-29"><line x1="191.72" y1="114" x2="191.72" y2="234" stroke="#8c959f"/></g>
+<g data-release="v0.2.0" data-date="2026-10-19"><line x1="150.61" y1="106" x2="150.61" y2="234" stroke="#8c959f"/><text x="135.21" y="102" font-size="11" fill="#59636e">v0.2.0</text></g>
+<g data-release="v0.1.0" data-date="2026-09-26"><line x1="56.06" y1="106" x2="56.06" y2="234" stroke="#8c959f"/><text x="40.66" y="102" font-size="11" fill="#59636e">v0.1.0</text></g>
+<path d="M150.61,228.72 L154.72,227.76 L158.83,226.8 L162.94,226.32 L175.28,226.32 L179.39,225.84 L183.5,225.36 L187.61,225.36 L191.72,221.52 L195.83,214.32 L199.94,212.88 L204.06,208.56 L208.17,207.6 L212.28,205.68 L216.39,204.24 L220.5,201.84 L224.61,200.88 L228.72,199.44 L232.83,198.48 L236.94,195.12 L241.06,193.2 L245.17,191.28 L249.28,189.84 L253.39,185.04 L257.5,182.64 L261.61,182.64 L265.72,178.32 L269.83,177.84 L273.94,174 L278.06,169.68 L282.17,165.36 L286.28,164.4 L290.39,162.48 L294.5,158.64 L298.61,156.24 L302.72,147.12 L306.83,145.2 L315.06,145.2 L319.17,143.76 L323.28,137.52 L327.39,133.2 L335.61,132.72 L339.72,131.76 L343.83,130.32 L347.94,129.84 L347.94,234 L150.61,234 Z" fill="#0b7f7d" fill-opacity="0.12"/>
+<path d="M150.61,228.72 L154.72,227.76 L158.83,226.8 L162.94,226.32 L175.28,226.32 L179.39,225.84 L183.5,225.36 L187.61,225.36 L191.72,221.52 L195.83,214.32 L199.94,212.88 L204.06,208.56 L208.17,207.6 L212.28,205.68 L216.39,204.24 L220.5,201.84 L224.61,200.88 L228.72,199.44 L232.83,198.48 L236.94,195.12 L241.06,193.2 L245.17,191.28 L249.28,189.84 L253.39,185.04 L257.5,182.64 L261.61,182.64 L265.72,178.32 L269.83,177.84 L273.94,174 L278.06,169.68 L282.17,165.36 L286.28,164.4 L290.39,162.48 L294.5,158.64 L298.61,156.24 L302.72,147.12 L306.83,145.2 L315.06,145.2 L319.17,143.76 L323.28,137.52 L327.39,133.2 L335.61,132.72 L339.72,131.76 L343.83,130.32 L347.94,129.84" fill="none" stroke="#0b7f7d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" data-series="downloads" data-points="2026-10-19:11 2026-10-20:13 2026-10-21:15 2026-10-22:16 2026-10-25:16 2026-10-26:17 2026-10-27:18 2026-10-28:18 2026-10-29:26 2026-10-30:41 2026-10-31:44 2026-11-01:53 2026-11-02:55 2026-11-03:59 2026-11-04:62 2026-11-05:67 2026-11-06:69 2026-11-07:72 2026-11-08:74 2026-11-09:81 2026-11-10:85 2026-11-11:89 2026-11-12:92 2026-11-13:102 2026-11-14:107 2026-11-15:107 2026-11-16:116 2026-11-17:117 2026-11-18:125 2026-11-19:134 2026-11-20:143 2026-11-21:145 2026-11-22:149 2026-11-23:157 2026-11-24:162 2026-11-25:181 2026-11-26:185 2026-11-28:185 2026-11-29:188 2026-11-30:201 2026-12-01:210 2026-12-03:211 2026-12-04:213 2026-12-05:216 2026-12-06:217"/>
+<circle cx="347.94" cy="129.84" r="4" fill="#0b7f7d"/>
+<text x="355.94" y="133.84" font-size="12" fill="#1f2328" font-weight="600" data-label="downloads">217</text>
 </g>
-<g data-panel="stars" data-x="2026-09-26 2026-12-05 456.08 4.17" data-y="15 234 114">
+<g data-panel="stars" data-x="2026-09-26 2026-12-06 456.06 4.11" data-y="15 234 114">
 <text x="420" y="66" font-size="13" fill="#1f2328" font-weight="600">Stars and forks</text>
 <text x="420" y="84" font-size="12" fill="#59636e">Running totals, from the day of each star and fork</text>
 <line x1="454" y1="194" x2="750" y2="194" stroke="#e4e8ec"/>
@@ -50,18 +50,18 @@
 <text x="448" y="118" font-size="11" fill="#59636e" text-anchor="end">15</text>
 <line x1="454" y1="234" x2="750" y2="234" stroke="#b8c0c8"/>
 <text x="448" y="238" font-size="11" fill="#59636e" text-anchor="end">0</text>
-<text x="476.93" y="250" font-size="11" fill="#59636e" text-anchor="middle">Oct</text>
-<text x="606.17" y="250" font-size="11" fill="#59636e" text-anchor="middle">Nov</text>
-<text x="731.24" y="250" font-size="11" fill="#59636e" text-anchor="middle">Dec</text>
+<text x="476.61" y="250" font-size="11" fill="#59636e" text-anchor="middle">Oct</text>
+<text x="604.06" y="250" font-size="11" fill="#59636e" text-anchor="middle">Nov</text>
+<text x="727.39" y="250" font-size="11" fill="#59636e" text-anchor="middle">Dec</text>
 <line x1="420" y1="98" x2="434" y2="98" stroke="#0b7f7d" stroke-width="2" stroke-linecap="round"/>
 <text x="440" y="102" font-size="12" fill="#59636e">11 stars</text>
 <text x="504.56" y="102" font-size="12" fill="#59636e">No forks yet</text>
-<path d="M464.42,234 L464.42,210 L468.59,210 L468.59,202 L581.15,202 L581.15,202 L585.32,202 L585.32,194 L589.49,194 L589.49,186 L593.66,186 L593.66,178 L635.35,178 L635.35,178 L639.52,178 L639.52,170 L702.06,170 L702.06,170 L706.23,170 L706.23,162 L710.39,162 L710.39,154 L731.24,154 L731.24,154 L735.41,154 L735.41,146 L747.92,146 L747.92,146" fill="none" stroke="#0b7f7d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" data-series="stars" data-points="2026-09-28:3 2026-09-29:4 2026-10-26:4 2026-10-27:5 2026-10-28:6 2026-10-29:7 2026-11-08:7 2026-11-09:8 2026-11-24:8 2026-11-25:9 2026-11-26:10 2026-12-01:10 2026-12-02:11 2026-12-05:11"/>
-<circle cx="747.92" cy="146" r="4" fill="#0b7f7d"/>
+<path d="M464.28,234 L464.28,210 L468.39,210 L468.39,202 L579.39,202 L579.39,202 L583.5,202 L583.5,194 L587.61,194 L587.61,186 L591.72,186 L591.72,178 L632.83,178 L632.83,178 L636.94,178 L636.94,170 L698.61,170 L698.61,170 L702.72,170 L702.72,162 L706.83,162 L706.83,154 L727.39,154 L727.39,154 L731.5,154 L731.5,146 L747.94,146 L747.94,146" fill="none" stroke="#0b7f7d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" data-series="stars" data-points="2026-09-28:3 2026-09-29:4 2026-10-26:4 2026-10-27:5 2026-10-28:6 2026-10-29:7 2026-11-08:7 2026-11-09:8 2026-11-24:8 2026-11-25:9 2026-11-26:10 2026-12-01:10 2026-12-02:11 2026-12-06:11"/>
+<circle cx="747.94" cy="146" r="4" fill="#0b7f7d"/>
 </g>
-<g data-panel="clones" data-x="2026-09-26 2026-12-05 56.08 4.17" data-y="800 462 342">
+<g data-panel="clones" data-x="2026-09-26 2026-12-06 56.06 4.11" data-y="800 462 342">
 <text x="20" y="294" font-size="13" fill="#1f2328" font-weight="600">Clones per day</text>
-<text x="20" y="312" font-size="12" fill="#59636e">5,890 in all since 5 Oct 2026</text>
+<text x="20" y="312" font-size="12" fill="#59636e">5,946 in all since 5 Oct 2026</text>
 <line x1="54" y1="432" x2="350" y2="432" stroke="#e4e8ec"/>
 <text x="48" y="436" font-size="11" fill="#59636e" text-anchor="end">200</text>
 <line x1="54" y1="402" x2="350" y2="402" stroke="#e4e8ec"/>
@@ -72,73 +72,74 @@
 <text x="48" y="346" font-size="11" fill="#59636e" text-anchor="end">800</text>
 <line x1="54" y1="462" x2="350" y2="462" stroke="#b8c0c8"/>
 <text x="48" y="466" font-size="11" fill="#59636e" text-anchor="end">0</text>
-<text x="76.93" y="478" font-size="11" fill="#59636e" text-anchor="middle">Oct</text>
-<text x="206.17" y="478" font-size="11" fill="#59636e" text-anchor="middle">Nov</text>
-<text x="331.24" y="478" font-size="11" fill="#59636e" text-anchor="middle">Dec</text>
+<text x="76.61" y="478" font-size="11" fill="#59636e" text-anchor="middle">Oct</text>
+<text x="204.06" y="478" font-size="11" fill="#59636e" text-anchor="middle">Nov</text>
+<text x="327.39" y="478" font-size="11" fill="#59636e" text-anchor="middle">Dec</text>
 <rect x="20" y="320" width="10" height="10" rx="2" fill="#9dcccb"/>
 <text x="36" y="330" font-size="12" fill="#59636e">Clones</text>
 <rect x="92.16" y="320" width="10" height="10" rx="2" fill="#0b7f7d"/>
 <text x="108.16" y="330" font-size="12" fill="#59636e">Unique cloners</text>
-<g data-date="2026-10-07" data-count="1" data-unique="1"><path d="M100.36,462 L100.36,461.85 L103.53,461.85 L103.53,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-08" data-count="1" data-unique="1"><path d="M104.53,462 L104.53,461.85 L107.7,461.85 L107.7,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-10" data-count="1" data-unique="1"><path d="M112.87,462 L112.87,461.85 L116.04,461.85 L116.04,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-11" data-count="1" data-unique="1"><path d="M117.04,462 L117.04,461.85 L120.2,461.85 L120.2,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-14" data-count="1" data-unique="1"><path d="M129.54,462 L129.54,461.85 L132.71,461.85 L132.71,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-15" data-count="1" data-unique="1"><path d="M133.71,462 L133.71,461.85 L136.88,461.85 L136.88,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-17" data-count="3" data-unique="3"><path d="M142.05,462 L142.05,461.55 L145.22,461.55 L145.22,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-18" data-count="2" data-unique="2"><path d="M146.22,462 L146.22,461.7 L149.39,461.7 L149.39,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-19" data-count="52" data-unique="24"><path d="M150.39,456.4 L150.39,454.2 L153.56,454.2 L153.56,456.4 Z" fill="#9dcccb"/><path d="M150.39,462 L150.39,458.4 L153.56,458.4 L153.56,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-20" data-count="149" data-unique="38"><path d="M154.56,454.3 L154.56,439.65 L157.73,439.65 L157.73,454.3 Z" fill="#9dcccb"/><path d="M154.56,462 L154.56,456.3 L157.73,456.3 L157.73,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-21" data-count="31" data-unique="17"><path d="M158.73,459.45 L158.73,457.35 L161.89,457.35 L161.89,459.45 Z" fill="#9dcccb"/><path d="M158.73,462 L158.73,459.45 L161.89,459.45 L161.89,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-22" data-count="24" data-unique="12"><path d="M162.89,460.2 L162.89,458.4 L166.06,458.4 L166.06,460.2 Z" fill="#9dcccb"/><path d="M162.89,462 L162.89,460.2 L166.06,460.2 L166.06,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-23" data-count="12" data-unique="6"><path d="M167.06,461.1 L167.06,460.2 L170.23,460.2 L170.23,461.1 Z" fill="#9dcccb"/><path d="M167.06,462 L167.06,461.1 L170.23,461.1 L170.23,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-24" data-count="2" data-unique="2"><path d="M171.23,462 L171.23,461.7 L174.4,461.7 L174.4,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-25" data-count="19" data-unique="10"><path d="M175.4,460.5 L175.4,459.15 L178.57,459.15 L178.57,460.5 Z" fill="#9dcccb"/><path d="M175.4,462 L175.4,460.5 L178.57,460.5 L178.57,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-26" data-count="3" data-unique="3"><path d="M179.57,462 L179.57,461.55 L182.74,461.55 L182.74,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-27" data-count="6" data-unique="4"><path d="M183.74,461.4 L183.74,461.1 L186.91,461.1 L186.91,461.4 Z" fill="#9dcccb"/><path d="M183.74,462 L183.74,461.4 L186.91,461.4 L186.91,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-28" data-count="28" data-unique="8"><path d="M187.91,460.8 L187.91,457.8 L191.08,457.8 L191.08,460.8 Z" fill="#9dcccb"/><path d="M187.91,462 L187.91,460.8 L191.08,460.8 L191.08,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-29" data-count="107" data-unique="17"><path d="M192.08,457.45 L192.08,445.95 L195.25,445.95 L195.25,457.45 Z" fill="#9dcccb"/><path d="M192.08,462 L192.08,459.45 L195.25,459.45 L195.25,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-30" data-count="627" data-unique="76"><path d="M196.25,448.6 L196.25,367.95 L199.42,367.95 L199.42,448.6 Z" fill="#9dcccb"/><path d="M196.25,462 L196.25,450.6 L199.42,450.6 L199.42,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-31" data-count="78" data-unique="29"><path d="M200.42,455.65 L200.42,450.3 L203.58,450.3 L203.58,455.65 Z" fill="#9dcccb"/><path d="M200.42,462 L200.42,457.65 L203.58,457.65 L203.58,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-01" data-count="215" data-unique="80"><path d="M204.58,448 L204.58,429.75 L207.75,429.75 L207.75,448 Z" fill="#9dcccb"/><path d="M204.58,462 L204.58,450 L207.75,450 L207.75,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-02" data-count="53" data-unique="24"><path d="M208.75,456.4 L208.75,454.05 L211.92,454.05 L211.92,456.4 Z" fill="#9dcccb"/><path d="M208.75,462 L208.75,458.4 L211.92,458.4 L211.92,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-03" data-count="14" data-unique="10"><path d="M212.92,460.5 L212.92,459.9 L216.09,459.9 L216.09,460.5 Z" fill="#9dcccb"/><path d="M212.92,462 L212.92,460.5 L216.09,460.5 L216.09,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-04" data-count="17" data-unique="10"><path d="M217.09,460.5 L217.09,459.45 L220.26,459.45 L220.26,460.5 Z" fill="#9dcccb"/><path d="M217.09,462 L217.09,460.5 L220.26,460.5 L220.26,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-05" data-count="15" data-unique="9"><path d="M221.26,460.65 L221.26,459.75 L224.43,459.75 L224.43,460.65 Z" fill="#9dcccb"/><path d="M221.26,462 L221.26,460.65 L224.43,460.65 L224.43,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-06" data-count="132" data-unique="27"><path d="M225.43,455.95 L225.43,442.2 L228.6,442.2 L228.6,455.95 Z" fill="#9dcccb"/><path d="M225.43,462 L225.43,457.95 L228.6,457.95 L228.6,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-07" data-count="157" data-unique="29"><path d="M229.6,455.65 L229.6,438.45 L232.77,438.45 L232.77,455.65 Z" fill="#9dcccb"/><path d="M229.6,462 L229.6,457.65 L232.77,457.65 L232.77,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-08" data-count="355" data-unique="45"><path d="M233.77,453.25 L233.77,408.75 L236.94,408.75 L236.94,453.25 Z" fill="#9dcccb"/><path d="M233.77,462 L233.77,455.25 L236.94,455.25 L236.94,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-09" data-count="233" data-unique="41"><path d="M237.94,453.85 L237.94,427.05 L241.11,427.05 L241.11,453.85 Z" fill="#9dcccb"/><path d="M237.94,462 L237.94,455.85 L241.11,455.85 L241.11,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-10" data-count="55" data-unique="17"><path d="M242.11,457.45 L242.11,453.75 L245.27,453.75 L245.27,457.45 Z" fill="#9dcccb"/><path d="M242.11,462 L242.11,459.45 L245.27,459.45 L245.27,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-11" data-count="126" data-unique="18"><path d="M246.27,457.3 L246.27,443.1 L249.44,443.1 L249.44,457.3 Z" fill="#9dcccb"/><path d="M246.27,462 L246.27,459.3 L249.44,459.3 L249.44,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-12" data-count="344" data-unique="29"><path d="M250.44,455.65 L250.44,410.4 L253.61,410.4 L253.61,455.65 Z" fill="#9dcccb"/><path d="M250.44,462 L250.44,457.65 L253.61,457.65 L253.61,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-13" data-count="411" data-unique="59"><path d="M254.61,451.15 L254.61,400.35 L257.78,400.35 L257.78,451.15 Z" fill="#9dcccb"/><path d="M254.61,462 L254.61,453.15 L257.78,453.15 L257.78,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-14" data-count="89" data-unique="45"><path d="M258.78,453.25 L258.78,448.65 L261.95,448.65 L261.95,453.25 Z" fill="#9dcccb"/><path d="M258.78,462 L258.78,455.25 L261.95,455.25 L261.95,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-15" data-count="74" data-unique="31"><path d="M262.95,455.35 L262.95,450.9 L266.12,450.9 L266.12,455.35 Z" fill="#9dcccb"/><path d="M262.95,462 L262.95,457.35 L266.12,457.35 L266.12,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-16" data-count="38" data-unique="8"><path d="M267.12,458.8 L267.12,456.3 L270.29,456.3 L270.29,458.8 Z" fill="#9dcccb"/><path d="M267.12,462 L267.12,460.8 L270.29,460.8 L270.29,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-17" data-count="70" data-unique="6"><path d="M271.29,459.1 L271.29,451.5 L274.46,451.5 L274.46,459.1 Z" fill="#9dcccb"/><path d="M271.29,462 L271.29,461.1 L274.46,461.1 L274.46,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-18" data-count="369" data-unique="50"><path d="M275.46,452.5 L275.46,406.65 L278.63,406.65 L278.63,452.5 Z" fill="#9dcccb"/><path d="M275.46,462 L275.46,454.5 L278.63,454.5 L278.63,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-19" data-count="347" data-unique="78"><path d="M279.63,448.3 L279.63,409.95 L282.8,409.95 L282.8,448.3 Z" fill="#9dcccb"/><path d="M279.63,462 L279.63,450.3 L282.8,450.3 L282.8,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-20" data-count="107" data-unique="45"><path d="M283.8,453.25 L283.8,445.95 L286.96,445.95 L286.96,453.25 Z" fill="#9dcccb"/><path d="M283.8,462 L283.8,455.25 L286.96,455.25 L286.96,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-21" data-count="134" data-unique="38"><path d="M287.96,454.3 L287.96,441.9 L291.13,441.9 L291.13,454.3 Z" fill="#9dcccb"/><path d="M287.96,462 L287.96,456.3 L291.13,456.3 L291.13,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-22" data-count="44" data-unique="24"><path d="M292.13,458.4 L292.13,455.4 L295.3,455.4 L295.3,458.4 Z" fill="#9dcccb"/><path d="M292.13,462 L292.13,458.4 L295.3,458.4 L295.3,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-23" data-count="131" data-unique="18"><path d="M296.3,457.3 L296.3,442.35 L299.47,442.35 L299.47,457.3 Z" fill="#9dcccb"/><path d="M296.3,462 L296.3,459.3 L299.47,459.3 L299.47,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-24" data-count="287" data-unique="26"><path d="M300.47,456.1 L300.47,418.95 L303.64,418.95 L303.64,456.1 Z" fill="#9dcccb"/><path d="M300.47,462 L300.47,458.1 L303.64,458.1 L303.64,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-25" data-count="126" data-unique="42"><path d="M304.64,453.7 L304.64,443.1 L307.81,443.1 L307.81,453.7 Z" fill="#9dcccb"/><path d="M304.64,462 L304.64,455.7 L307.81,455.7 L307.81,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-26" data-count="112" data-unique="7"><path d="M308.81,458.95 L308.81,445.2 L311.98,445.2 L311.98,458.95 Z" fill="#9dcccb"/><path d="M308.81,462 L308.81,460.95 L311.98,460.95 L311.98,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-27" data-count="12" data-unique="10"><path d="M312.98,460.5 L312.98,460.2 L316.15,460.2 L316.15,460.5 Z" fill="#9dcccb"/><path d="M312.98,462 L312.98,460.5 L316.15,460.5 L316.15,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-28" data-count="82" data-unique="19"><path d="M317.15,457.15 L317.15,449.7 L320.32,449.7 L320.32,457.15 Z" fill="#9dcccb"/><path d="M317.15,462 L317.15,459.15 L320.32,459.15 L320.32,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-29" data-count="209" data-unique="28"><path d="M321.32,455.8 L321.32,430.65 L324.49,430.65 L324.49,455.8 Z" fill="#9dcccb"/><path d="M321.32,462 L321.32,457.8 L324.49,457.8 L324.49,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-30" data-count="101" data-unique="34"><path d="M325.49,454.9 L325.49,446.85 L328.65,446.85 L328.65,454.9 Z" fill="#9dcccb"/><path d="M325.49,462 L325.49,456.9 L328.65,456.9 L328.65,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-12-01" data-count="189" data-unique="40"><path d="M329.65,454 L329.65,433.65 L332.82,433.65 L332.82,454 Z" fill="#9dcccb"/><path d="M329.65,462 L329.65,456 L332.82,456 L332.82,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-12-02" data-count="45" data-unique="29"><path d="M333.82,457.65 L333.82,455.25 L336.99,455.25 L336.99,457.65 Z" fill="#9dcccb"/><path d="M333.82,462 L333.82,457.65 L336.99,457.65 L336.99,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-12-03" data-count="15" data-unique="14"><path d="M337.99,459.9 L337.99,459.75 L341.16,459.75 L341.16,459.9 Z" fill="#9dcccb"/><path d="M337.99,462 L337.99,459.9 L341.16,459.9 L341.16,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-12-04" data-count="33" data-unique="23"><path d="M342.16,458.55 L342.16,457.05 L345.33,457.05 L345.33,458.55 Z" fill="#9dcccb"/><path d="M342.16,462 L342.16,458.55 L345.33,458.55 L345.33,462 Z" fill="#0b7f7d"/></g>
-<text x="197.83" y="361.95" font-size="11" fill="#1f2328" text-anchor="middle" font-weight="600" data-label="most">627</text>
+<g data-date="2026-10-07" data-count="1" data-unique="1"><path d="M99.72,462 L99.72,461.85 L102.83,461.85 L102.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-08" data-count="1" data-unique="1"><path d="M103.83,462 L103.83,461.85 L106.94,461.85 L106.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-10" data-count="1" data-unique="1"><path d="M112.06,462 L112.06,461.85 L115.17,461.85 L115.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-11" data-count="1" data-unique="1"><path d="M116.17,462 L116.17,461.85 L119.28,461.85 L119.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-14" data-count="1" data-unique="1"><path d="M128.5,462 L128.5,461.85 L131.61,461.85 L131.61,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-15" data-count="1" data-unique="1"><path d="M132.61,462 L132.61,461.85 L135.72,461.85 L135.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-17" data-count="3" data-unique="3"><path d="M140.83,462 L140.83,461.55 L143.94,461.55 L143.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-18" data-count="2" data-unique="2"><path d="M144.94,462 L144.94,461.7 L148.06,461.7 L148.06,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-19" data-count="52" data-unique="24"><path d="M149.06,456.4 L149.06,454.2 L152.17,454.2 L152.17,456.4 Z" fill="#9dcccb"/><path d="M149.06,462 L149.06,458.4 L152.17,458.4 L152.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-20" data-count="149" data-unique="38"><path d="M153.17,454.3 L153.17,439.65 L156.28,439.65 L156.28,454.3 Z" fill="#9dcccb"/><path d="M153.17,462 L153.17,456.3 L156.28,456.3 L156.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-21" data-count="31" data-unique="17"><path d="M157.28,459.45 L157.28,457.35 L160.39,457.35 L160.39,459.45 Z" fill="#9dcccb"/><path d="M157.28,462 L157.28,459.45 L160.39,459.45 L160.39,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-22" data-count="24" data-unique="12"><path d="M161.39,460.2 L161.39,458.4 L164.5,458.4 L164.5,460.2 Z" fill="#9dcccb"/><path d="M161.39,462 L161.39,460.2 L164.5,460.2 L164.5,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-23" data-count="12" data-unique="6"><path d="M165.5,461.1 L165.5,460.2 L168.61,460.2 L168.61,461.1 Z" fill="#9dcccb"/><path d="M165.5,462 L165.5,461.1 L168.61,461.1 L168.61,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-24" data-count="2" data-unique="2"><path d="M169.61,462 L169.61,461.7 L172.72,461.7 L172.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-25" data-count="19" data-unique="10"><path d="M173.72,460.5 L173.72,459.15 L176.83,459.15 L176.83,460.5 Z" fill="#9dcccb"/><path d="M173.72,462 L173.72,460.5 L176.83,460.5 L176.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-26" data-count="3" data-unique="3"><path d="M177.83,462 L177.83,461.55 L180.94,461.55 L180.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-27" data-count="6" data-unique="4"><path d="M181.94,461.4 L181.94,461.1 L185.06,461.1 L185.06,461.4 Z" fill="#9dcccb"/><path d="M181.94,462 L181.94,461.4 L185.06,461.4 L185.06,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-28" data-count="28" data-unique="8"><path d="M186.06,460.8 L186.06,457.8 L189.17,457.8 L189.17,460.8 Z" fill="#9dcccb"/><path d="M186.06,462 L186.06,460.8 L189.17,460.8 L189.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-29" data-count="107" data-unique="17"><path d="M190.17,457.45 L190.17,445.95 L193.28,445.95 L193.28,457.45 Z" fill="#9dcccb"/><path d="M190.17,462 L190.17,459.45 L193.28,459.45 L193.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-30" data-count="627" data-unique="76"><path d="M194.28,448.6 L194.28,367.95 L197.39,367.95 L197.39,448.6 Z" fill="#9dcccb"/><path d="M194.28,462 L194.28,450.6 L197.39,450.6 L197.39,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-31" data-count="78" data-unique="29"><path d="M198.39,455.65 L198.39,450.3 L201.5,450.3 L201.5,455.65 Z" fill="#9dcccb"/><path d="M198.39,462 L198.39,457.65 L201.5,457.65 L201.5,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-01" data-count="215" data-unique="80"><path d="M202.5,448 L202.5,429.75 L205.61,429.75 L205.61,448 Z" fill="#9dcccb"/><path d="M202.5,462 L202.5,450 L205.61,450 L205.61,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-02" data-count="53" data-unique="24"><path d="M206.61,456.4 L206.61,454.05 L209.72,454.05 L209.72,456.4 Z" fill="#9dcccb"/><path d="M206.61,462 L206.61,458.4 L209.72,458.4 L209.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-03" data-count="14" data-unique="10"><path d="M210.72,460.5 L210.72,459.9 L213.83,459.9 L213.83,460.5 Z" fill="#9dcccb"/><path d="M210.72,462 L210.72,460.5 L213.83,460.5 L213.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-04" data-count="17" data-unique="10"><path d="M214.83,460.5 L214.83,459.45 L217.94,459.45 L217.94,460.5 Z" fill="#9dcccb"/><path d="M214.83,462 L214.83,460.5 L217.94,460.5 L217.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-05" data-count="15" data-unique="9"><path d="M218.94,460.65 L218.94,459.75 L222.06,459.75 L222.06,460.65 Z" fill="#9dcccb"/><path d="M218.94,462 L218.94,460.65 L222.06,460.65 L222.06,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-06" data-count="132" data-unique="27"><path d="M223.06,455.95 L223.06,442.2 L226.17,442.2 L226.17,455.95 Z" fill="#9dcccb"/><path d="M223.06,462 L223.06,457.95 L226.17,457.95 L226.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-07" data-count="157" data-unique="29"><path d="M227.17,455.65 L227.17,438.45 L230.28,438.45 L230.28,455.65 Z" fill="#9dcccb"/><path d="M227.17,462 L227.17,457.65 L230.28,457.65 L230.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-08" data-count="355" data-unique="45"><path d="M231.28,453.25 L231.28,408.75 L234.39,408.75 L234.39,453.25 Z" fill="#9dcccb"/><path d="M231.28,462 L231.28,455.25 L234.39,455.25 L234.39,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-09" data-count="233" data-unique="41"><path d="M235.39,453.85 L235.39,427.05 L238.5,427.05 L238.5,453.85 Z" fill="#9dcccb"/><path d="M235.39,462 L235.39,455.85 L238.5,455.85 L238.5,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-10" data-count="55" data-unique="17"><path d="M239.5,457.45 L239.5,453.75 L242.61,453.75 L242.61,457.45 Z" fill="#9dcccb"/><path d="M239.5,462 L239.5,459.45 L242.61,459.45 L242.61,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-11" data-count="126" data-unique="18"><path d="M243.61,457.3 L243.61,443.1 L246.72,443.1 L246.72,457.3 Z" fill="#9dcccb"/><path d="M243.61,462 L243.61,459.3 L246.72,459.3 L246.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-12" data-count="344" data-unique="29"><path d="M247.72,455.65 L247.72,410.4 L250.83,410.4 L250.83,455.65 Z" fill="#9dcccb"/><path d="M247.72,462 L247.72,457.65 L250.83,457.65 L250.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-13" data-count="411" data-unique="59"><path d="M251.83,451.15 L251.83,400.35 L254.94,400.35 L254.94,451.15 Z" fill="#9dcccb"/><path d="M251.83,462 L251.83,453.15 L254.94,453.15 L254.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-14" data-count="89" data-unique="45"><path d="M255.94,453.25 L255.94,448.65 L259.06,448.65 L259.06,453.25 Z" fill="#9dcccb"/><path d="M255.94,462 L255.94,455.25 L259.06,455.25 L259.06,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-15" data-count="74" data-unique="31"><path d="M260.06,455.35 L260.06,450.9 L263.17,450.9 L263.17,455.35 Z" fill="#9dcccb"/><path d="M260.06,462 L260.06,457.35 L263.17,457.35 L263.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-16" data-count="38" data-unique="8"><path d="M264.17,458.8 L264.17,456.3 L267.28,456.3 L267.28,458.8 Z" fill="#9dcccb"/><path d="M264.17,462 L264.17,460.8 L267.28,460.8 L267.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-17" data-count="70" data-unique="6"><path d="M268.28,459.1 L268.28,451.5 L271.39,451.5 L271.39,459.1 Z" fill="#9dcccb"/><path d="M268.28,462 L268.28,461.1 L271.39,461.1 L271.39,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-18" data-count="369" data-unique="50"><path d="M272.39,452.5 L272.39,406.65 L275.5,406.65 L275.5,452.5 Z" fill="#9dcccb"/><path d="M272.39,462 L272.39,454.5 L275.5,454.5 L275.5,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-19" data-count="347" data-unique="78"><path d="M276.5,448.3 L276.5,409.95 L279.61,409.95 L279.61,448.3 Z" fill="#9dcccb"/><path d="M276.5,462 L276.5,450.3 L279.61,450.3 L279.61,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-20" data-count="107" data-unique="45"><path d="M280.61,453.25 L280.61,445.95 L283.72,445.95 L283.72,453.25 Z" fill="#9dcccb"/><path d="M280.61,462 L280.61,455.25 L283.72,455.25 L283.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-21" data-count="134" data-unique="38"><path d="M284.72,454.3 L284.72,441.9 L287.83,441.9 L287.83,454.3 Z" fill="#9dcccb"/><path d="M284.72,462 L284.72,456.3 L287.83,456.3 L287.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-22" data-count="44" data-unique="24"><path d="M288.83,458.4 L288.83,455.4 L291.94,455.4 L291.94,458.4 Z" fill="#9dcccb"/><path d="M288.83,462 L288.83,458.4 L291.94,458.4 L291.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-23" data-count="131" data-unique="18"><path d="M292.94,457.3 L292.94,442.35 L296.06,442.35 L296.06,457.3 Z" fill="#9dcccb"/><path d="M292.94,462 L292.94,459.3 L296.06,459.3 L296.06,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-24" data-count="287" data-unique="26"><path d="M297.06,456.1 L297.06,418.95 L300.17,418.95 L300.17,456.1 Z" fill="#9dcccb"/><path d="M297.06,462 L297.06,458.1 L300.17,458.1 L300.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-25" data-count="126" data-unique="42"><path d="M301.17,453.7 L301.17,443.1 L304.28,443.1 L304.28,453.7 Z" fill="#9dcccb"/><path d="M301.17,462 L301.17,455.7 L304.28,455.7 L304.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-26" data-count="112" data-unique="7"><path d="M305.28,458.95 L305.28,445.2 L308.39,445.2 L308.39,458.95 Z" fill="#9dcccb"/><path d="M305.28,462 L305.28,460.95 L308.39,460.95 L308.39,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-27" data-count="12" data-unique="10"><path d="M309.39,460.5 L309.39,460.2 L312.5,460.2 L312.5,460.5 Z" fill="#9dcccb"/><path d="M309.39,462 L309.39,460.5 L312.5,460.5 L312.5,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-28" data-count="82" data-unique="19"><path d="M313.5,457.15 L313.5,449.7 L316.61,449.7 L316.61,457.15 Z" fill="#9dcccb"/><path d="M313.5,462 L313.5,459.15 L316.61,459.15 L316.61,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-29" data-count="209" data-unique="28"><path d="M317.61,455.8 L317.61,430.65 L320.72,430.65 L320.72,455.8 Z" fill="#9dcccb"/><path d="M317.61,462 L317.61,457.8 L320.72,457.8 L320.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-30" data-count="101" data-unique="34"><path d="M321.72,454.9 L321.72,446.85 L324.83,446.85 L324.83,454.9 Z" fill="#9dcccb"/><path d="M321.72,462 L321.72,456.9 L324.83,456.9 L324.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-12-01" data-count="189" data-unique="40"><path d="M325.83,454 L325.83,433.65 L328.94,433.65 L328.94,454 Z" fill="#9dcccb"/><path d="M325.83,462 L325.83,456 L328.94,456 L328.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-12-02" data-count="45" data-unique="29"><path d="M329.94,457.65 L329.94,455.25 L333.06,455.25 L333.06,457.65 Z" fill="#9dcccb"/><path d="M329.94,462 L329.94,457.65 L333.06,457.65 L333.06,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-12-03" data-count="15" data-unique="14"><path d="M334.06,459.9 L334.06,459.75 L337.17,459.75 L337.17,459.9 Z" fill="#9dcccb"/><path d="M334.06,462 L334.06,459.9 L337.17,459.9 L337.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-12-04" data-count="33" data-unique="23"><path d="M338.17,458.55 L338.17,457.05 L341.28,457.05 L341.28,458.55 Z" fill="#9dcccb"/><path d="M338.17,462 L338.17,458.55 L341.28,458.55 L341.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-12-05" data-count="56" data-unique="52"><path d="M342.28,454.2 L342.28,453.6 L345.39,453.6 L345.39,454.2 Z" fill="#9dcccb"/><path d="M342.28,462 L342.28,454.2 L345.39,454.2 L345.39,462 Z" fill="#0b7f7d"/></g>
+<text x="195.83" y="361.95" font-size="11" fill="#1f2328" text-anchor="middle" font-weight="600" data-label="most">627</text>
 </g>
-<g data-panel="views" data-x="2026-09-26 2026-12-05 456.08 4.17" data-y="150 462 342">
+<g data-panel="views" data-x="2026-09-26 2026-12-06 456.06 4.11" data-y="150 462 342">
 <text x="420" y="294" font-size="13" fill="#1f2328" font-weight="600">Page views per day</text>
-<text x="420" y="312" font-size="12" fill="#59636e">981 in all since 5 Oct 2026</text>
+<text x="420" y="312" font-size="12" fill="#59636e">985 in all since 5 Oct 2026</text>
 <line x1="454" y1="422" x2="750" y2="422" stroke="#e4e8ec"/>
 <text x="448" y="426" font-size="11" fill="#59636e" text-anchor="end">50</text>
 <line x1="454" y1="382" x2="750" y2="382" stroke="#e4e8ec"/>
@@ -147,71 +148,72 @@
 <text x="448" y="346" font-size="11" fill="#59636e" text-anchor="end">150</text>
 <line x1="454" y1="462" x2="750" y2="462" stroke="#b8c0c8"/>
 <text x="448" y="466" font-size="11" fill="#59636e" text-anchor="end">0</text>
-<text x="476.93" y="478" font-size="11" fill="#59636e" text-anchor="middle">Oct</text>
-<text x="606.17" y="478" font-size="11" fill="#59636e" text-anchor="middle">Nov</text>
-<text x="731.24" y="478" font-size="11" fill="#59636e" text-anchor="middle">Dec</text>
+<text x="476.61" y="478" font-size="11" fill="#59636e" text-anchor="middle">Oct</text>
+<text x="604.06" y="478" font-size="11" fill="#59636e" text-anchor="middle">Nov</text>
+<text x="727.39" y="478" font-size="11" fill="#59636e" text-anchor="middle">Dec</text>
 <rect x="420" y="320" width="10" height="10" rx="2" fill="#9dcccb"/>
 <text x="436" y="330" font-size="12" fill="#59636e">Views</text>
 <rect x="489.04" y="320" width="10" height="10" rx="2" fill="#0b7f7d"/>
 <text x="505.04" y="330" font-size="12" fill="#59636e">Unique visitors</text>
-<g data-date="2026-10-05" data-count="3" data-unique="2"><path d="M492.02,460.4 L492.02,459.6 L495.19,459.6 L495.19,460.4 Z" fill="#9dcccb"/><path d="M492.02,462 L492.02,460.4 L495.19,460.4 L495.19,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-06" data-count="14" data-unique="4"><path d="M496.19,456.8 L496.19,450.8 L499.36,450.8 L499.36,456.8 Z" fill="#9dcccb"/><path d="M496.19,462 L496.19,458.8 L499.36,458.8 L499.36,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-07" data-count="1" data-unique="1"><path d="M500.36,462 L500.36,461.2 L503.53,461.2 L503.53,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-08" data-count="1" data-unique="1"><path d="M504.53,462 L504.53,461.2 L507.7,461.2 L507.7,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-10" data-count="2" data-unique="2"><path d="M512.87,462 L512.87,460.4 L516.04,460.4 L516.04,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-11" data-count="7" data-unique="2"><path d="M517.04,458.4 L517.04,456.4 L520.2,456.4 L520.2,458.4 Z" fill="#9dcccb"/><path d="M517.04,462 L517.04,460.4 L520.2,460.4 L520.2,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-12" data-count="2" data-unique="2"><path d="M521.2,462 L521.2,460.4 L524.37,460.4 L524.37,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-13" data-count="5" data-unique="2"><path d="M525.37,460.4 L525.37,458 L528.54,458 L528.54,460.4 Z" fill="#9dcccb"/><path d="M525.37,462 L525.37,460.4 L528.54,460.4 L528.54,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-14" data-count="1" data-unique="1"><path d="M529.54,462 L529.54,461.2 L532.71,461.2 L532.71,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-15" data-count="5" data-unique="3"><path d="M533.71,459.6 L533.71,458 L536.88,458 L536.88,459.6 Z" fill="#9dcccb"/><path d="M533.71,462 L533.71,459.6 L536.88,459.6 L536.88,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-16" data-count="14" data-unique="2"><path d="M537.88,458.4 L537.88,450.8 L541.05,450.8 L541.05,458.4 Z" fill="#9dcccb"/><path d="M537.88,462 L537.88,460.4 L541.05,460.4 L541.05,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-17" data-count="15" data-unique="5"><path d="M542.05,456 L542.05,450 L545.22,450 L545.22,456 Z" fill="#9dcccb"/><path d="M542.05,462 L542.05,458 L545.22,458 L545.22,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-18" data-count="3" data-unique="2"><path d="M546.22,460.4 L546.22,459.6 L549.39,459.6 L549.39,460.4 Z" fill="#9dcccb"/><path d="M546.22,462 L546.22,460.4 L549.39,460.4 L549.39,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-19" data-count="12" data-unique="6"><path d="M550.39,455.2 L550.39,452.4 L553.56,452.4 L553.56,455.2 Z" fill="#9dcccb"/><path d="M550.39,462 L550.39,457.2 L553.56,457.2 L553.56,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-20" data-count="48" data-unique="2"><path d="M554.56,458.4 L554.56,423.6 L557.73,423.6 L557.73,458.4 Z" fill="#9dcccb"/><path d="M554.56,462 L554.56,460.4 L557.73,460.4 L557.73,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-22" data-count="1" data-unique="1"><path d="M562.89,462 L562.89,461.2 L566.06,461.2 L566.06,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-24" data-count="5" data-unique="1"><path d="M571.23,461.2 L571.23,458 L574.4,458 L574.4,461.2 Z" fill="#9dcccb"/><path d="M571.23,462 L571.23,461.2 L574.4,461.2 L574.4,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-25" data-count="3" data-unique="1"><path d="M575.4,461.2 L575.4,459.6 L578.57,459.6 L578.57,461.2 Z" fill="#9dcccb"/><path d="M575.4,462 L575.4,461.2 L578.57,461.2 L578.57,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-26" data-count="2" data-unique="2"><path d="M579.57,462 L579.57,460.4 L582.74,460.4 L582.74,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-27" data-count="20" data-unique="7"><path d="M583.74,454.4 L583.74,446 L586.91,446 L586.91,454.4 Z" fill="#9dcccb"/><path d="M583.74,462 L583.74,456.4 L586.91,456.4 L586.91,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-28" data-count="50" data-unique="12"><path d="M587.91,450.4 L587.91,422 L591.08,422 L591.08,450.4 Z" fill="#9dcccb"/><path d="M587.91,462 L587.91,452.4 L591.08,452.4 L591.08,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-29" data-count="51" data-unique="11"><path d="M592.08,451.2 L592.08,421.2 L595.25,421.2 L595.25,451.2 Z" fill="#9dcccb"/><path d="M592.08,462 L592.08,453.2 L595.25,453.2 L595.25,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-30" data-count="101" data-unique="4"><path d="M596.25,456.8 L596.25,381.2 L599.42,381.2 L599.42,456.8 Z" fill="#9dcccb"/><path d="M596.25,462 L596.25,458.8 L599.42,458.8 L599.42,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-10-31" data-count="14" data-unique="7"><path d="M600.42,454.4 L600.42,450.8 L603.58,450.8 L603.58,454.4 Z" fill="#9dcccb"/><path d="M600.42,462 L600.42,456.4 L603.58,456.4 L603.58,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-01" data-count="3" data-unique="2"><path d="M604.58,460.4 L604.58,459.6 L607.75,459.6 L607.75,460.4 Z" fill="#9dcccb"/><path d="M604.58,462 L604.58,460.4 L607.75,460.4 L607.75,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-02" data-count="11" data-unique="5"><path d="M608.75,456 L608.75,453.2 L611.92,453.2 L611.92,456 Z" fill="#9dcccb"/><path d="M608.75,462 L608.75,458 L611.92,458 L611.92,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-03" data-count="12" data-unique="6"><path d="M612.92,455.2 L612.92,452.4 L616.09,452.4 L616.09,455.2 Z" fill="#9dcccb"/><path d="M612.92,462 L612.92,457.2 L616.09,457.2 L616.09,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-04" data-count="6" data-unique="2"><path d="M617.09,460.4 L617.09,457.2 L620.26,457.2 L620.26,460.4 Z" fill="#9dcccb"/><path d="M617.09,462 L617.09,460.4 L620.26,460.4 L620.26,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-05" data-count="2" data-unique="2"><path d="M621.26,462 L621.26,460.4 L624.43,460.4 L624.43,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-06" data-count="32" data-unique="5"><path d="M625.43,456 L625.43,436.4 L628.6,436.4 L628.6,456 Z" fill="#9dcccb"/><path d="M625.43,462 L625.43,458 L628.6,458 L628.6,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-07" data-count="32" data-unique="6"><path d="M629.6,455.2 L629.6,436.4 L632.77,436.4 L632.77,455.2 Z" fill="#9dcccb"/><path d="M629.6,462 L629.6,457.2 L632.77,457.2 L632.77,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-08" data-count="14" data-unique="5"><path d="M633.77,456 L633.77,450.8 L636.94,450.8 L636.94,456 Z" fill="#9dcccb"/><path d="M633.77,462 L633.77,458 L636.94,458 L636.94,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-09" data-count="100" data-unique="9"><path d="M637.94,452.8 L637.94,382 L641.11,382 L641.11,452.8 Z" fill="#9dcccb"/><path d="M637.94,462 L637.94,454.8 L641.11,454.8 L641.11,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-10" data-count="11" data-unique="3"><path d="M642.11,457.6 L642.11,453.2 L645.27,453.2 L645.27,457.6 Z" fill="#9dcccb"/><path d="M642.11,462 L642.11,459.6 L645.27,459.6 L645.27,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-11" data-count="10" data-unique="6"><path d="M646.27,457.2 L646.27,454 L649.44,454 L649.44,457.2 Z" fill="#9dcccb"/><path d="M646.27,462 L646.27,457.2 L649.44,457.2 L649.44,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-12" data-count="20" data-unique="2"><path d="M650.44,458.4 L650.44,446 L653.61,446 L653.61,458.4 Z" fill="#9dcccb"/><path d="M650.44,462 L650.44,460.4 L653.61,460.4 L653.61,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-13" data-count="39" data-unique="5"><path d="M654.61,456 L654.61,430.8 L657.78,430.8 L657.78,456 Z" fill="#9dcccb"/><path d="M654.61,462 L654.61,458 L657.78,458 L657.78,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-14" data-count="10" data-unique="3"><path d="M658.78,457.6 L658.78,454 L661.95,454 L661.95,457.6 Z" fill="#9dcccb"/><path d="M658.78,462 L658.78,459.6 L661.95,459.6 L661.95,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-15" data-count="7" data-unique="5"><path d="M662.95,458 L662.95,456.4 L666.12,456.4 L666.12,458 Z" fill="#9dcccb"/><path d="M662.95,462 L662.95,458 L666.12,458 L666.12,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-16" data-count="8" data-unique="4"><path d="M667.12,458.8 L667.12,455.6 L670.29,455.6 L670.29,458.8 Z" fill="#9dcccb"/><path d="M667.12,462 L667.12,458.8 L670.29,458.8 L670.29,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-17" data-count="4" data-unique="4"><path d="M671.29,462 L671.29,458.8 L674.46,458.8 L674.46,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-18" data-count="29" data-unique="1"><path d="M675.46,459.2 L675.46,438.8 L678.63,438.8 L678.63,459.2 Z" fill="#9dcccb"/><path d="M675.46,462 L675.46,461.2 L678.63,461.2 L678.63,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-19" data-count="7" data-unique="2"><path d="M679.63,458.4 L679.63,456.4 L682.8,456.4 L682.8,458.4 Z" fill="#9dcccb"/><path d="M679.63,462 L679.63,460.4 L682.8,460.4 L682.8,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-20" data-count="5" data-unique="4"><path d="M683.8,458.8 L683.8,458 L686.96,458 L686.96,458.8 Z" fill="#9dcccb"/><path d="M683.8,462 L683.8,458.8 L686.96,458.8 L686.96,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-21" data-count="7" data-unique="3"><path d="M687.96,459.6 L687.96,456.4 L691.13,456.4 L691.13,459.6 Z" fill="#9dcccb"/><path d="M687.96,462 L687.96,459.6 L691.13,459.6 L691.13,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-22" data-count="15" data-unique="5"><path d="M692.13,456 L692.13,450 L695.3,450 L695.3,456 Z" fill="#9dcccb"/><path d="M692.13,462 L692.13,458 L695.3,458 L695.3,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-23" data-count="8" data-unique="4"><path d="M696.3,458.8 L696.3,455.6 L699.47,455.6 L699.47,458.8 Z" fill="#9dcccb"/><path d="M696.3,462 L696.3,458.8 L699.47,458.8 L699.47,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-24" data-count="75" data-unique="3"><path d="M700.47,457.6 L700.47,402 L703.64,402 L703.64,457.6 Z" fill="#9dcccb"/><path d="M700.47,462 L700.47,459.6 L703.64,459.6 L703.64,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-25" data-count="12" data-unique="6"><path d="M704.64,455.2 L704.64,452.4 L707.81,452.4 L707.81,455.2 Z" fill="#9dcccb"/><path d="M704.64,462 L704.64,457.2 L707.81,457.2 L707.81,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-26" data-count="2" data-unique="2"><path d="M708.81,462 L708.81,460.4 L711.98,460.4 L711.98,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-28" data-count="6" data-unique="2"><path d="M717.15,460.4 L717.15,457.2 L720.32,457.2 L720.32,460.4 Z" fill="#9dcccb"/><path d="M717.15,462 L717.15,460.4 L720.32,460.4 L720.32,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-29" data-count="43" data-unique="4"><path d="M721.32,456.8 L721.32,427.6 L724.49,427.6 L724.49,456.8 Z" fill="#9dcccb"/><path d="M721.32,462 L721.32,458.8 L724.49,458.8 L724.49,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-11-30" data-count="6" data-unique="3"><path d="M725.49,459.6 L725.49,457.2 L728.65,457.2 L728.65,459.6 Z" fill="#9dcccb"/><path d="M725.49,462 L725.49,459.6 L728.65,459.6 L728.65,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-12-01" data-count="29" data-unique="5"><path d="M729.65,456 L729.65,438.8 L732.82,438.8 L732.82,456 Z" fill="#9dcccb"/><path d="M729.65,462 L729.65,458 L732.82,458 L732.82,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-12-02" data-count="24" data-unique="4"><path d="M733.82,456.8 L733.82,442.8 L736.99,442.8 L736.99,456.8 Z" fill="#9dcccb"/><path d="M733.82,462 L733.82,458.8 L736.99,458.8 L736.99,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-12-03" data-count="7" data-unique="6"><path d="M737.99,457.2 L737.99,456.4 L741.16,456.4 L741.16,457.2 Z" fill="#9dcccb"/><path d="M737.99,462 L737.99,457.2 L741.16,457.2 L741.16,462 Z" fill="#0b7f7d"/></g>
-<g data-date="2026-12-04" data-count="5" data-unique="4"><path d="M742.16,458.8 L742.16,458 L745.33,458 L745.33,458.8 Z" fill="#9dcccb"/><path d="M742.16,462 L742.16,458.8 L745.33,458.8 L745.33,462 Z" fill="#0b7f7d"/></g>
-<text x="597.83" y="375.2" font-size="11" fill="#1f2328" text-anchor="middle" font-weight="600" data-label="most">101</text>
+<g data-date="2026-10-05" data-count="3" data-unique="2"><path d="M491.5,460.4 L491.5,459.6 L494.61,459.6 L494.61,460.4 Z" fill="#9dcccb"/><path d="M491.5,462 L491.5,460.4 L494.61,460.4 L494.61,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-06" data-count="14" data-unique="4"><path d="M495.61,456.8 L495.61,450.8 L498.72,450.8 L498.72,456.8 Z" fill="#9dcccb"/><path d="M495.61,462 L495.61,458.8 L498.72,458.8 L498.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-07" data-count="1" data-unique="1"><path d="M499.72,462 L499.72,461.2 L502.83,461.2 L502.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-08" data-count="1" data-unique="1"><path d="M503.83,462 L503.83,461.2 L506.94,461.2 L506.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-10" data-count="2" data-unique="2"><path d="M512.06,462 L512.06,460.4 L515.17,460.4 L515.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-11" data-count="7" data-unique="2"><path d="M516.17,458.4 L516.17,456.4 L519.28,456.4 L519.28,458.4 Z" fill="#9dcccb"/><path d="M516.17,462 L516.17,460.4 L519.28,460.4 L519.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-12" data-count="2" data-unique="2"><path d="M520.28,462 L520.28,460.4 L523.39,460.4 L523.39,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-13" data-count="5" data-unique="2"><path d="M524.39,460.4 L524.39,458 L527.5,458 L527.5,460.4 Z" fill="#9dcccb"/><path d="M524.39,462 L524.39,460.4 L527.5,460.4 L527.5,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-14" data-count="1" data-unique="1"><path d="M528.5,462 L528.5,461.2 L531.61,461.2 L531.61,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-15" data-count="5" data-unique="3"><path d="M532.61,459.6 L532.61,458 L535.72,458 L535.72,459.6 Z" fill="#9dcccb"/><path d="M532.61,462 L532.61,459.6 L535.72,459.6 L535.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-16" data-count="14" data-unique="2"><path d="M536.72,458.4 L536.72,450.8 L539.83,450.8 L539.83,458.4 Z" fill="#9dcccb"/><path d="M536.72,462 L536.72,460.4 L539.83,460.4 L539.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-17" data-count="15" data-unique="5"><path d="M540.83,456 L540.83,450 L543.94,450 L543.94,456 Z" fill="#9dcccb"/><path d="M540.83,462 L540.83,458 L543.94,458 L543.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-18" data-count="3" data-unique="2"><path d="M544.94,460.4 L544.94,459.6 L548.06,459.6 L548.06,460.4 Z" fill="#9dcccb"/><path d="M544.94,462 L544.94,460.4 L548.06,460.4 L548.06,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-19" data-count="12" data-unique="6"><path d="M549.06,455.2 L549.06,452.4 L552.17,452.4 L552.17,455.2 Z" fill="#9dcccb"/><path d="M549.06,462 L549.06,457.2 L552.17,457.2 L552.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-20" data-count="48" data-unique="2"><path d="M553.17,458.4 L553.17,423.6 L556.28,423.6 L556.28,458.4 Z" fill="#9dcccb"/><path d="M553.17,462 L553.17,460.4 L556.28,460.4 L556.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-22" data-count="1" data-unique="1"><path d="M561.39,462 L561.39,461.2 L564.5,461.2 L564.5,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-24" data-count="5" data-unique="1"><path d="M569.61,461.2 L569.61,458 L572.72,458 L572.72,461.2 Z" fill="#9dcccb"/><path d="M569.61,462 L569.61,461.2 L572.72,461.2 L572.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-25" data-count="3" data-unique="1"><path d="M573.72,461.2 L573.72,459.6 L576.83,459.6 L576.83,461.2 Z" fill="#9dcccb"/><path d="M573.72,462 L573.72,461.2 L576.83,461.2 L576.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-26" data-count="2" data-unique="2"><path d="M577.83,462 L577.83,460.4 L580.94,460.4 L580.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-27" data-count="20" data-unique="7"><path d="M581.94,454.4 L581.94,446 L585.06,446 L585.06,454.4 Z" fill="#9dcccb"/><path d="M581.94,462 L581.94,456.4 L585.06,456.4 L585.06,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-28" data-count="50" data-unique="12"><path d="M586.06,450.4 L586.06,422 L589.17,422 L589.17,450.4 Z" fill="#9dcccb"/><path d="M586.06,462 L586.06,452.4 L589.17,452.4 L589.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-29" data-count="51" data-unique="11"><path d="M590.17,451.2 L590.17,421.2 L593.28,421.2 L593.28,451.2 Z" fill="#9dcccb"/><path d="M590.17,462 L590.17,453.2 L593.28,453.2 L593.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-30" data-count="101" data-unique="4"><path d="M594.28,456.8 L594.28,381.2 L597.39,381.2 L597.39,456.8 Z" fill="#9dcccb"/><path d="M594.28,462 L594.28,458.8 L597.39,458.8 L597.39,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-10-31" data-count="14" data-unique="7"><path d="M598.39,454.4 L598.39,450.8 L601.5,450.8 L601.5,454.4 Z" fill="#9dcccb"/><path d="M598.39,462 L598.39,456.4 L601.5,456.4 L601.5,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-01" data-count="3" data-unique="2"><path d="M602.5,460.4 L602.5,459.6 L605.61,459.6 L605.61,460.4 Z" fill="#9dcccb"/><path d="M602.5,462 L602.5,460.4 L605.61,460.4 L605.61,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-02" data-count="11" data-unique="5"><path d="M606.61,456 L606.61,453.2 L609.72,453.2 L609.72,456 Z" fill="#9dcccb"/><path d="M606.61,462 L606.61,458 L609.72,458 L609.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-03" data-count="12" data-unique="6"><path d="M610.72,455.2 L610.72,452.4 L613.83,452.4 L613.83,455.2 Z" fill="#9dcccb"/><path d="M610.72,462 L610.72,457.2 L613.83,457.2 L613.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-04" data-count="6" data-unique="2"><path d="M614.83,460.4 L614.83,457.2 L617.94,457.2 L617.94,460.4 Z" fill="#9dcccb"/><path d="M614.83,462 L614.83,460.4 L617.94,460.4 L617.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-05" data-count="2" data-unique="2"><path d="M618.94,462 L618.94,460.4 L622.06,460.4 L622.06,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-06" data-count="32" data-unique="5"><path d="M623.06,456 L623.06,436.4 L626.17,436.4 L626.17,456 Z" fill="#9dcccb"/><path d="M623.06,462 L623.06,458 L626.17,458 L626.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-07" data-count="32" data-unique="6"><path d="M627.17,455.2 L627.17,436.4 L630.28,436.4 L630.28,455.2 Z" fill="#9dcccb"/><path d="M627.17,462 L627.17,457.2 L630.28,457.2 L630.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-08" data-count="14" data-unique="5"><path d="M631.28,456 L631.28,450.8 L634.39,450.8 L634.39,456 Z" fill="#9dcccb"/><path d="M631.28,462 L631.28,458 L634.39,458 L634.39,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-09" data-count="100" data-unique="9"><path d="M635.39,452.8 L635.39,382 L638.5,382 L638.5,452.8 Z" fill="#9dcccb"/><path d="M635.39,462 L635.39,454.8 L638.5,454.8 L638.5,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-10" data-count="11" data-unique="3"><path d="M639.5,457.6 L639.5,453.2 L642.61,453.2 L642.61,457.6 Z" fill="#9dcccb"/><path d="M639.5,462 L639.5,459.6 L642.61,459.6 L642.61,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-11" data-count="10" data-unique="6"><path d="M643.61,457.2 L643.61,454 L646.72,454 L646.72,457.2 Z" fill="#9dcccb"/><path d="M643.61,462 L643.61,457.2 L646.72,457.2 L646.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-12" data-count="20" data-unique="2"><path d="M647.72,458.4 L647.72,446 L650.83,446 L650.83,458.4 Z" fill="#9dcccb"/><path d="M647.72,462 L647.72,460.4 L650.83,460.4 L650.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-13" data-count="39" data-unique="5"><path d="M651.83,456 L651.83,430.8 L654.94,430.8 L654.94,456 Z" fill="#9dcccb"/><path d="M651.83,462 L651.83,458 L654.94,458 L654.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-14" data-count="10" data-unique="3"><path d="M655.94,457.6 L655.94,454 L659.06,454 L659.06,457.6 Z" fill="#9dcccb"/><path d="M655.94,462 L655.94,459.6 L659.06,459.6 L659.06,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-15" data-count="7" data-unique="5"><path d="M660.06,458 L660.06,456.4 L663.17,456.4 L663.17,458 Z" fill="#9dcccb"/><path d="M660.06,462 L660.06,458 L663.17,458 L663.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-16" data-count="8" data-unique="4"><path d="M664.17,458.8 L664.17,455.6 L667.28,455.6 L667.28,458.8 Z" fill="#9dcccb"/><path d="M664.17,462 L664.17,458.8 L667.28,458.8 L667.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-17" data-count="4" data-unique="4"><path d="M668.28,462 L668.28,458.8 L671.39,458.8 L671.39,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-18" data-count="29" data-unique="1"><path d="M672.39,459.2 L672.39,438.8 L675.5,438.8 L675.5,459.2 Z" fill="#9dcccb"/><path d="M672.39,462 L672.39,461.2 L675.5,461.2 L675.5,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-19" data-count="7" data-unique="2"><path d="M676.5,458.4 L676.5,456.4 L679.61,456.4 L679.61,458.4 Z" fill="#9dcccb"/><path d="M676.5,462 L676.5,460.4 L679.61,460.4 L679.61,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-20" data-count="5" data-unique="4"><path d="M680.61,458.8 L680.61,458 L683.72,458 L683.72,458.8 Z" fill="#9dcccb"/><path d="M680.61,462 L680.61,458.8 L683.72,458.8 L683.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-21" data-count="7" data-unique="3"><path d="M684.72,459.6 L684.72,456.4 L687.83,456.4 L687.83,459.6 Z" fill="#9dcccb"/><path d="M684.72,462 L684.72,459.6 L687.83,459.6 L687.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-22" data-count="15" data-unique="5"><path d="M688.83,456 L688.83,450 L691.94,450 L691.94,456 Z" fill="#9dcccb"/><path d="M688.83,462 L688.83,458 L691.94,458 L691.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-23" data-count="8" data-unique="4"><path d="M692.94,458.8 L692.94,455.6 L696.06,455.6 L696.06,458.8 Z" fill="#9dcccb"/><path d="M692.94,462 L692.94,458.8 L696.06,458.8 L696.06,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-24" data-count="75" data-unique="3"><path d="M697.06,457.6 L697.06,402 L700.17,402 L700.17,457.6 Z" fill="#9dcccb"/><path d="M697.06,462 L697.06,459.6 L700.17,459.6 L700.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-25" data-count="12" data-unique="6"><path d="M701.17,455.2 L701.17,452.4 L704.28,452.4 L704.28,455.2 Z" fill="#9dcccb"/><path d="M701.17,462 L701.17,457.2 L704.28,457.2 L704.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-26" data-count="2" data-unique="2"><path d="M705.28,462 L705.28,460.4 L708.39,460.4 L708.39,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-28" data-count="6" data-unique="2"><path d="M713.5,460.4 L713.5,457.2 L716.61,457.2 L716.61,460.4 Z" fill="#9dcccb"/><path d="M713.5,462 L713.5,460.4 L716.61,460.4 L716.61,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-29" data-count="43" data-unique="4"><path d="M717.61,456.8 L717.61,427.6 L720.72,427.6 L720.72,456.8 Z" fill="#9dcccb"/><path d="M717.61,462 L717.61,458.8 L720.72,458.8 L720.72,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-11-30" data-count="6" data-unique="3"><path d="M721.72,459.6 L721.72,457.2 L724.83,457.2 L724.83,459.6 Z" fill="#9dcccb"/><path d="M721.72,462 L721.72,459.6 L724.83,459.6 L724.83,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-12-01" data-count="29" data-unique="5"><path d="M725.83,456 L725.83,438.8 L728.94,438.8 L728.94,456 Z" fill="#9dcccb"/><path d="M725.83,462 L725.83,458 L728.94,458 L728.94,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-12-02" data-count="24" data-unique="4"><path d="M729.94,456.8 L729.94,442.8 L733.06,442.8 L733.06,456.8 Z" fill="#9dcccb"/><path d="M729.94,462 L729.94,458.8 L733.06,458.8 L733.06,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-12-03" data-count="7" data-unique="6"><path d="M734.06,457.2 L734.06,456.4 L737.17,456.4 L737.17,457.2 Z" fill="#9dcccb"/><path d="M734.06,462 L734.06,457.2 L737.17,457.2 L737.17,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-12-04" data-count="5" data-unique="4"><path d="M738.17,458.8 L738.17,458 L741.28,458 L741.28,458.8 Z" fill="#9dcccb"/><path d="M738.17,462 L738.17,458.8 L741.28,458.8 L741.28,462 Z" fill="#0b7f7d"/></g>
+<g data-date="2026-12-05" data-count="4" data-unique="2"><path d="M742.28,460.4 L742.28,458.8 L745.39,458.8 L745.39,460.4 Z" fill="#9dcccb"/><path d="M742.28,462 L742.28,460.4 L745.39,460.4 L745.39,462 Z" fill="#0b7f7d"/></g>
+<text x="595.83" y="375.2" font-size="11" fill="#1f2328" text-anchor="middle" font-weight="600" data-label="most">101</text>
 </g>
 <text x="20" y="515" font-size="11" fill="#59636e">From GitHub's API, read every day by the Repository stats workflow. Clones include those by build machines.</text>
 <text x="20" y="530" font-size="11" fill="#59636e">Stars and forks are dated from GitHub's lists of today's stargazers and forks.</text>
