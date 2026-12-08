@@ -10,7 +10,7 @@ The settings, saved like the others in <storage>/settings.json and changed in Se
                   lead to a save unless the user turned this on; a save never deletes anything either.
   mcp_links       assistants may start transcriptions from YouTube and Google Drive links (default off)
   mcp_files       assistants may transcribe recordings inside the folders in mcp_folders (default off)
-  mcp_folders     those folders: absolute paths, at most MAX_FOLDERS
+  mcp_folders     those folders: absolute paths, at most MAX_FOLDERS (~ for the home folder is expanded when saved)
   mcp_hosted      assistants may choose a hosted model, which uploads the recording (default off: local models only)
 The four switches that let an assistant act are off until the user turns them on, for the same reason as saving:
 transcript text and web pages can hold words that try to steer an assistant. An assistant starts a transcription
@@ -164,12 +164,31 @@ def _common(path, folder):
         return None
 
 
-def check_folders(value):
-    """Whether a value is a valid mcp_folders setting (used by Config.save_settings): a list of different absolute
-    paths. Nothing on disk is read here; a folder that isn't there allows nothing."""
-    return isinstance(value, list) and len(value) <= MAX_FOLDERS and len(set(map(str, value))) == len(value) and all(
-        isinstance(f, str) and 0 < len(f) <= MAX_FOLDER_CHARS and f == f.strip() and "\0" not in f
-        and os.path.isabs(f) for f in value)
+def folders_to_save(value):
+    """The mcp_folders setting to save from a value sent by the app (used by Config.save_settings): a list of
+    different absolute paths, with ~ or ~/... for the home folder, as in the path field of a new transcription
+    (app/local.py full_path), saved as the full path. Raises ValueError, with a message the Settings page shows as
+    it is. Nothing on disk is read here; a folder that isn't there allows nothing."""
+    bad = ValueError(f"bad value for mcp_folders: {value!r}")
+    if not isinstance(value, list) or len(value) > MAX_FOLDERS:
+        raise bad
+    out = []
+    for f in value:
+        if not (isinstance(f, str) and f and f == f.strip() and "\0" not in f):
+            raise bad
+        if f.startswith("~"):
+            full = os.path.expanduser(f)
+            if full != f:  # (a ~name that isn't a user is left as it is, and refused below)
+                f = os.path.normpath(full)
+        if not os.path.isabs(f):
+            example = os.path.join(os.path.expanduser("~"), "Lectures")
+            raise ValueError(f"give the folder's full path, such as {example}, not {f}")
+        if len(f) > MAX_FOLDER_CHARS:
+            raise bad
+        if f in out:
+            raise ValueError(f"{f} is listed already")
+        out.append(f)
+    return out
 
 
 def set_hidden(cfg, key, hide):
