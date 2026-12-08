@@ -374,8 +374,8 @@ class SiteTest(unittest.TestCase):
                                   "data-host": build.COUNTS_HOST, "data-version": fixture.RELEASE})
 
     def test_the_counts_check_before_they_send_and_hold_only_the_listed_values(self):
-        """counts.js stops before anything is sent when Do Not Track or Global Privacy Control is on or the page isn't
-        on the published host; keeps nothing in the browser; and sends only the two events, with the props, values and
+        """counts.js stops before anything is sent when Do Not Track or Global Privacy Control is on, when automation
+        drives the browser (navigator.webdriver) or when the page isn't on the published host; keeps nothing in the browser; and sends only the two events, with the props, values and
         system props the privacy policy lists, checked again on the way out. The download links name what they are
         from the same lists."""
         js = (self.out / build.COUNTER).read_text(encoding="utf-8")
@@ -383,6 +383,7 @@ class SiteTest(unittest.TestCase):
         before = code[:code.index("function send(")]
         self.assertRegex(before, r'\n  if \(nav\.doNotTrack === "1" \|\| window\.doNotTrack === "1" \|\| '
                                  r'nav\.globalPrivacyControl === true\) return;')
+        self.assertRegex(before, r'\n  if \(nav\.webdriver === true\) return;')
         self.assertRegex(before, r'\n  if \(!script \|\| !window\.fetch \|\| location\.hostname !== script\.getAttribute\("data-host"\)\) return;')
         self.assertNotRegex(code, r"(?i)localStorage|sessionStorage|indexedDB|cookie|caches|openDatabase")
         self.assertIn('credentials: "omit"', code)
@@ -416,6 +417,7 @@ class SiteTest(unittest.TestCase):
                     self.assertIn(f"`{value}`", policy)
         self.assertIn("https://aptabase.com/legal/privacy", policy)
         self.assertIn("Global Privacy Control", policy)
+        self.assertIn("`navigator.webdriver`", policy)
 
     def test_without_a_key_nothing_counts(self):
         """An empty key leaves the counting out: no script on any page and no counts.js. A key of another kind is
