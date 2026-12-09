@@ -141,6 +141,22 @@ class Visibility(unittest.TestCase):
                 self.cfg.save_settings(mcp_folders=value)
         self.assertEqual(self.cfg.settings()["mcp_folders"], [folder])
 
+    def test_a_folder_written_with_the_home_folder(self):
+        you = str(self.home / "you")
+        with mock.patch.dict(os.environ, {"HOME": you, "USERPROFILE": you}):  # (USERPROFILE on Windows)
+            lectures = os.path.join(you, "Lectures")
+            saved = self.cfg.save_settings(mcp_folders=["~/Lectures", "~"])["mcp_folders"]
+            self.assertEqual(saved, [lectures, you], "saved as the full path")
+            self.assertEqual(self.cfg.settings()["mcp_folders"], [lectures, you])
+            with self.assertRaises(ValueError) as e:
+                self.cfg.save_settings(mcp_folders=["~/Lectures", lectures])
+            self.assertEqual(str(e.exception), f"{lectures} is listed already", "the same folder written in full")
+            for relative in ("Lectures", os.path.join("music", "talks")):
+                with self.assertRaises(ValueError, msg=relative) as e:
+                    self.cfg.save_settings(mcp_folders=[lectures, relative])
+                self.assertEqual(str(e.exception), f"give the folder's full path, such as {lectures}, not {relative}")
+        self.assertEqual(self.cfg.settings()["mcp_folders"], [lectures, you], "unchanged")
+
     def test_an_entry_changed_by_hand_does_not_block_hiding(self):
         for bad in (["job:../../etc", 5, f"job:{MEETING['id']}"], "job:x", 7):
             saved = json.loads(self.cfg.settings_path.read_text(encoding="utf-8")) if self.cfg.settings_path.exists() else {}
