@@ -79,9 +79,14 @@ class LocalCourses(UiTestCase):
         return sorted(jobs, key=lambda j: j["course"]["index"])
 
     def type_path(self, path):
+        """Type a path key by key, and Enter uses it: fill() sets the value without key presses, so it missed keys
+        the field dropped (issue #169). test_messages_for_a_folder fills it and clicks Use."""
         self.page.click("details.path summary")
-        self.page.fill("#pathInput", str(path))
-        self.page.click("#pathBtn")
+        field = self.page.locator("#pathInput")
+        field.click()
+        field.press_sequentially(str(path))
+        self.assertEqual(field.input_value(), str(path), "every key reaches the field")
+        field.press("Enter")
 
     def hosted(self):
         self.page.click(".model-card[data-model=elevenlabs]")

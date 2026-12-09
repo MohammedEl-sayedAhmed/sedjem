@@ -266,7 +266,7 @@ function bindRemoteForm() {
   $$(".model-card[data-rm-model]").forEach((card) => {
     const pick = () => { if (f.model !== card.dataset.rmModel) { f.model = card.dataset.rmModel; renderNew(); } };
     card.onclick = pick;
-    card.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick());
+    card.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
   });
   const cs = $("#confirmSend");
   if (cs) cs.onchange = () => { f.confirm = cs.checked; renderNew(); };

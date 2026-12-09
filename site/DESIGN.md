@@ -644,10 +644,10 @@ The pages load nothing from other sites, but they count their visits anonymously
 counts.js, deferred so that it never holds the page up, sends a page_view each time a page is opened and a download
 when a download link is clicked, to Aptabase, with fetch and nothing else. Each value is from a fixed list but the
 referrer, which is a host name. It sets no cookie and uses no storage, sends nothing when the browser asks for Do Not
-Track or Global Privacy Control, and sends only from the published host, which build.py puts on the script's
-element with the key, the address and the version, so a local preview sends nothing. The download links say what
-they are in data-download and data-place; the hero's is the label on show. Without a key in build.py the script is
-left out.
+Track or Global Privacy Control or when automation drives the browser (navigator.webdriver), and sends only from the
+published host, which build.py puts on the script's element with the key, the address and the version, so a local
+preview sends nothing. The download links say what they are in data-download and data-place; the hero's is the label
+on show. Without a key in build.py the script is left out.
 
 ## The share pictures
 

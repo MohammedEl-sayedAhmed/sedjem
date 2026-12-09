@@ -168,9 +168,9 @@ class Config:
                     and isinstance(value, bool):
                 continue
             if key == "mcp_folders":
-                from .assistants import check_folders  # (it imports this module)
-                if check_folders(value):
-                    continue
+                from .assistants import folders_to_save  # (it imports this module)
+                values[key] = folders_to_save(value)  # ~ saved as the home folder; a clear message for a bad path
+                continue
             if key == "speaker_model" and isinstance(value, str) and value in self.speaker_models():
                 continue
             if key == "default_model" and (value is None or (isinstance(value, str) and value in self.models)):
