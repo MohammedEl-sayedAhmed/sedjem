@@ -36,6 +36,7 @@ NOTIFY_PATH = "/org/freedesktop/Notifications"
 OPEN, OPEN_SEP, QUIT, STATUS, STATUS_SEP = 1, 2, 3, 4, 5
 OPEN_LABEL, QUIT_LABEL = "Open Sedjem", "Quit"
 NOTES_KEPT = 50  # notifications whose click is still remembered; the oldest is forgotten first
+UNKNOWN = object()  # not a key: a notification's key may be None
 
 # GNOME's extension calls Activate on a double click only when the introspection data lists it
 ITEM_XML = """<node><interface name="org.kde.StatusNotifierItem">
@@ -80,9 +81,11 @@ def tooltip(text, title="Sedjem"):
     return (first.strip() or title, rest.strip())
 
 
-def status_line(text):
-    """The menu's grey status line: the tooltip's text on one line. Empty means no status line."""
-    return " · ".join(line.strip() for line in (text or "").strip().splitlines() if line.strip())
+def status_line(text, title="Sedjem"):
+    """The menu's grey status line: the tooltip's text on one line. Empty means no status line: no text, or only the
+    app's name (the controller's text while nothing runs)."""
+    line = " · ".join(part.strip() for part in (text or "").strip().splitlines() if part.strip())
+    return "" if line == title else line
 
 
 def menu_label(text):
@@ -101,7 +104,7 @@ class Tray:
         self.activation_token = None  # the last XDG activation token a host gave, for the window opened next
         self._status = ""
         self._revision = 1  # the menu layout's revision, raised at each change
-        self._markup = True  # whether the notification server reads markup in the body
+        self._markup = False  # whether the notification server reads markup in the body (it says so)
         self._conn = None
         self._registered = False
         self._recheck = False
@@ -133,7 +136,7 @@ class Tray:
         with self._lock:
             if text == self._status:
                 return
-            menu_changed = status_line(text) != status_line(self._status)
+            menu_changed = status_line(text, self.title) != status_line(self._status, self.title)
             self._status = text
             if menu_changed:
                 self._revision += 1
@@ -147,7 +150,8 @@ class Tray:
                                     (revision, 0)))
 
     def notify(self, summary, body, key):
-        """Show a notification. A click on it calls on_click(key). It does not wait for the server."""
+        """Show a notification. summary and body are plain text. A click on it calls on_click(key), with key as it
+        was given (None too). It does not wait for the server."""
         j, conn = self._jeepney, self._conn
         if j is None or conn is None:
             return
@@ -376,8 +380,8 @@ class Tray:
         elif iface == NOTIFY_IF and member == "ActionInvoked":
             note, action = body
             with self._lock:
-                key, server = self._notes.get(note, (None, None))
-            if action == "default" and key is not None and sender == server:  # only the server that showed it
+                key, server = self._notes.get(note, (UNKNOWN, None))
+            if action == "default" and key is not UNKNOWN and sender == server:  # only the server that showed it
                 self._callback(self._on_click, key)
         elif iface == NOTIFY_IF and member == "NotificationClosed":
             with self._lock:
@@ -391,8 +395,8 @@ class Tray:
         j = sys.modules["jeepney"]
         fields = msg.header.fields
         with self._lock:
-            key = self._pending.pop(fields.get(j.HeaderFields.reply_serial), None)
-            if key is None:
+            key = self._pending.pop(fields.get(j.HeaderFields.reply_serial), UNKNOWN)
+            if key is UNKNOWN:
                 return
             if ok:
                 self._notes[msg.body[0]] = (key, fields.get(j.HeaderFields.sender))
@@ -423,7 +427,7 @@ class Tray:
     def _menu_items(self):
         """The menu's lines in order, as (id, properties)."""
         with self._lock:
-            status = status_line(self._status)
+            status = status_line(self._status, self.title)
         items = []
         if status:
             items += [(STATUS, {"label": ("s", menu_label(status)), "enabled": ("b", False)}),

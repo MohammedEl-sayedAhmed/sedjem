@@ -133,16 +133,17 @@ class Watcher(Service):
 
 
 class Notifications(Service):
-    """A notification server that reads markup. click(note) is the user's click on a notification."""
+    """A notification server, which reads markup when markup is true. click(note) is the user's click on a
+    notification."""
     NAME = tray_linux.NOTIFY_NAME
 
-    def __init__(self, address):
-        self.notes = {}
+    def __init__(self, address, markup=True):
+        self.notes, self.markup = {}, markup
         super().__init__(address)
 
     def call(self, msg, member, sender):
         if member == "GetCapabilities":
-            return self.reply(msg, "as", (["actions", "body", "body-markup"],))
+            return self.reply(msg, "as", (["actions", "body"] + ["body-markup"] * self.markup,))
         if member == "Notify":
             note = len(self.notes) + 1
             self.notes[note] = {"app": msg.body[0], "summary": msg.body[3], "body": msg.body[4],
@@ -193,8 +194,8 @@ class TrayTests(unittest.TestCase):
         self.services.append(w)
         return w
 
-    def notifications(self):
-        n = Notifications(self.address)
+    def notifications(self, markup=True):
+        n = Notifications(self.address, markup)
         self.services.append(n)
         return n
 
@@ -357,6 +358,11 @@ class TrayTests(unittest.TestCase):
         self.assertEqual(self.prop(tray, "ToolTip")[2:], ("Sedjem", "1 transcribing, 29 waiting"))
 
         self.click_menu(tray, tray_linux.STATUS)  # the line does nothing
+        tray.set_status("Sedjem")  # the controller's text while nothing runs
+        self.assertEqual(self.labels(tray), ["Open Sedjem", "separator", "Quit"])
+        self.assertEqual(self.prop(tray, "ToolTip")[2:], ("Sedjem", ""))
+        tray.set_status("Sedjem — 3 waiting")
+        self.assertEqual(self.labels(tray)[0], "Sedjem — 3 waiting")
         tray.set_status("")
         self.assertEqual(self.labels(tray), ["Open Sedjem", "separator", "Quit"])
         self.assertEqual(self.prop(tray, "ToolTip")[2:], ("Sedjem", ""))
@@ -381,6 +387,18 @@ class TrayTests(unittest.TestCase):
         server.click(1)
         self.assertTrue(wait_for(lambda: len(self.got("click")) == 2))
         self.assertEqual(self.got("click")[1], ("20261208-101500-ab12",))
+        tray.notify("Sedjem", "No key", None)  # a key of None comes back as None
+        self.assertTrue(wait_for(lambda: 3 in server.notes and len(tray._notes) == 3))
+        server.click(3)
+        self.assertTrue(wait_for(lambda: len(self.got("click")) == 3))
+        self.assertEqual(self.got("click")[2], (None,))
+
+    def test_a_server_without_markup_gets_the_text_as_it_is(self):
+        server = self.notifications(markup=False)
+        tray = self.tray()
+        tray.notify("Lecture <4>", "Failed: the file could not be read & decoded", "job-4")
+        self.assertTrue(wait_for(lambda: 1 in server.notes))
+        self.assertEqual(server.notes[1]["body"], "Failed: the file could not be read & decoded")
 
     def test_a_closed_or_forged_notification_gives_nothing(self):
         server = self.notifications()
@@ -446,6 +464,7 @@ class TextTests(unittest.TestCase):
         self.assertEqual(tray_linux.tooltip("Sedjem — 1 transcribing"), ("Sedjem — 1 transcribing", ""))
         self.assertEqual(tray_linux.tooltip("Sedjem\n1 transcribing, 29 waiting"), ("Sedjem", "1 transcribing, 29 waiting"))
         self.assertEqual(tray_linux.status_line(""), "")
+        self.assertEqual(tray_linux.status_line("Sedjem"), "")
         self.assertEqual(tray_linux.status_line("Sedjem\n1 transcribing, 29 waiting\n"),
                          "Sedjem · 1 transcribing, 29 waiting")
         self.assertEqual(tray_linux.menu_label("a_b"), "a__b")
