@@ -1,7 +1,8 @@
 """Tests for what the server gives the desktop app in the tray (#155): the four settings, the status's "background"
 (None in a browser and with --server, an object for a desktop start), the start-up entry that follows its setting
-with the error when it can't be written, and the question of the tray's Quit, which waits for a page to take it.
-The start-up entry here is a stand-in: no test writes the real one.
+with the error when it can't be written, the question of the tray's Quit, which waits for a page to take it, POST
+/api/show, with which a second start has the running copy show its window, and the ends of jobs, which reach the
+usage counts and every listener. The start-up entry here is a stand-in: no test writes the real one.
 Run: .venv/bin/python -m unittest tests.test_background_api -v
 """
 import json
@@ -82,8 +83,15 @@ class Api(unittest.TestCase):
         shutil.rmtree(cls.home, ignore_errors=True)
 
     def setUp(self):
-        self.app.background = self.app.startup = self.app.quit_asked = None
+        self.app.background = self.app.startup = self.app.quit_asked = self.app.on_show = None
+        self.app.job_listeners.clear()
         self.app.cfg.save_settings(**KEYS)
+
+    def new_job(self, **extra):
+        job = self.app.runner.new_job(title="Lecture 3", source_name="l3.wav", model_id="whisper-medium", options={},
+                                      **extra)
+        self.addCleanup(self.app.runner.store.delete, job["id"])
+        return job
 
     def desktop(self, tray=True, entry=None):
         """As a desktop start leaves the app: its controller, of which the server reads `tray`, and the entry."""
@@ -221,6 +229,80 @@ class Api(unittest.TestCase):
         with mock.patch.object(self.app, "quit") as quit_app:
             self.call("POST", "/api/quit/question", {})
         quit_app.assert_not_called()
+
+    # ---- showing the window ----------------------------------------------------------------------
+    def test_show_asks_the_desktop_app_for_its_window(self):
+        asked = []
+        self.app.on_show = lambda job: asked.append(job) or True
+        self.assertEqual(self.call("POST", "/api/show", {}), (200, {"shown": True}))
+        job = self.new_job()
+        self.assertEqual(self.call("POST", "/api/show", {"job": job["id"]}), (200, {"shown": True}))
+        self.assertEqual(asked, [None, job["id"]])
+
+    def test_show_says_when_no_window_came(self):
+        """In a browser and with --server nothing can show one, and a browser tab can't be seen: the second start
+        then opens a window itself."""
+        self.assertEqual(self.call("POST", "/api/show", {}), (200, {"shown": False}))
+        self.app.on_show = lambda job: False
+        self.assertEqual(self.call("POST", "/api/show", {}), (200, {"shown": False}))
+
+    def test_show_takes_only_a_transcription_of_the_library(self):
+        asked = []
+        self.app.on_show = lambda job: asked.append(job) or True
+        self.assertEqual(self.call("POST", "/api/show", {"job": "20200101-000000-0000"})[0], 404)
+        for bad in ("", "x", "../../etc", "https://evil.example/", 7, ["20200101-000000-0000"], {"id": 1}):
+            with self.subTest(bad=bad):
+                status, body = self.call("POST", "/api/show", {"job": bad})
+                self.assertEqual((status, body["error"]), (400, "job must be a transcription's id"))
+        served = self.new_job(served={"client": "0123456789ab", "name": "Laptop"})  # not in the library
+        self.assertEqual(self.call("POST", "/api/show", {"job": served["id"]})[0], 404)
+        self.assertEqual(asked, [])
+
+    def test_show_needs_the_secret_and_the_header(self):
+        self.app.on_show = lambda job: self.fail("shown to a stranger")
+        for headers, status in (({"X-Sedjem": "1", "X-Sedjem-Token": "0" * 64}, 401), ({"X-Sedjem": "1"}, 401),
+                                ({"X-Sedjem-Token": self.app.session.secret}, 403)):
+            req = urllib.request.Request(self.base + "/api/show", method="POST", data=b"{}",
+                                         headers={"Content-Type": "application/json", **headers})
+            with self.subTest(headers=sorted(headers)), self.assertRaises(urllib.error.HTTPError) as refused:
+                urllib.request.urlopen(req, timeout=30)
+            self.assertEqual(refused.exception.code, status)
+
+    # ---- the ends of jobs ------------------------------------------------------------------------
+    def test_the_runner_tells_the_app_which_tells_the_usage_counts_and_every_listener(self):
+        self.assertEqual(self.app.runner.on_end, self.app.job_ended)
+        heard = []
+        self.app.job_listeners.append(lambda job, lines, stage: 1 / 0)  # one that fails stops no other
+        self.app.job_listeners.append(lambda job, lines, stage: heard.append((job["id"], lines, stage)))
+        job, lines = self.new_job(), [{"speaker": "1", "text": "x"}]
+        with mock.patch.object(self.app.usage, "job_ended") as counted:
+            self.app.runner.ended(job["id"], lines)
+            self.app.runner.ended(job["id"], None, "model")
+        self.assertEqual(heard, [(job["id"], lines, None), (job["id"], None, "model")])
+        self.assertEqual([c.args[1:] for c in counted.call_args_list], [(lines, None), (None, "model")])
+        with mock.patch.object(self.app.usage, "job_ended", side_effect=RuntimeError("no disk")):
+            self.app.runner.ended(job["id"], lines)  # nor do counts that fail
+        self.assertEqual(len(heard), 3)
+
+    def test_a_cancelled_job_reaches_the_listeners_once(self):
+        heard = []
+        self.app.job_listeners.append(lambda job, lines, stage: heard.append((job["id"], job["status"], stage)))
+        job = self.new_job()
+        self.app.runner.cancel(job["id"])
+        self.app.runner.cancel(job["id"])
+        self.assertEqual(heard, [(job["id"], "cancelled", "cancelled")])
+        self.app.runner.cancelled.discard(job["id"])
+
+    def test_a_job_run_for_another_computer_reaches_the_listeners(self):
+        heard = []
+        self.app.job_listeners.append(lambda job, lines, stage: heard.append((job["id"], job.get("served"), stage)))
+        served = {"client": "0123456789ab", "name": "Laptop"}
+        job = self.new_job(served=served)
+        self.assertIsNone(self.app.store.get(job["id"]), "it is kept apart from the library")
+        self.app.runner.ended(job["id"], [])
+        self.app.runner.cancel(job["id"])
+        self.assertEqual(heard, [(job["id"], served, None), (job["id"], served, "cancelled")])
+        self.app.runner.cancelled.discard(job["id"])
 
 
 if __name__ == "__main__":

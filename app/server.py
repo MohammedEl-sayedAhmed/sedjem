@@ -86,7 +86,10 @@ class App:
         self.usage = usage.Usage(cfg, version=lambda: self.updates.running()["version"], facts=self.usage_facts)
         self.served = Store(cfg.storage / "remote")  # jobs run here for other computers, apart from the library
         self.remote = remote.Remote(self)  # both sides of running jobs on another computer (app/remote.py)
-        self.runner = Runner(Joined(self.store, self.served), cfg, gpus=self.gpu_names, ended=self.usage.job_ended)
+        # what else hears of each job that finished, failed or was cancelled, after the usage counts: the desktop
+        # app's notifications (app/background.py), called as fn(job, lines, stage)
+        self.job_listeners = []
+        self.runner = Runner(Joined(self.store, self.served), cfg, gpus=self.gpu_names, ended=self.job_ended)
         self.runner.remote = self.remote
         self.runner.recover()
         self.downloads = Downloads(cfg, done=self.usage.downloaded)
@@ -98,6 +101,7 @@ class App:
         # startup: the start-up entry (app/startup.py), with exists() and apply(on).
         self.background = None
         self.startup = None
+        self.on_show = None     # the desktop app shows its window: fn(job id or None) -> whether it did (show)
         self.quit_asked = None  # when the tray's Quit asked for the page's question (ask_quit), until a page takes it
         self.gpu = None         # what transcribe.py can use here; found in the background at start
         self.gpu_probing = False
@@ -114,6 +118,22 @@ class App:
         """Quit as Settings → Quit does: the desktop app closes its window, else the server stops. restarting: an
         update starts the app again, on a new port (app/session.py), so it quits the same way."""
         threading.Thread(target=self.on_quit or self.server.shutdown, daemon=True).start()
+
+    def job_ended(self, job, lines=None, stage=None):
+        """A job finished, failed or was cancelled (app/jobs.py Runner.ended; stage: where a failed job stopped, or
+        "cancelled"): the usage counts first, then each listener, also for a job that was cancelled and for one run
+        here for another computer. One that fails stops neither the others nor the thread that runs the jobs."""
+        for fn in (self.usage.job_ended, *self.job_listeners):
+            try:
+                fn(job, lines, stage)
+            except Exception:  # noqa: BLE001 — telling of a job's end is never a reason for a job to fail
+                pass
+
+    def show(self, job=None):
+        """Show the desktop app's window, at a transcription when its id is given: whether a window is in front
+        now. False without a desktop app that can (a browser, --server), and for a window Sedjem can't see."""
+        fn = self.on_show
+        return bool(fn(job)) if fn else False
 
     # Quit in the tray's menu while transcriptions run: the page asks first, as Settings → Quit does. The tray can't
     # reach the page, so the server keeps the question for it: GET /api/jobs, which the page reads every 2 seconds
@@ -630,9 +650,14 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(n).decode("utf-8", "replace")
         if not self.headers.get("Content-Type", "").startswith("application/x-www-form-urlencoded"):
             raise ApiError(415, "a form is expected")
-        if not self.app.session.ok(urllib.parse.parse_qs(raw).get("secret", [""])[-1]):
+        form = urllib.parse.parse_qs(raw)
+        if not self.app.session.ok(form.get("secret", [""])[-1]):
             raise ApiError(401, "wrong secret")
-        self.reply(200, self.app.session.landing_page().encode(), "text/html; charset=utf-8",
+        # the transcription to open (a click on its notification): only the id of one that is in the library, and
+        # the address the page goes on to is made here, never taken from the request
+        jid = form.get("job", [""])[-1]
+        job = jid if re.fullmatch(ID, jid) and self.app.store.get(jid) is not None else None
+        self.reply(200, self.app.session.landing_page(job).encode(), "text/html; charset=utf-8",
                    headers={"Referrer-Policy": "no-referrer"})
 
     def status(self, _params):
@@ -1601,6 +1626,19 @@ class Handler(BaseHTTPRequestHandler):
         self.json({"bye": True})
         self.app.quit()
 
+    def show(self, _params):
+        """{} or {"job": id}: the desktop app shows its window, at that transcription when one is given; a second
+        start asks this of the copy that is running. The id must be one of the library's. Answers {"shown": whether
+        a window is in front now}: false in a browser and with --server, and for a browser tab, which Sedjem can't
+        see, so the second start then opens a window itself, as it always did."""
+        p = self.body_json(limit=20_000)
+        jid = p.get("job") if isinstance(p, dict) else None
+        if jid is not None:
+            if not isinstance(jid, str) or not re.fullmatch(ID, jid):
+                raise ApiError(400, "job must be a transcription's id")
+            self.job(jid)
+        self.json({"shown": self.app.show(jid)})
+
     def quit_question(self, _params):
         """The page takes the question of the tray's Quit (App.ask_quit): {"ask": true} for the one page that is to
         ask "N transcriptions are still running and will be stopped. Quit Sedjem?", and false when none waits."""
@@ -1699,6 +1737,7 @@ ROUTES = [
     ("POST", r"/api/updates/settings", Handler.update_settings),
     ("POST", r"/api/updates/skip", Handler.skip_update),
     ("POST", r"/api/updates/install", Handler.install_update),
+    ("POST", r"/api/show", Handler.show),
     ("POST", r"/api/quit", Handler.quit),
     ("POST", r"/api/quit/question", Handler.quit_question),
 ]
