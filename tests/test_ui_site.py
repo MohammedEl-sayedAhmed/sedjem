@@ -16,8 +16,9 @@ no browser.
 
 The anonymous counts are checked on a second build that counts on 127.0.0.1, with a stand-in key: one page_view for
 each page opened, with the right values, as the one request off this computer; a download for each download link;
-nothing with Do Not Track or Global Privacy Control, nothing from the ordinary build on this computer, and no cookie
-or storage. Nothing reaches Aptabase or any other site: every request off this computer is answered in the browser
+nothing with Do Not Track or Global Privacy Control, nothing from a browser that automation drives, nothing from the
+ordinary build on this computer, and no cookie or storage. Playwright's browser is one that automation drives
+(navigator.webdriver is true), so every page is opened as an ordinary browser's unless a test asks otherwise. Nothing reaches Aptabase or any other site: every request off this computer is answered in the browser
 (route), and Aptabase's names resolve to nowhere in this browser in case one ever got past.
 
 The browser comes from tests/ui_support.py: the tests skip without Playwright or a browser, unless
@@ -70,6 +71,8 @@ PRIVACY = {"Do Not Track": 'Object.defineProperty(navigator, "doNotTrack", {get:
            "window.doNotTrack": 'window.doNotTrack = "1";',
            "Global Privacy Control": 'Object.defineProperty(navigator, "globalPrivacyControl", {get: () => true});'}
 OS_NAMES = ("Windows", "macOS", "Linux", "Android", "iOS", "other")
+# navigator.webdriver as the page reads it: true in a browser that automation drives, as Playwright's is
+WEBDRIVER = 'Object.defineProperty(Navigator.prototype, "webdriver", {{get: () => {}, configurable: true}});'
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -130,16 +133,18 @@ class SiteInBrowserTest(unittest.TestCase):
         cls.stop()
 
     def open(self, path, width, motion="reduce", system="light", stored=None, scripts=True, platform=None, base=None,
-             scripts_before=(), locale=None, referer=None):
+             scripts_before=(), locale=None, referer=None, automated=False):
         """A page at a width, with every request and error it causes recorded: the system's theme as given, the
         reader's pick of theme stored before the page loads, and the computer's system as the page asks for it;
-        base is the counting build's address to open that one, and scripts_before run before the page's own. Every
+        base is the counting build's address to open that one, and scripts_before run before the page's own. The
+        browser is an ordinary one (navigator.webdriver false), or one that automation drives when automated. Every
         request off this computer is answered here: a count gets what Aptabase answers and is kept in page.sent,
         and anything else (a download link's page) an empty page."""
         base = base or self.base
         context = self.browser.new_context(viewport={"width": width, "height": 800}, reduced_motion=motion,
                                            color_scheme=system, java_script_enabled=scripts, locale=locale)
         self.addCleanup(context.close)
+        context.add_init_script(WEBDRIVER.format("true" if automated else "false"))
         if stored:
             context.add_init_script(f"localStorage.setItem({KEY!r}, {stored!r});")
         if platform:
@@ -685,6 +690,24 @@ class SiteInBrowserTest(unittest.TestCase):
         page = self.open("/", 1440, base=self.counting_base,
                          scripts_before=['Object.defineProperty(navigator, "doNotTrack", {get: () => "0"});'])
         self.counts(page, 1)
+
+    def test_a_browser_that_automation_drives_sends_nothing(self):
+        """A browser whose navigator.webdriver is true, as Playwright, Selenium and Puppeteer set it, sends neither a
+        page view nor a download, on either page, and nothing at all leaves the page; the same page in an ordinary
+        browser sends both."""
+        for path in PAGES:
+            with self.subTest(path):
+                page = self.open(path, 1440, base=self.counting_base, scripts_before=[HOLD], automated=True)
+                self.assertIs(page.evaluate("navigator.webdriver"), True)
+                page.locator('[data-download="windows"]').click()
+                page.locator(".actions [data-download]").click()
+                self.counts(page, 0)
+                self.assertEqual(page.outside, [])
+                self.assertEqual(page.errors, [])
+        page = self.open("/", 1440, base=self.counting_base, scripts_before=[HOLD])
+        self.assertIs(page.evaluate("navigator.webdriver"), False)
+        page.locator('[data-download="windows"]').click()
+        self.assertEqual([e["eventName"] for e in self.counts(page, 2)], ["page_view", "download"])
 
     def test_the_ordinary_build_sends_nothing_here(self):
         """The site as published counts only on its own host, so opened on this computer it sends nothing, page view
