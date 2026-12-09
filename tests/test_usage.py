@@ -78,7 +78,8 @@ MACHINE = {"ram_gb": 15.4, "threads": 12, "cpu": "12th Gen Intel(R) Core(TM) i5-
 FACTS = {"kind": "source", "ui": "desktop", "cpu": "intel", "gpu": "intel", "gpu_vram": "none", "cuda": "no",
          "vulkan": "yes", "ram": "8-16", "cores": "8-16", "power": "balanced", "disk_free": "50-200",
          "channel": "stable", "update_check": "on", "language": "ar", "speaker_model": "titanet_small",
-         "device": "auto", "mcp_write": "off", "library": "10-49", "courses": "1-4",
+         "device": "auto", "mcp_write": "off", "start_at_sign_in": "off", "notifications": "on",
+         "library": "10-49", "courses": "1-4",
          **dict.fromkeys(usage.FLAGS, 0), "has_cohere": 1, "key_elevenlabs": 1}
 # What a transcription holds that must never leave the computer
 SECRETS = {"title": "Board meeting about the salaries", "source_name": "ceo-private-call.m4a",
@@ -375,11 +376,24 @@ class Events(UsageCase):
     def test_the_settings_library_and_adoption(self):
         cfg = self.cfg
         self.assertEqual(usage.settings_facts(cfg), {"channel": "stable", "update_check": "unasked", "language": "ar",
-                                                     "speaker_model": "titanet_small", "device": "auto", "mcp_write": "off"})
+                                                     "speaker_model": "titanet_small", "device": "auto", "mcp_write": "off",
+                                                     "start_at_sign_in": "off", "notifications": "on"})
         cfg.save_settings(update_channel="latest", update_check=True, device="cpu", mcp_write=True,
-                          speaker_model="nemotron-3-diarization")
+                          speaker_model="nemotron-3-diarization", start_at_sign_in=True, notifications=False)
         self.assertEqual(usage.settings_facts(cfg), {"channel": "latest", "update_check": "on", "language": "ar",
-                                                     "speaker_model": "nemotron", "device": "cpu", "mcp_write": "on"})
+                                                     "speaker_model": "nemotron", "device": "cpu", "mcp_write": "on",
+                                                     "start_at_sign_in": "on", "notifications": "off"})
+        # of the desktop app's settings these two are counted and no other (#155): where the window's close goes and
+        # whether the first-close notice was shown change nothing that is sent
+        before = usage.settings_facts(cfg)
+        cfg.save_settings(close_to_tray=False, tray_notice_shown=True)
+        self.assertEqual(usage.settings_facts(cfg), before)
+        self.assertFalse({k for k in usage.VALUES if "tray" in k or "close" in k})
+        cfg.settings_path.write_text(json.dumps({"start_at_sign_in": "yes", "notifications": 0}), encoding="utf-8")
+        self.assertEqual((usage.settings_facts(cfg)["start_at_sign_in"], usage.settings_facts(cfg)["notifications"]),
+                         ("off", "on"), "a value changed by hand counts as the app reads it")
+        cfg.settings_path.unlink()
+        cfg.save_settings(update_channel="latest", update_check=True)
         cfg.save_settings(update_check=False, speaker_model="campplus")
         self.assertEqual((usage.settings_facts(cfg)["update_check"], usage.settings_facts(cfg)["speaker_model"]), ("off", "campp"))
         for language, sent in (("en", "en"), ("auto", "auto"), ("fr", "other")):

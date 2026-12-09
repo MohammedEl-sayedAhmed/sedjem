@@ -70,9 +70,10 @@ here.
 - Aptabase ([privacy policy](https://aptabase.com/legal/privacy)), for anonymous usage counts, at `eu.aptabase.com`
   (a copy built with a key from Aptabase's US region uses `us.aptabase.com`). A few times a month Sedjem sends
   anonymous counts, so that the project knows how many installs use it and what they use: the version, the system
-  and the computer in broad terms, some settings, which models are downloaded, and how many transcriptions, exports
-  and other actions there were, with which models. It never sends recordings, transcripts, titles, speaker names,
-  file names, paths, links or keys, and no identifier.
+  and the computer in broad terms, some settings (among them whether Sedjem starts when you sign in and whether it
+  shows notifications), which models are downloaded, and how many transcriptions, exports and other actions there
+  were, with which models. It never sends recordings, transcripts, titles, speaker names, file names, paths, links
+  or keys, and no identifier, and nothing of a notification: not its text, nor that one was shown.
   By its terms, Aptabase uses the IP address only in memory, to find the country and region and to make a
   pseudonymous hash that changes every day, and doesn't store it. [Usage counts](13-usage-counts.md) lists every
   event and value, and how the public totals are made from them.
