@@ -4,7 +4,8 @@ This page weighs, for each part of Sedjem that holds secrets or talks to other p
 already stops it, and what is left. It was made on 18 November 2026 from the code at 2585786, with STRIDE (spoofing,
 tampering, repudiation, information disclosure, denial of service, elevation of privilege) applied to each place where
 data crosses from one side to another. [How Sedjem fits together](16-architecture.md) shows the parts. The part on
-assistants was brought up to date on 20 November 2026, when they could start transcriptions.
+assistants was brought up to date on 20 November 2026, when they could start transcriptions, and the part on the
+tray was added on 9 December 2026.
 
 Three changes would make Sedjem harder to attack, and each has an issue:
 [#125](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/125) (the page and the local server),
@@ -51,6 +52,41 @@ The app's page and its API are served by a local server, which asks for no passw
 - Left: requests that only read (GET) need no header, so another site could play a recording in a media element if it
   guessed the job's ID; it can't read the bytes. The page's Content-Security-Policy limits only frames, so it is not
   yet a second layer against script. Both are in [#125](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/125).
+
+## The tray, the start at sign-in and the installer
+
+The desktop app keeps running in the tray, can start when the user signs in, and shows notifications
+([the tray](10-desktop.md#the-tray)).
+
+- `POST /api/show` is how a second start asks the running copy for its window. It needs the secret, like every
+  request for data, and can only show the window and name a transcription to open. The id must have the form of a
+  transcription's id and be one of the library's; the window's address is then made by Sedjem from that id alone,
+  and the login page that a browser window opens takes the id the same way. Nothing in the request is ever used as
+  an address.
+- `Sedjem --quit` reads the port and the secret from the user's own data folder, as a second start does, and sends
+  the secret only once the server on that port has proved that it knows it. A program that can read that folder
+  runs as the user, and could stop Sedjem's process anyway.
+- On Linux the icon, its menu and the notifications go over the user's session bus. Any program of the same user
+  can call the menu there, so it can open the window or quit Sedjem; it gets no data that way. Such a program could
+  also pose as the tray or as the notification service, and then see the titles in the notifications, or make
+  Sedjem believe that a tray exists, so that a closed window is hidden with no icon to bring it back; starting
+  Sedjem again shows the window. Other accounts can't reach the bus. A click on a notification gives back only a
+  number that Sedjem matches with an id it sent itself.
+- The start-up entry runs a command at every sign-in: a value under the user's own `Run` key on Windows, a file in
+  the user's own autostart folder on Linux. Only the user's account can write either, and Sedjem needs no more
+  rights for it. The command is Sedjem's own full path in quotes with `--hidden`; a path with a character that
+  can't be quoted safely is refused, and on Linux every character the desktop would expand is escaped. A program of
+  the same user could change the entry, as it could add one of its own.
+- A notification shows a transcription's title on the screen, and on the lock screen where the system shows
+  notifications there. It never has the file's name or path, and a failure's reason is shown only when it has no
+  path, address, file name or key in it. *Show notifications* turns them off.
+- The Windows installer and uninstaller run `Sedjem.exe --quit` from the installation folder before they replace
+  or remove it, with the rights setup already has, and the uninstaller removes the start-up entry only when its
+  command starts with this installation's `Sedjem.exe`.
+- A notification's text can come from outside, such as a YouTube video's title. It is shown as plain text: on
+  Linux it is escaped where the notification service reads markup, and the Windows notification reads none.
+- Left: a program of the same user that poses as the tray on the session bus, as above. Nothing in this part was
+  checked by hand on Windows yet.
 
 ## The model worker
 
