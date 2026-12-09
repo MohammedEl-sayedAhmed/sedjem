@@ -243,7 +243,7 @@ function lectureLink(j, on) {
 }
 
 function bindCourses() {
-  $$("#jobList details.lectures").forEach((d) => (d.ontoggle = () => (COURSE_OPEN[d.dataset.course] = d.open)));
+  $$("#jobList details.lectures").forEach((d) => (d.ontoggle = () => { COURSE_OPEN[d.dataset.course] = d.open; }));
 }
 
 // The job page of a YouTube video: its course, the lectures before and after it, the folder of its files, and

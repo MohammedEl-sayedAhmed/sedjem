@@ -125,6 +125,28 @@ class OtherComputers(UiTestCase):
         self.assertEqual(self.page.locator("#confirmSend").count(), 0, "not asked again for this computer")
         self.assertTrue(self.page.is_enabled("#startBtn"))
 
+    def test_the_models_there_by_keyboard(self):
+        # real key presses: Enter or Space picks a model card, and Tab moves on from it (issue #169)
+        self.open()
+        self.pair()
+        self.page.set_input_files("#fileInput", str(self.wav))
+        self.page.wait_for_selector(".chosen")
+        self.page.click("[data-run-on]:not([data-run-on=''])")
+        cards = [".model-card[data-rm-model='cohere']", ".model-card[data-rm-model='large-v3']"]
+        self.page.wait_for_selector(cards[0])
+        if self.page.evaluate("S.form.model") == "cohere":
+            cards.reverse()  # the first key picks a card that wasn't picked before
+        for card, key in zip(cards, ("Enter", " ")):
+            with self.subTest(key=key):
+                self.page.focus(card)
+                self.page.keyboard.press(key)
+                self.page.wait_for_selector(f"{card}[aria-checked='true']")
+                self.assertEqual(self.page.locator(".model-card[aria-checked='true']").count(), 1)
+        self.page.focus(cards[1])
+        self.page.keyboard.press("Tab")
+        self.assertFalse(self.page.evaluate("(s) => document.activeElement === document.querySelector(s)", cards[1]),
+                         "Tab moves on from the card")
+
     def test_a_computer_that_doesnt_answer(self):
         self.open()
         self.pair()
