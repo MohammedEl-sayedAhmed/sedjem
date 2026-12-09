@@ -141,8 +141,9 @@ button is kept there). It never sends the full address of the page that linked t
 anything that would tie one visit to another.
 
 Nothing is counted when the browser has Do Not Track or Global Privacy Control turned on, or when a blocker stops
-requests to Aptabase. A copy of the pages anywhere but the published address, a local preview or a page opened from
-the disk sends nothing either.
+requests to Aptabase. A browser that automation drives (one whose `navigator.webdriver` is true, as Playwright,
+Selenium and Puppeteer set it) isn't counted either. A copy of the pages anywhere but the published address, a local
+preview or a page opened from the disk sends nothing either.
 
 Their totals are published as the app's are ([usage counts](13-usage-counts.md#public-totals)): once a month, and
 while a month runs, the month so far about once a week, each newer copy replacing the last. The month so far holds
