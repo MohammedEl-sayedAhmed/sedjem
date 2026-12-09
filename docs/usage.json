@@ -669,5 +669,58 @@
    },
    "skipped": 0
   }
+ },
+ "so_far": {
+  "month": "2026-12",
+  "through": "2026-12-09",
+  "app": {
+   "month": "2026-12",
+   "exported": "2026-12-09",
+   "installs": {
+    "active": 14,
+    "new": 8,
+    "countries": {
+     "count": 3
+    }
+   },
+   "runs": {
+    "transcriptions": 40,
+    "hours": 21.6
+   }
+  },
+  "website": {
+   "month": "2026-12",
+   "exported": "2026-12-09",
+   "page_views": 22,
+   "visitors": 19,
+   "countries": {
+    "count": 6
+   },
+   "downloads": {
+    "clicks": 5
+   },
+   "visits": {
+    "total": 22,
+    "countries": {
+     "EG": 16,
+     "US": 2,
+     "LB": 1,
+     "QA": 1,
+     "SA": 1,
+     "SG": 1
+    },
+    "days": {
+     "2026-12-01": 7,
+     "2026-12-02": 3,
+     "2026-12-03": 0,
+     "2026-12-04": 1,
+     "2026-12-05": 0,
+     "2026-12-06": 2,
+     "2026-12-07": 5,
+     "2026-12-08": 4,
+     "2026-12-09": 0
+    }
+   }
+  }
  }
 }
