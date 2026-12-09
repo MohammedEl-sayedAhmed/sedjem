@@ -1,0 +1,259 @@
+"""Browser tests of Settings → Desktop (#155): the desktop app in the tray, start at sign-in and notifications. The
+tab's three states come from the status's "background" (null in a browser and with --server, else whether a tray
+exists), the start-up entry is a stand-in that can be made to fail, and the question of the tray's Quit is started on
+the server as the tray does (App.ask_quit). Nothing here writes a real start-up entry or quits the test server.
+Headless Chromium against a Sedjem server (see tests/ui_support.py).
+Run: .venv/bin/python -m unittest discover -s tests -p "test_ui_desktop_settings.py" -v
+"""
+import threading
+import types
+import unittest
+
+from ui_support import UiTestCase
+
+from app.startup import StartupError
+
+KEYS = {"start_at_sign_in": False, "notifications": True, "close_to_tray": True}
+TITLES = {"start_at_sign_in": "Start Sedjem when you sign in", "notifications": "Show notifications",
+          "close_to_tray": "Keep running when the window is closed"}
+
+
+class Entry:
+    """A start-up entry in memory, with the two calls the server uses. fail: the reason it can't be changed."""
+
+    def __init__(self, on=False):
+        self.on, self.fail, self.calls = on, None, []
+
+    def exists(self):
+        return self.on
+
+    def apply(self, on):
+        self.calls.append(on)
+        if self.fail:
+            raise StartupError(self.fail)
+        self.on = on
+
+
+class DesktopCase(UiTestCase):
+    jobs = ({"jid": "20260925-220000-a1b2", "title": "Sprint review"},)
+
+    def setUp(self):
+        super().setUp()
+        self.app.background = self.app.startup = self.app.quit_asked = None
+        self.app.cfg.save_settings(**KEYS)
+        self.quits = []
+        self.app.on_quit = lambda: self.quits.append(threading.current_thread().name)  # the test server stays up
+
+    def tearDown(self):
+        self.app.background = self.app.startup = self.app.quit_asked = self.app.on_quit = None
+        super().tearDown()
+
+    def desktop(self, tray=True, entry=None):
+        """As a desktop start leaves the app: its controller, of which the server reads `tray`, and the entry."""
+        self.app.background = types.SimpleNamespace(tray=tray)
+        self.app.startup = entry or Entry()
+        return self.app.startup
+
+    def open_desktop_tab(self):
+        """Settings, then the Desktop tab with the keyboard: from About, one step back."""
+        self.open()
+        self.open_settings("about")
+        self.page.focus("#settings #tab-about")
+        self.page.keyboard.press("ArrowUp")
+        self.page.wait_for_selector("#settings #tab-desktop[aria-selected='true']")
+        self.assertTrue(self.page.eval_on_selector("#tab-desktop", "t => t === document.activeElement"))
+
+    def switch(self, key):
+        return self.page.locator(f"#settings #desk-{key}")
+
+
+class Tab(DesktopCase):
+    def test_desktop_comes_just_before_about(self):
+        self.open()
+        self.open_settings()
+        tabs = self.page.eval_on_selector_all("#settings [role=tab]", "ts => ts.map((t) => t.dataset.setTab)")
+        self.assertEqual(tabs[tabs.index("desktop") + 1], "about")
+        self.assertEqual(self.page.inner_text("#settings #tab-desktop").strip(), "Desktop")
+
+    def test_in_a_browser_one_line_and_no_switches(self):
+        self.open_desktop_tab()
+        note = self.page.inner_text("#set-panel #desktopNote")
+        self.assertIn("These settings are in the desktop app.", note)
+        self.assertEqual(self.page.locator("#set-panel input").count(), 0)
+
+    def test_with_a_tray_three_switches_as_saved(self):
+        self.desktop()
+        self.app.cfg.save_settings(start_at_sign_in=True)
+        self.app.startup.on = True
+        self.open_desktop_tab()
+        self.assertIn("keeps Sedjem running in the tray", self.page.inner_text("#desktopNote"))
+        for key, title in TITLES.items():
+            with self.subTest(key=key):
+                sw = self.switch(key)
+                self.assertTrue(sw.is_enabled())
+                self.assertEqual(sw.is_checked(), {**KEYS, "start_at_sign_in": True}[key])
+                self.assertIn(title, sw.locator("xpath=..").inner_text())
+        self.assertEqual(self.page.locator("#desktopEntry").count(), 0, "the entry is there as the switch says")
+
+    def test_without_a_tray_the_switches_are_off_with_the_reason(self):
+        self.desktop(tray=False)
+        self.open_desktop_tab()
+        note = self.page.inner_text("#desktopNote")
+        self.assertIn("This desktop shows no tray icons", note)
+        self.assertIn("AppIndicator extension", note)
+        for key in KEYS:
+            with self.subTest(key=key):
+                self.assertTrue(self.switch(key).is_disabled())
+        self.page.click("#settings label:has(#desk-notifications)", force=True)  # a click on the row changes nothing
+        self.assertTrue(self.switch("notifications").is_checked())
+        self.assertIs(self.app.cfg.setting("notifications"), True)
+
+    def test_the_missing_entry_is_told(self):
+        """The user removed the start-up entry by hand: the switch still shows the choice, and a line says so."""
+        self.desktop(entry=Entry(False))
+        self.app.cfg.save_settings(start_at_sign_in=True)
+        self.open_desktop_tab()
+        self.assertTrue(self.switch("start_at_sign_in").is_checked())
+        self.assertIn("The start-up entry is missing", self.page.inner_text("#desktopEntry"))
+
+    def test_closing_to_the_tray_turned_off_changes_the_line(self):
+        self.desktop()
+        self.app.cfg.save_settings(close_to_tray=False)
+        self.open_desktop_tab()
+        self.assertIn("Closing the window quits Sedjem", self.page.inner_text("#desktopNote"))
+
+
+class Saving(DesktopCase):
+    def test_each_switch_is_saved_with_a_click(self):
+        entry = self.desktop()
+        self.open_desktop_tab()
+        for key, was in KEYS.items():
+            with self.subTest(key=key):
+                self.page.click(f"#settings label:has(#desk-{key}) b")  # the row's title, as a person clicks it
+                self.page.wait_for_function(f"() => S.status.settings.{key} === {str(not was).lower()}")
+                self.assertIs(self.app.cfg.setting(key), not was)
+                self.assertEqual(self.switch(key).is_checked(), not was)
+                self.page.wait_for_selector("#toasts .toast:has-text('Saved')")
+        self.assertEqual(entry.calls, [True], "start at sign-in wrote the entry")
+
+    def test_each_switch_is_saved_with_the_keyboard(self):
+        entry = self.desktop()
+        self.open_desktop_tab()
+        self.page.keyboard.press("Tab")  # from the tab to the panel's first switch
+        for key, was in KEYS.items():
+            with self.subTest(key=key):
+                self.assertTrue(self.switch(key).evaluate("e => e === document.activeElement"), f"focus on {key}")
+                self.page.keyboard.press("Space")
+                self.page.wait_for_function(f"() => S.status.settings.{key} === {str(not was).lower()}")
+                self.assertIs(self.app.cfg.setting(key), not was)
+                self.assertTrue(self.switch(key).evaluate("e => e === document.activeElement"), "the focus stays")
+                self.page.keyboard.press("Tab")
+        self.assertEqual(entry.calls, [True])
+
+    def test_an_entry_that_cant_be_written_puts_the_switch_back(self):
+        entry = self.desktop()
+        entry.fail = "the autostart folder is read-only"
+        self.open_desktop_tab()
+        self.page.click("#settings label:has(#desk-start_at_sign_in) b")
+        toast = self.page.wait_for_selector("#toasts .toast.error")
+        self.assertEqual(toast.inner_text(), "Couldn't turn on start at sign-in: the autostart folder is read-only")
+        self.page.wait_for_function("() => !document.querySelector('#desk-start_at_sign_in').checked")
+        self.assertIs(self.app.cfg.setting("start_at_sign_in"), False)
+        self.assertEqual(entry.calls, [True])
+        self.errors = [e for e in self.errors if "500" not in e]  # the failed request, as the browser logs it
+
+    def test_a_tray_that_came_later_is_seen_when_the_tab_opens(self):
+        self.desktop(tray=False)
+        self.open()
+        self.open_settings("about")
+        self.app.background.tray = True
+        self.page.click("#settings [data-set-tab='desktop']")
+        self.page.wait_for_function("() => !document.querySelector('#desk-notifications').disabled")
+
+
+class QuitQuestion(DesktopCase):
+    QUESTION = "1 transcription is still running and will be stopped. Quit Sedjem?"
+
+    def running(self, page):
+        """The demo job reads as running, as when the tray's Quit asks: the page then reads the list every 2 s."""
+        def rewrite(route):
+            r = route.fetch()
+            body = r.json()
+            for j in body["jobs"]:
+                j["status"] = "running"
+            route.fulfill(response=r, json=body)
+        page.route("**/api/jobs", rewrite)
+
+    def watch(self, page, accept):
+        seen = []
+
+        def answer(d):
+            seen.append(d.message)
+            d.accept() if accept else d.dismiss()
+        page.on("dialog", answer)
+        return seen
+
+    def test_one_page_of_two_asks_and_quits_on_yes(self):
+        self.desktop()
+        self.running(self.page)
+        first = self.watch(self.page, accept=True)
+        self.open()
+        other = self.context.new_page()
+        other.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.running(other)
+        second = self.watch(other, accept=True)
+        other.goto(f"{self.base}/#/new")
+        other.wait_for_function("() => typeof S !== 'undefined' && S.status")
+        self.app.ask_quit()
+        for _ in range(40):  # both pages read the list every 2 s
+            if first or second:
+                break
+            self.page.wait_for_timeout(250)
+        self.page.wait_for_timeout(4500)  # two more reads each: still one question
+        self.assertEqual(first + second, [self.QUESTION])
+        self.assertEqual(len(self.quits), 1, "quit once, after yes")
+        self.assertFalse(self.app.quit_question())
+
+    def test_no_keeps_sedjem_running_and_asks_no_more(self):
+        self.desktop()
+        self.running(self.page)
+        seen = self.watch(self.page, accept=False)
+        self.open()
+        self.app.ask_quit()
+        for _ in range(40):
+            if seen:
+                break
+            self.page.wait_for_timeout(250)
+        self.page.wait_for_timeout(4500)
+        self.assertEqual(seen, [self.QUESTION])
+        self.assertEqual(self.quits, [])
+        self.assertFalse(self.app.quit_question())
+        self.assertNotIn("Sedjem has stopped", self.page.inner_text("body"))
+
+    def test_a_question_that_waits_is_asked_at_load(self):
+        """A hidden start: the tray's Quit was chosen before any page was open."""
+        self.desktop()
+        self.running(self.page)
+        seen = self.watch(self.page, accept=True)
+        self.app.ask_quit()
+        self.open()
+        self.page.wait_for_selector("text=Sedjem has stopped")
+        self.assertEqual(seen, [self.QUESTION])
+        self.assertEqual(len(self.quits), 1)
+
+    def test_settings_quit_asks_the_same(self):
+        self.running(self.page)
+        seen = self.watch(self.page, accept=False)
+        self.open()
+        self.page.click("#settingsBtn")
+        self.page.click("#quitBtn")
+        for _ in range(20):
+            if seen:
+                break
+            self.page.wait_for_timeout(100)
+        self.assertEqual(seen, [self.QUESTION])
+        self.assertEqual(self.quits, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
