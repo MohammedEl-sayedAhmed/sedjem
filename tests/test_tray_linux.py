@@ -133,8 +133,8 @@ class Watcher(Service):
 
 
 class Notifications(Service):
-    """A notification server, which reads markup when markup is true. click(note) is the user's click on a
-    notification."""
+    """A notification server, which reads markup when markup is true. With markup None, GetCapabilities fails.
+    click(note) is the user's click on a notification."""
     NAME = tray_linux.NOTIFY_NAME
 
     def __init__(self, address, markup=True):
@@ -142,7 +142,7 @@ class Notifications(Service):
         super().__init__(address)
 
     def call(self, msg, member, sender):
-        if member == "GetCapabilities":
+        if member == "GetCapabilities" and self.markup is not None:
             return self.reply(msg, "as", (["actions", "body"] + ["body-markup"] * self.markup,))
         if member == "Notify":
             note = len(self.notes) + 1
@@ -393,12 +393,23 @@ class TrayTests(unittest.TestCase):
         self.assertTrue(wait_for(lambda: len(self.got("click")) == 3))
         self.assertEqual(self.got("click")[2], (None,))
 
-    def test_a_server_without_markup_gets_the_text_as_it_is(self):
-        server = self.notifications(markup=False)
-        tray = self.tray()
-        tray.notify("Lecture <4>", "Failed: the file could not be read & decoded", "job-4")
+    def body_sent(self, server, tray):
+        tray.notify("Lecture <4>", "Failed: <b>bad</b> & decoded", "job-4")
         self.assertTrue(wait_for(lambda: 1 in server.notes))
-        self.assertEqual(server.notes[1]["body"], "Failed: the file could not be read & decoded")
+        return server.notes[1]["body"]
+
+    def test_a_server_that_says_it_reads_no_markup_gets_the_text_as_it_is(self):
+        server = self.notifications(markup=False)
+        self.assertEqual(self.body_sent(server, self.tray()), "Failed: <b>bad</b> & decoded")
+
+    def test_the_body_is_escaped_when_the_capabilities_fail(self):
+        server = self.notifications(markup=None)  # GetCapabilities gives an error
+        self.assertEqual(self.body_sent(server, self.tray()), "Failed: &lt;b&gt;bad&lt;/b&gt; &amp; decoded")
+
+    def test_the_body_is_escaped_when_the_capabilities_are_unknown(self):
+        tray = self.tray()  # no notification server yet: no answer on the capabilities
+        server = self.notifications(markup=False)
+        self.assertEqual(self.body_sent(server, tray), "Failed: &lt;b&gt;bad&lt;/b&gt; &amp; decoded")
 
     def test_a_closed_or_forged_notification_gives_nothing(self):
         server = self.notifications()

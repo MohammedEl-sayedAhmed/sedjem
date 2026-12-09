@@ -104,7 +104,9 @@ class Tray:
         self.activation_token = None  # the last XDG activation token a host gave, for the window opened next
         self._status = ""
         self._revision = 1  # the menu layout's revision, raised at each change
-        self._markup = False  # whether the notification server reads markup in the body (it says so)
+        # Escape the body unless the notification server has said that it reads no markup: a title can come from
+        # outside (a YouTube video's), and a server that reads markup would show markup from it
+        self._markup = True
         self._conn = None
         self._registered = False
         self._recheck = False
@@ -220,7 +222,7 @@ class Tray:
         try:
             caps = self._call(j.new_method_call(
                 j.DBusAddress(NOTIFY_PATH, bus_name=NOTIFY_NAME, interface=NOTIFY_IF), "GetCapabilities"), 1.0)
-            if caps.header.message_type == j.MessageType.method_return:
+            if caps.header.message_type == j.MessageType.method_return:  # an error or no answer keeps escaping on
                 self._markup = "body-markup" in caps.body[0]
         except TimeoutError:
             pass
