@@ -157,7 +157,7 @@ const api = {
       xhr.setRequestHeader("X-Sedjem", "1");
       if (token) xhr.setRequestHeader("X-Sedjem-Token", token);
       xhr.setRequestHeader("Content-Type", file.type && file.type !== "application/json" ? file.type : "application/octet-stream");
-      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded, e.total);
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded, e.total); };
       xhr.onload = () => {
         let data = {};
         try { data = JSON.parse(xhr.responseText); } catch (e) { /* not JSON */ }
@@ -609,7 +609,8 @@ function bindModelCards() {
       if (f.model !== m.id) { f.model = m.id; f.confirm = false; renderNew(); }
     };
     card.onclick = pick;
-    card.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick(e));
+    // a key on a button in the card (add it, Download, Cancel) is that button's own
+    card.onkeydown = (e) => { if (e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(e); } };
   });
 }
 
@@ -670,7 +671,7 @@ function bindNew() {
   const drop = $("#drop");
   if (drop) {
     drop.onclick = () => chooseFile(input);
-    drop.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && chooseFile(input);
+    drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") chooseFile(input); };
     drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
     drop.ondragleave = () => drop.classList.remove("over");
     drop.ondrop = (e) => {
@@ -689,7 +690,7 @@ function bindNew() {
   if (pathBtn) {
     const use = () => { const p = $("#pathInput").value.trim(); if (p) usePath(p); };
     pathBtn.onclick = use;
-    $("#pathInput").onkeydown = (e) => e.key === "Enter" && use();
+    $("#pathInput").onkeydown = (e) => { if (e.key === "Enter") use(); };
   }
   bindModelCards();
   $$("#spk button").forEach((b) => (b.onclick = () => { f.speakers = b.dataset.v; renderNew(); }));
@@ -1103,9 +1104,9 @@ function bindJob() {
     try { await navigator.clipboard.writeText(detailsText()); toast("Details copied"); } catch (e) { toast("Could not copy: " + e.message, "error"); }
   };
   const moreDetails = $("#moreDetails");
-  if (moreDetails) moreDetails.ontoggle = () => (S.moreDetails = moreDetails.open);  // stays open across re-renders
+  if (moreDetails) moreDetails.ontoggle = () => { S.moreDetails = moreDetails.open; };  // stays open across re-renders
   const edit = $("#editBtn");
-  if (edit) edit.onclick = () => (S.editing && S.dirty ? openReview() : startEditing(!S.editing));  // Done: review first
+  if (edit) edit.onclick = () => { if (S.editing && S.dirty) openReview(); else startEditing(!S.editing); };  // Done: review first
   const cancel = $("#cancelBtn");
   if (cancel) cancel.onclick = async () => {
     if (!confirm("Stop this transcription?")) return;
@@ -1122,7 +1123,7 @@ function bindJob() {
       try { const r = await api.patch(`/api/jobs/${j.id}`, { speaker_names: names }); applyJob(r); renderTranscriptOnly(); showVersion(); } catch (e) { toast(e.message, "error"); }
     };
     inp.onchange = save;
-    inp.onkeydown = (e) => e.key === "Enter" && inp.blur();
+    inp.onkeydown = (e) => { if (e.key === "Enter") inp.blur(); };
   });
   $$("[data-merge-into]").forEach((b) => (b.onclick = async () => {
     const from = b.dataset.mergeFrom, into = b.dataset.mergeInto;
@@ -1139,7 +1140,7 @@ function bindJob() {
     $("#prevMatch").onclick = () => stepMatch(-1);
   }
   const follow = $("#followToggle");
-  if (follow) follow.onchange = () => (S.follow = follow.checked);
+  if (follow) follow.onchange = () => { S.follow = follow.checked; };
   bindCourseBar(j);  // youtube.js
   bindAi();  // assistants.js: hide it, or its course, from assistants
   bindRemoteJob();  // remote.js: try again on the computer it was sent to
@@ -1489,7 +1490,7 @@ function bindEditbar() {
   const save = $("#saveBtn");
   if (!save) return;
   save.onclick = openReview;
-  $("#discardBtn").onclick = () => confirm("Discard your unsaved edits?") && startEditing(true);
+  $("#discardBtn").onclick = () => { if (confirm("Discard your unsaved edits?")) startEditing(true); };
 }
 
 function showVersion() {  // the "v3" next to the title, after a change that doesn't redraw the page
@@ -2030,7 +2031,7 @@ function movePanel(parent, before = null) {
   parent.insertBefore(videoPanel, before);
 }
 $("#videoSource").insertAdjacentHTML("afterbegin", YT_ICON.video);
-$("#ytStart").onclick = () => media === ytMedia && media.play();  // loads YouTube's player (youtube.js)
+$("#ytStart").onclick = () => { if (media === ytMedia) media.play(); };  // loads YouTube's player (youtube.js)
 function updateVideoPrep() {
   const prep = S.job?.video_prep, text = $("#videoPrepText"), bar = $("#videoPrepBar");
   if (!prep || !text) return;
@@ -2486,7 +2487,7 @@ function bindSettings(focus) {
     if (SET.openKey) $(`[data-key="${SET.openKey}"]`)?.focus();
   }));
   $$("[data-key-form]").forEach((form) => (form.onsubmit = (e) => { e.preventDefault(); saveKey(form.dataset.keyForm, $("[data-key]", form).value, $("[data-region]", form)?.value); }));
-  $$("[data-clear-key]").forEach((b) => (b.onclick = () => confirm("Remove the saved key?") && saveKey(b.dataset.clearKey, "")));
+  $$("[data-clear-key]").forEach((b) => (b.onclick = () => { if (confirm("Remove the saved key?")) saveKey(b.dataset.clearKey, ""); }));
   $$("[data-power]").forEach((b) => (b.onclick = async () => {
     try { await api.post("/api/power", { profile: b.dataset.power }); await refreshStatus(); renderSettings(); toast(`Power mode: ${b.dataset.power}`); } catch (e) { toast(e.message, "error"); }
   }));
@@ -2725,7 +2726,7 @@ $("#themeBtn").onclick = () => {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   prefPut("sedjem-theme", dark ? "dark" : "light");
 };
-$("#menuToggle").onclick = () => $("#sidebar").classList.toggle("open");
+$("#menuToggle").onclick = () => { $("#sidebar").classList.toggle("open"); };
 $("#exportManyBtn").innerHTML = `${ICON.download} Export…`;
 $("#exportManyBtn").onclick = () => openExportMany();  // many transcripts at once (exports.js)
 $("#jobSearch").oninput = renderSidebar;
