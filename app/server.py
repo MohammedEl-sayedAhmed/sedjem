@@ -31,6 +31,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import assistants, compare, courses, drive, engines, exports, hub, local, remote, report, session, updates, usage
+from . import startup
 from . import video
 from . import youtube
 from . import transcript as T
@@ -61,6 +62,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png"}
 AUDIO_EXT = re.compile(r"^\.[A-Za-z0-9]{1,6}$")
 NOT_A_LINK = "paste the link of a YouTube video or playlist, or of a Google Drive file or folder"
+QUIT_QUESTION_S = 60  # how long the tray's Quit waits for a page to ask its question (App.ask_quit)
 
 
 class ApiError(Exception):
@@ -91,6 +93,12 @@ class App:
         self.server = None
         self.desktop = False    # set by the desktop app
         self.on_quit = None     # the desktop app closes its window instead of just stopping the server
+        # The desktop app in the tray: both are None in a browser and with --server, and set by a desktop start.
+        # background: its controller (app/background.py), read here for `tray`, whether a tray exists now.
+        # startup: the start-up entry (app/startup.py), with exists() and apply(on).
+        self.background = None
+        self.startup = None
+        self.quit_asked = None  # when the tray's Quit asked for the page's question (ask_quit), until a page takes it
         self.gpu = None         # what transcribe.py can use here; found in the background at start
         self.gpu_probing = False
         self.used = (0.0, None)  # (time, bytes) of the last count of the transcriptions' size
@@ -106,6 +114,39 @@ class App:
         """Quit as Settings → Quit does: the desktop app closes its window, else the server stops. restarting: an
         update starts the app again, on a new port (app/session.py), so it quits the same way."""
         threading.Thread(target=self.on_quit or self.server.shutdown, daemon=True).start()
+
+    # Quit in the tray's menu while transcriptions run: the page asks first, as Settings → Quit does. The tray can't
+    # reach the page, so the server keeps the question for it: GET /api/jobs, which the page reads every 2 seconds
+    # while transcriptions run, and the status's background say that one waits ("quit_question": true); the page
+    # takes it with POST /api/quit/question, asks, and quits with POST /api/quit. Only the first page that takes it
+    # asks. A question that no page took within QUIT_QUESTION_S is forgotten, so it never shows up much later.
+    def ask_quit(self):
+        """The tray's Quit (app/background.py), with transcriptions running: a page is to ask whether to quit."""
+        self.quit_asked = time.monotonic()
+
+    def quit_question(self):
+        """Whether a question of the tray's Quit waits for a page."""
+        asked = self.quit_asked
+        return asked is not None and time.monotonic() - asked < QUIT_QUESTION_S
+
+    def take_quit_question(self):
+        """A page takes the question, to ask it: whether one waited. It no longer waits after."""
+        with self.settings_lock:
+            waiting = self.quit_question()
+            self.quit_asked = None
+        return waiting
+
+    def background_view(self):
+        """The status's "background": None in a browser and with --server, where Sedjem has no tray and never
+        starts at sign-in (the page shows one line that says so, with no switches). For a desktop start {"tray":
+        whether a tray exists now (without one the window's X quits, and the page says why), "start_at_sign_in":
+        whether the start-up entry exists now (the setting of that name is what the user chose), "quit_question":
+        whether the tray's Quit waits for the page's question}."""
+        if self.background is None:
+            return None
+        return {"tray": bool(getattr(self.background, "tray", False)),
+                "start_at_sign_in": bool(self.startup and self.startup.exists()),
+                "quit_question": self.quit_question()}
 
     def probe_gpu(self):
         if self.gpu_probing:
@@ -263,6 +304,7 @@ class App:
                         "used_mb": round(self.used_bytes() / 1e6), "jobs": len(jobs)},
             "active": sum(1 for j in jobs if j["status"] in ACTIVE),
             "remote": self.remote.summary(),  # the paired computers jobs can be sent to (app/remote.py)
+            "background": self.background_view(),  # the desktop app in the tray; None in a browser and with --server
         }
 
     def assistants_view(self):
@@ -607,7 +649,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def list_jobs(self, _params):
         """{"jobs": [...]}, newest first, each with its recording's group, whether it is the main transcript, and
-        changed: when its latest version was saved (history/index.json), else when it finished or was added."""
+        changed: when its latest version was saved (history/index.json), else when it finished or was added. With
+        "quit_question": whether the tray's Quit waits for the page to ask its question (App.ask_quit)."""
         store = self.app.store
         jobs = store.list()
         compare.fill_later(store, jobs)  # fingerprints of older jobs, for the groups
@@ -615,7 +658,7 @@ class Handler(BaseHTTPRequestHandler):
         mains = compare.mains(jobs, groups)  # one main transcript per recording, at most
         self.json({"jobs": [{**summary(j), "group": groups[j["id"]], "main": mains.get(groups[j["id"]]) == j["id"],
                              "changed": history.latest_time(store, j["id"]) or j.get("finished") or j.get("created")}
-                            for j in jobs]})
+                            for j in jobs], "quit_question": self.app.quit_question()})
 
     def assistant(self, p, switch=None):
         """For a request that an assistant made through the MCP server (app/mcp.py), which carries "assistant", its
@@ -1322,14 +1365,27 @@ class Handler(BaseHTTPRequestHandler):
         self.json({"jobs": [summary(store.get(j["id"])) for j in jobs]}, 201)
 
     def settings(self, _params):
+        """Save the settings a request names; answers like GET /api/status. start_at_sign_in also writes or removes
+        the start-up entry (app/startup.py) before the answer: when that fails, the setting stays as it was and
+        the answer is 500 {"error": the reason, "setting": "start_at_sign_in"}. Only a desktop start can turn it on."""
         p = self.body_json()
         values = {k: p[k] for k in self.app.cfg.SETTINGS if k in p}
+        entry = self.app.startup
+        if values.get("start_at_sign_in") is True and entry is None:
+            raise ApiError(400, "start_at_sign_in: only the desktop app can start when you sign in")
         with self.app.settings_lock:
             before = self.app.cfg.settings()
             try:
                 self.app.cfg.save_settings(**values)
             except ValueError as e:
                 raise ApiError(400, str(e))
+            if "start_at_sign_in" in values and entry is not None:
+                try:
+                    entry.apply(values["start_at_sign_in"])
+                except startup.StartupError as e:
+                    self.app.cfg.save_settings(start_at_sign_in=before["start_at_sign_in"] is True)
+                    on = "on" if values["start_at_sign_in"] else "off"
+                    raise ApiError(500, f"Couldn't turn {on} start at sign-in: {e}", setting="start_at_sign_in")
         self.app.usage.settings_changed(before, self.app.cfg.settings())  # turned off: what was kept goes at once
         if "remote_serve" in values:  # Run jobs for other computers: listen, or stop
             self.app.remote.apply()
@@ -1545,6 +1601,11 @@ class Handler(BaseHTTPRequestHandler):
         self.json({"bye": True})
         self.app.quit()
 
+    def quit_question(self, _params):
+        """The page takes the question of the tray's Quit (App.ask_quit): {"ask": true} for the one page that is to
+        ask "N transcriptions are still running and will be stopped. Quit Sedjem?", and false when none waits."""
+        self.json({"ask": self.app.take_quit_question()})
+
 
 def probed(path):
     """A file on this computer, as POST /api/probe gives it: its real path, name, size and length."""
@@ -1639,6 +1700,7 @@ ROUTES = [
     ("POST", r"/api/updates/skip", Handler.skip_update),
     ("POST", r"/api/updates/install", Handler.install_update),
     ("POST", r"/api/quit", Handler.quit),
+    ("POST", r"/api/quit/question", Handler.quit_question),
 ]
 
 

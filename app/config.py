@@ -137,7 +137,12 @@ class Config:
                 # anonymous usage counts (app/usage.py): on by default, but None (nothing counted or sent) until the
                 # first-start dialog has said so
                 "usage_counts": None,
-                "remote_serve": False}  # Run jobs for other computers (app/remote.py): off until the user turns it on
+                "remote_serve": False,  # Run jobs for other computers (app/remote.py): off until the user turns it on
+                # the desktop app in the tray (app/background.py): start when the user signs in (app/startup.py keeps
+                # the start-up entry), notifications when a transcription ends while the window is hidden, and
+                # whether closing the window keeps Sedjem running; tray_notice_shown: the notice of the first close
+                # has been shown (no row in Settings)
+                "start_at_sign_in": False, "notifications": True, "close_to_tray": True, "tray_notice_shown": False}
 
     def saved_settings(self):
         return _read_json(self.settings_path)
@@ -181,7 +186,8 @@ class Config:
                     continue
             if key in ("update_check", "usage_counts") and (value is None or isinstance(value, bool)):
                 continue
-            if key == "remote_serve" and isinstance(value, bool):
+            if key in ("remote_serve", "start_at_sign_in", "notifications", "close_to_tray", "tray_notice_shown") \
+                    and isinstance(value, bool):
                 continue
             if key == "update_channel" and value in ("stable", "latest"):
                 continue
