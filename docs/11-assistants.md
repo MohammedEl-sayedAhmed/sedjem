@@ -196,9 +196,11 @@ it on:
 - *Start jobs from YouTube and Google Drive links*: `inspect_link` and `transcribe_link`.
 - *Transcribe files in these folders*: `transcribe_file`, for a recording inside one of the folders listed under
   the switch. In the desktop app *Add a folder…* opens the system's folder picker; in a browser a folder is added by
-  its full path. A folder that isn't there allows nothing, and Settings marks it *Not found*. Choose folders of
-  recordings, not one that holds Sedjem's data folder (such as the home folder), since the recordings kept there,
-  of hidden transcriptions too, are then inside it.
+  its full path, where `~` means the home folder (`~/Lectures` is saved as `/home/you/Lectures`). Another path that
+  isn't full, such as `Lectures`, is refused with a message that asks for the full path. A folder that isn't there
+  allows nothing, and Settings marks it *Not found*. Choose folders of recordings, not one that holds Sedjem's data
+  folder (such as the home folder), since the recordings kept there, of hidden transcriptions too, are then
+  inside it.
 - *Use hosted models (uploads the recording)*: without it, assistants use only the models on this computer, and
   `list_models` leaves the hosted ones out. With it, an assistant may choose a hosted model, and the recording is
   uploaded to that service, as when the user picks one and confirms the upload.
