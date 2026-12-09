@@ -93,6 +93,43 @@ def menu_label(text):
     return text.replace("_", "__")
 
 
+def answer(call, bus="SESSION", timeout=2.0):
+    """One question to the bus, on a connection of its own: the body of the reply to call(jeepney), or None when
+    there is no answer (no jeepney, no session bus, nothing that owns the name, an error)."""
+    try:
+        import jeepney
+        from jeepney.io.blocking import open_dbus_connection
+        conn = open_dbus_connection(bus=bus)
+        try:
+            reply = conn.send_and_get_reply(call(jeepney), timeout=timeout)
+        finally:
+            conn.close()
+        return reply.body if reply.header.message_type == jeepney.MessageType.method_return else None
+    except Exception:  # noqa: BLE001 — whatever the reason, there is no answer
+        return None
+
+
+def tray_exists(bus="SESSION"):
+    """Whether a tray exists now, asked without making an icon (the self-test, app/selftest.py): a
+    StatusNotifierWatcher owns its name and says that a host is registered."""
+    owned = answer(lambda j: j.message_bus.NameHasOwner(WATCHER), bus)
+    if not owned or owned[0] is not True:
+        return False
+    host = answer(lambda j: j.new_method_call(j.DBusAddress(WATCHER_PATH, bus_name=WATCHER, interface=PROPS_IF),
+                                              "Get", "ss", (WATCHER, "IsStatusNotifierHostRegistered")), bus)
+    return bool(host and host[0][1] is True)
+
+
+def screen_locked(bus="SESSION"):
+    """Whether the screen is locked now, as GNOME says (org.gnome.ScreenSaver, GetActive). GNOME takes the tray away
+    while the screen is locked, so a tray that is gone then is no reason to open the window (app/background.py).
+    False when nothing answers, as on another desktop: the screen then counts as not locked."""
+    saver = "org.gnome.ScreenSaver"
+    active = answer(lambda j: j.new_method_call(j.DBusAddress("/org/gnome/ScreenSaver", bus_name=saver,
+                                                              interface=saver), "GetActive"), bus)
+    return bool(active and active[0] is True)
+
+
 class Tray:
     """The tray icon, its menu and the notifications. icon: the absolute path of a PNG, which is given to the host
     in IconName. bus: "SESSION", or a bus address (the tests use a private bus)."""

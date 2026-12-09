@@ -1,21 +1,26 @@
 """Check an installation (source or desktop build): `Sedjem --self-test [--window] [--report out.json]`.
 
-1. worker    the model process starts and imports everything a local run needs
-2. server    the interface and the API answer
-3. job       a generated tone is uploaded, converted to 16 kHz FLAC and "transcribed" by a stand-in
+1. tray      what the tray icon needs is here: its library loads (pythonnet on Windows, jeepney on Linux) and
+             its icon file exists. "tray" says whether a tray exists now: always on Windows; on Linux when the
+             desktop has one (KDE Plasma, GNOME with the AppIndicator extension), and none is no failure. With
+             --window the icon is also made, before the window as the desktop app does it, and removed after
+2. worker    the model process starts and imports everything a local run needs
+3. server    the interface and the API answer
+4. job       a generated tone is uploaded, converted to 16 kHz FLAC and "transcribed" by a stand-in
              for the ElevenLabs API on 127.0.0.1 (nothing leaves the computer)
-4. video     a generated MPEG-4 clip is converted to the job page's H.264 video (app/video.py)
-5. mcp       the assistants' server (app/mcp.py) is started as an assistant starts it (Sedjem --mcp, or
+5. video     a generated MPEG-4 clip is converted to the job page's H.264 video (app/video.py)
+6. mcp       the assistants' server (app/mcp.py) is started as an assistant starts it (Sedjem --mcp, or
              python -m app.mcp from source) on a data folder with one transcription, and answers over
              real pipes: the 2026-07-28 discover and a search, then the initialize handshake and the tools
-6. window    (--window) a native window opens, loads the app and closes
-7. models    (--models, downloads about 820 MB) whisper-medium and the voiceprint model are
+7. window    (--window) a native window opens, loads the app and closes
+8. models    (--models, downloads about 820 MB) whisper-medium and the voiceprint model are
              downloaded with the app's own downloader, and a public 11 s speech sample (JFK, from
              the openai/whisper repository) is transcribed with speaker labels through the app
 
 Exit code 0 when every check passed. A windowed build has no console, so --report is the way to
 see the results there.
 """
+import importlib
 import json
 import os
 import subprocess
@@ -32,7 +37,7 @@ import numpy as np
 import soundfile as sf
 
 from . import __version__, assistants
-from .config import ROOT, Config
+from .config import FROZEN, ROOT, Config
 from .downloads import Downloads
 from .engines import worker_command
 from .server import make_server
@@ -62,6 +67,47 @@ class FakeElevenLabs(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+
+def check_tray(results, icon=False, platform=None):
+    """What the tray icon needs (see the top), into results["tray"]. Returns the icons that were made (icon, and a
+    tray exists), for remove_icons() once the window check is over. A build must carry the library; from source it
+    may be missing (requirements-desktop.txt is not installed for a run in a browser), which is said, not failed."""
+    platform = platform or sys.platform
+    if platform == "win32":
+        from . import tray_windows as backend
+        file, library = ROOT / "desktop" / "sedjem.ico", "pythonnet"
+        loads, exists = backend.load_clr, (lambda: True)  # Windows always has a notification area
+    elif platform.startswith("linux"):
+        from . import tray_linux as backend
+        file, library = ROOT / "app" / "static" / "icon-512.png", "jeepney"
+        loads, exists = (lambda: importlib.import_module("jeepney.io.blocking")), backend.tray_exists
+    else:
+        results["tray"] = {"ok": True, "tray": False, "note": "no tray icon on this system"}
+        return []
+    out = results["tray"] = {"ok": False, "library": library, "loads": False, "icon_file": file.is_file(),
+                             "tray": False}
+    try:
+        loads()
+        out["loads"] = True
+    except Exception as e:  # noqa: BLE001 — into the report
+        out["error"] = f"{type(e).__name__}: {e}"
+    out["tray"] = bool(out["loads"] and exists())
+    out["ok"] = out["icon_file"] and (out["loads"] or not FROZEN)
+    if not (icon and out["tray"]):
+        return []
+    tray = backend.Tray(file).start()
+    tray.set_status("Sedjem self-test")
+    out["icon"] = bool(tray.present)
+    out["ok"] = out["ok"] and out["icon"]
+    return [tray]
+
+
+def remove_icons(results, icons):
+    for tray in icons:
+        tray.stop()
+        results["tray"]["removed"] = not tray.present
+        results["tray"]["ok"] = results["tray"]["ok"] and results["tray"]["removed"]
 
 
 def check_worker(tmp):
@@ -280,9 +326,12 @@ def check_models(tmp):
 
 def run(window=False, report=None, models=False):
     results = {"python": sys.version.split()[0], "platform": sys.platform, "frozen": bool(getattr(sys, "frozen", False))}
+    icons = []  # the tray icon that --window makes: there while the window opens, as in the desktop app
     with tempfile.TemporaryDirectory(prefix="sedjem-selftest-") as tmp:
-        checks = [("worker", lambda: results.__setitem__("worker", check_worker(tmp))),
+        checks = [("tray", lambda: icons.extend(check_tray(results, icon=window))),
+                  ("worker", lambda: results.__setitem__("worker", check_worker(tmp))),
                   ("server", lambda: check_server_and_job(tmp, results, window)),
+                  ("tray", lambda: remove_icons(results, icons)),
                   ("video", lambda: results.__setitem__("video", check_video(tmp))),
                   ("mcp", lambda: results.__setitem__("mcp", check_mcp(tmp)))]
         if models:

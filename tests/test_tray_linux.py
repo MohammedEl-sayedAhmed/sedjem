@@ -6,6 +6,7 @@ They skip without dbus-daemon or jeepney, unless SEDJEM_DBUS_REQUIRED=1 is set (
 Run: .venv/bin/python -m unittest tests.test_tray_linux -v
 Needs: dbus-daemon (the dbus package) and jeepney (requirements-desktop.txt, Linux only)
 """
+import json
 import os
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -159,8 +161,24 @@ class Notifications(Service):
         self.signal("ActionInvoked", "us", (note, "default"))
 
 
+class ScreenSaver(Service):
+    """GNOME's screen lock: GetActive says whether the screen is locked."""
+    NAME = "org.gnome.ScreenSaver"
+
+    def __init__(self, address, active=False):
+        self.active = active
+        super().__init__(address)
+
+    def call(self, msg, member, sender):
+        if member == "GetActive":
+            return self.reply(msg, "b", (self.active,))
+        super().call(msg, member, sender)
+
+
 @unittest.skipIf(MISSING and not REQUIRED, MISSING or "")
-class TrayTests(unittest.TestCase):
+class BusCase(unittest.TestCase):
+    """A private session bus for each test, with the stand-ins a test asks for."""
+
     def setUp(self):
         if MISSING:
             self.fail(f"{MISSING}, and SEDJEM_DBUS_REQUIRED=1 is set")
@@ -199,6 +217,8 @@ class TrayTests(unittest.TestCase):
         self.services.append(n)
         return n
 
+
+class TrayTests(BusCase):
     def tray(self, **callbacks):
         tray = tray_linux.Tray(ICON, bus=self.address)
         self.trays.append(tray)
@@ -455,7 +475,119 @@ class TrayTests(unittest.TestCase):
         self.assertEqual(self.got("change"), [(True,), (False,)])
 
 
+    # ---- questions asked without an icon ------------------------------------------------------------------------
+    def test_the_self_test_learns_of_a_tray_without_making_an_icon(self):
+        self.assertIs(tray_linux.tray_exists(self.address), False, "no watcher")
+        w = self.watcher(host=False)
+        self.assertIs(tray_linux.tray_exists(self.address), False, "a watcher, but nothing that draws icons")
+        w.host = True
+        self.assertIs(tray_linux.tray_exists(self.address), True)
+        self.assertEqual(w.items, [], "nothing was registered")
+
+    def test_the_screen_is_locked_only_when_gnome_says_so(self):
+        self.assertIs(tray_linux.screen_locked(self.address), False, "no screen saver on the bus: not locked")
+        saver = ScreenSaver(self.address)
+        self.services.append(saver)
+        self.assertIs(tray_linux.screen_locked(self.address), False)
+        saver.active = True
+        self.assertIs(tray_linux.screen_locked(self.address), True)
+
+
+class DesktopAppTests(BusCase):
+    """The desktop app itself (python -m app.desktop) with its tray on the private bus: started hidden as at
+    sign-in, opened from the tray's menu, and asked to quit by a second start, as the Windows installer does. Its
+    window is a tab of a browser that only notes the address, and its data folder, application menu and autostart
+    folder are temporary ones."""
+
+    def setUp(self):
+        super().setUp()
+        root = Path(self.dir.name)
+        self.home, self.opened = root / "home", root / "opened.txt"
+        tools = root / "bin"  # the only folder on PATH: no browser is found there
+        tools.mkdir()
+        browser = tools / "browser"
+        browser.write_text(f'#!/bin/sh\necho "$1" >> "{self.opened}"\n', encoding="utf-8")
+        browser.chmod(0o755)
+        self.env = {**os.environ, "DBUS_SESSION_BUS_ADDRESS": self.address, "SEDJEM_HOME": str(self.home),
+                    "XDG_DATA_HOME": str(root / "data"), "XDG_CONFIG_HOME": str(root / "config"),
+                    "SEDJEM_NO_USAGE": "1", "BROWSER": str(browser), "PATH": str(tools),
+                    "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+        self.autostart = root / "config" / "autostart" / "sedjem.desktop"
+        self.started = []
+
+    def tearDown(self):
+        for proc in self.started:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait(10)
+        super().tearDown()
+
+    def app(self, *flags):
+        proc = subprocess.Popen([sys.executable, "-m", "app.desktop", *flags], cwd=ROOT, env=self.env,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.started.append(proc)
+        return proc
+
+    def api(self, path, body=None):
+        storage = self.home / "app_data"
+        port = int((storage / "port").read_text(encoding="utf-8"))
+        headers = {"X-Sedjem-Token": (storage / "session.key").read_text(encoding="utf-8").strip(), "X-Sedjem": "1"}
+        data = None if body is None else json.dumps(body).encode()
+        request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, headers=headers)
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=10) as r:
+            return json.load(r)
+
+    def background(self):
+        try:
+            return self.api("/api/status")["background"]
+        except (OSError, ValueError):
+            return None
+
+    def test_hidden_at_sign_in_opened_from_the_tray_and_asked_to_quit(self):
+        watcher = self.watcher()
+        self.notifications()
+        primary = self.app("--hidden", "--browser")
+        self.assertTrue(wait_for(lambda: (self.background() or {}).get("tray") is True, 60), "the app with its tray")
+        self.assertEqual(self.background(), {"tray": True, "start_at_sign_in": False, "quit_question": False})
+        self.assertEqual(len(watcher.items), 1, "one icon")
+        self.assertFalse(self.opened.exists(), "started hidden: no window")
+
+        # Settings → Desktop: the start-up entry is written, with the flag that started this copy
+        self.assertIs(self.api("/api/settings", {"start_at_sign_in": True})["settings"]["start_at_sign_in"], True)
+        self.assertIn("--hidden", self.autostart.read_text(encoding="utf-8"))
+        self.assertIs(self.background()["start_at_sign_in"], True)
+
+        # a second start at sign-in finds Sedjem running, and opens nothing
+        self.assertEqual(self.app("--hidden").wait(60), 0)
+        self.assertFalse(self.opened.exists())
+
+        # Open Sedjem in the tray's menu: the window opens, here a tab, on the login page
+        item = watcher.items[0][:-len(tray_linux.ITEM_PATH)]
+        where = DBusAddress(tray_linux.MENU_PATH, bus_name=item, interface=tray_linux.MENU_IF)
+        self.user.send_and_get_reply(jeepney.new_method_call(where, "Event", "isvu", (
+            tray_linux.OPEN, "clicked", ("s", ""), 0)), timeout=30)
+        self.assertTrue(wait_for(self.opened.exists, 30))
+        login = self.home / "app_data" / "open-sedjem.html"
+        self.assertEqual(self.opened.read_text(encoding="utf-8").split(), [login.as_uri()])
+
+        # --quit: the copy that runs quits, and the icon goes with it
+        self.assertEqual(self.app("--quit").wait(90), 0)
+        self.assertEqual(primary.wait(30), 0)
+        self.assertFalse((self.home / "app_data" / "port").exists())
+        self.assertFalse(self.user.send_and_get_reply(message_bus.NameHasOwner(item), timeout=3).body[0])
+        self.assertEqual(self.app("--quit").wait(60), 0, "with none running, --quit has nothing to do")
+
+
 class WithoutJeepneyTests(unittest.TestCase):
+    def test_no_bus_or_no_jeepney_is_no_answer(self):
+        gone = "unix:path=/nonexistent/sedjem-test-bus"
+        self.assertIs(tray_linux.tray_exists(gone), False)
+        self.assertIs(tray_linux.screen_locked(gone), False)
+        with mock.patch.dict(sys.modules, {"jeepney": None, "jeepney.io": None, "jeepney.io.blocking": None}):
+            self.assertIsNone(tray_linux.answer(lambda j: None))
+            self.assertIs(tray_linux.tray_exists(), False)
+            self.assertIs(tray_linux.screen_locked(), False)
+
     def test_no_jeepney_is_no_tray(self):
         hidden = {"jeepney": None, "jeepney.io": None, "jeepney.io.blocking": None}
         with mock.patch.dict(sys.modules, hidden), mock.patch.object(tray_linux, "warn") as warned:
