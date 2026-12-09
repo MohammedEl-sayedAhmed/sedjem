@@ -2726,7 +2726,7 @@ $("#themeBtn").onclick = () => {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   prefPut("sedjem-theme", dark ? "dark" : "light");
 };
-$("#menuToggle").onclick = () => $("#sidebar").classList.toggle("open");
+$("#menuToggle").onclick = () => { $("#sidebar").classList.toggle("open"); };
 $("#exportManyBtn").innerHTML = `${ICON.download} Export…`;
 $("#exportManyBtn").onclick = () => openExportMany();  // many transcripts at once (exports.js)
 $("#jobSearch").oninput = renderSidebar;

@@ -106,6 +106,7 @@ class TranscriptPage(UiTestCase):
 
     def test_a_speakers_name_is_typed_and_enter_saves_it(self):
         # real key presses: fill() sets the value without them, so it missed keys the page dropped (issue #169)
+        self.addCleanup(self.app.store.update, JOB, speaker_names={})  # also after a failure; not through the closed page
         self.job_page()
         name = self.page.locator("input[data-name='1']")
         name.click()
@@ -114,7 +115,6 @@ class TranscriptPage(UiTestCase):
         name.press("Enter")
         self.page.wait_for_function("() => (S.job.speaker_names || {})['1'] === 'Mona'")
         self.assertEqual(self.app.store.get(JOB)["speaker_names"], {"1": "Mona"})
-        self.api("PATCH", f"/api/jobs/{JOB}", {"speaker_names": {}})
 
     def test_playback_speed_list_is_styled_and_works(self):
         self.job_page()
