@@ -43,7 +43,8 @@ LOCK = threading.Lock()  # models.json and cfg.models
 
 # The model families in transcribe.cpp's library (general.architecture), with a readable name.
 FAMILIES = {
-    "whisper": "Whisper", "cohere_asr": "Cohere Transcribe", "parakeet": "NVIDIA Parakeet", "canary": "NVIDIA Canary",
+    "whisper": "Whisper", "cohere_asr": "Cohere Transcribe", "cohere_v2": "Cohere Transcribe 2",
+    "parakeet": "NVIDIA Parakeet", "canary": "NVIDIA Canary",
     "canary2": "NVIDIA Canary 2", "canary_qwen": "NVIDIA Canary-Qwen", "moonshine": "Moonshine",
     "moonshine_streaming": "Moonshine Streaming", "qwen3_asr": "Qwen3-ASR", "granite_speech": "IBM Granite Speech",
     "granite_speech_nar": "IBM Granite Speech NAR", "voxtral": "Voxtral", "voxtral_realtime": "Voxtral Realtime",
