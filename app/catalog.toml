@@ -47,6 +47,20 @@ gpu = "any"
 licence = "Apache-2.0"
 
 [[models]]
+repo = "handy-computer/cohere-transcribe-2.0-nano-gguf"
+revision = "e964315c3683c5c767418452ccce0819f455ac11"
+kind = "gguf"
+architecture = "cohere_v2"
+files = [{ file = "cohere-transcribe-2.0-nano-Q8_0.gguf", size = 527797280 },
+         { file = "cohere-transcribe-2.0-nano-Q6_K.gguf", size = 420820000 },
+         { file = "cohere-transcribe-2.0-nano-Q4_K_M.gguf", size = 334728224 }]
+name = "Cohere Transcribe 2 Nano"
+good_for = "A small, fast Cohere model for Arabic and 13 other languages. Suits a laptop without a graphics card."
+evidence = "Not tested by the project on the Egyptian clips. The model card gives 10.4% WER on FLEURS Arabic (read speech) for Q8_0, and Cohere reports that Transcribe 2 Nano does better on Arabic than Cohere Transcribe Arabic."
+gpu = "any"
+licence = "Apache-2.0"
+
+[[models]]
 repo = "IbrahimAmin/code-switched-egyptian-arabic-whisper-small"
 revision = "9e5bb219bc873b87e03fa156a17000a42a0ea3f9"
 kind = "transformers"

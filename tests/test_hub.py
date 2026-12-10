@@ -222,6 +222,7 @@ class LinkTests(unittest.TestCase):
 class GgufHeaderTests(unittest.TestCase):
     def test_architecture_first(self):
         self.assertEqual(hub.gguf_architecture(gguf_header("cohere_asr")), "cohere_asr")
+        self.assertEqual(hub.gguf_architecture(gguf_header("cohere_v2")), "cohere_v2")  # Cohere Transcribe 2
 
     def test_architecture_after_other_keys(self):
         before = [(b"general.alignment", 4, struct.pack("<I", 32)), (b"general.name", 8, pack_string(b"x")),
