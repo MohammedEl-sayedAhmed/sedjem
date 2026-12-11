@@ -25,14 +25,19 @@ the anonymous counts' totals from docs/usage.json (tools/usage_totals.py). The d
 stable release tagged by its version in mono on the day it was published (UTC); the page views and the stars are smaller. In one bar the part the
 bar is about is the brand's teal and the other parts are greys, so one accent leads. The counts' card, "The anonymous
 counts", shows the newest finished month and, beside it, the headline numbers of the month so far when
-docs/usage.json has one ("so far, to 9 November"), then the month so far's visits on a map and a calendar, then a
+docs/usage.json has one ("so far, to 9 November"). Under them is one line of the website's page views, visitors and
+download clicks of all time, added up over every month of the totals, the month so far included ("All time, since
+October 2026"). Then come the website's visits of all time, headed with their first day ("Website visits: since 1
+November 2026"): by country on a choropleth world map drawn from site/worldmap.json (made by
+docs/images/make/worldmap.py from Natural Earth's public-domain data; countries are not folded there) with the list
+of countries under it, by month in a quiet list, the newest first, and by day in a calendar of the newest period
+alone (the month so far, else the newest finished month). The visits are the published totals added up: no export is
+read, and a month from before the visits were counted adds none. Last is a
 census of the newest finished month in four groups, each breakdown in the form that fits its data:
 the installs as a row of the brand's ears, a quiet list of names and shares (largest first, "other" last, a hairline
 under each row) for the countries, regions, systems, graphics cards, memory, versions, models, languages, lengths,
-sites and link tags, the devices as three line glyphs (Lucide, ISC) with their shares, local or hosted as one small
-ring, the website's visits by country on a choropleth world map drawn from site/worldmap.json (made by
-docs/images/make/worldmap.py from Natural Earth's public-domain data; countries are not folded there) and by day in a
-calendar. Stacked bars stay for a whole split in two or three parts (the releases, the systems). One accent leads in
+sites and link tags, the devices as three line glyphs (Lucide, ISC) with their shares, and local or hosted as one
+small ring. Stacked bars stay for a whole split in two or three parts (the releases, the systems). One accent leads in
 each picture, the brand's teal, and the rest is grey. A value with fewer than 3 installs, transcriptions or visitors
 is added to "other", a breakdown that would show one group is left out, and so is a group with none. The downloads link the
 latest release's files, with their names, sizes and SHA256, read from a folder given with --release, which also holds
@@ -105,6 +110,7 @@ CHARTS = "https://github.com/MohammedEl-sayedAhmed/sedjem/tree/stats#readme"
 METHOD = "https://github.com/MohammedEl-sayedAhmed/sedjem/blob/main/docs/13-usage-counts.md#public-totals"
 VIEWS_DAYS = 30  # the page views of the repository: the days added up, up to the last one recorded
 STABLE = re.compile(r"v?(\d+(?:\.\d+)*)")  # a release's tag; one with more after it (-preview.20261029) is a preview
+MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")  # a month as docs/usage.json names one: 2026-11
 ENGINES = ("cohere", "whisper_medium", "whisper_large", "other_local", "hosted")  # the models, as docs/usage.json names them
 LEAST = 3  # the installs, transcriptions or visitors a group needs to be named; the smaller ones are added up as "other"
 MAP = SITE / "worldmap.json"  # the countries' outlines, made by docs/images/make/worldmap.py from Natural Earth
@@ -114,7 +120,8 @@ EARS = 24  # the most ears in the installs' unit chart; past it one ear stands f
 EACH = (1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 5000, 10000)
 REST = ("other", "previews")  # the parts that add up the rest, in the lightest grey
 # What the census draws, in its order: each group with its breakdowns (the name in docs/usage.json's counts, how a value
-# is named, and what is counted: installs, transcriptions, or the website's page views)
+# is named, and what is counted: installs, transcriptions, or the website's page views). The website's visits aren't
+# here: they are drawn once, for all time, over the census (visits_html)
 CENSUS = (("where", (("countries", "country", "installs"), ("regions", "place", "installs"),
                     ("wcountries", "country", "views"))),
           ("computers", (("systems", "text", "installs"), ("gpu", "text", "installs"), ("ram", "gb", "installs"),
@@ -676,21 +683,47 @@ def visit_totals(w):
     return {"total": total, "countries": countries, "days": days} if total else None
 
 
-def census(t, w, month_, through, own_visits=True):
-    """The census of one period: {"month", "through" (the last day it covers; None for a finished month), "groups": [(group,
-    [(breakdown, [(value, count)])])] with the small groups folded into "other", a breakdown left out when it would
-    show only one group, and a group left out when it has none, "visits": the website's visits as totals (their number, by country and by day), or None,
-    "map": whether it draws the world map}. Without its own visits (own_visits=False: the month so far shows its own)
-    it has no map, no visits and so no calendar."""
-    counts, visits = census_counts(t, w), visit_totals(w) if own_visits else None
+def census(t, w, month_):
+    """The census of one finished month: {"month", "groups": [(group, [(breakdown, [(value, count)])])] with the small
+    groups folded into "other", a breakdown left out when it would show only one group, and a group left out when it
+    has none}. The website's visits aren't part of it: all_visits() adds them up for all time."""
+    counts = census_counts(t, w)
     groups = []
     for group, breakdowns in CENSUS:
-        # the website's countries stay while there are visits: the map and its list count those, not the folded page views
-        shown = [(key, rows) for key, *_ in breakdowns
-                 if len(rows := folded(counts[key])) >= 2 or (key == "wcountries" and visits and visits["countries"])]
+        shown = [(key, rows) for key, *_ in breakdowns if len(rows := folded(counts[key])) >= 2]
         if shown:
             groups.append((group, shown))
-    return {"month": month_, "through": through, "groups": groups, "visits": visits, "map": own_visits}
+    return {"month": month_, "groups": groups}
+
+
+def all_visits(periods):
+    """The website's visits of all time, added up from the totals docs/usage.json publishes for each period
+    ([(month, through, the period's website totals)], the oldest first; through is a month so far's last day, None
+    for a finished month): {"total", "countries": {code: visits}, "since": the first day of the first month with
+    visits, "months": [(month, through, visits)], the oldest first, "newest": the newest period with visits, {"month",
+    "days": [(date, visits)]}}, or None when no period has visits. A period without visits (a month from before they
+    were counted) adds nothing."""
+    seen = [(month_, through, v) for month_, through, w in periods if (v := visit_totals(w))]
+    if not seen:
+        return None
+    countries = {}
+    for *_, v in seen:
+        for code, n in v["countries"].items():
+            countries[code] = countries.get(code, 0) + n
+    return {"total": sum(v["total"] for *_, v in seen), "countries": countries,
+            "since": date.fromisoformat(f"{seen[0][0]}-01"), "months": [(m, through, v["total"]) for m, through, v in seen],
+            "newest": {"month": seen[-1][0], "days": seen[-1][2]["days"]}}
+
+
+def website_whole(periods):
+    """The website's numbers of all time, added up over every period's totals (periods as all_visits() takes them):
+    {"since": the first month, "page_views", "visitors", "clicks"}, or None without a period. The visitors are each
+    month's, added up, so a person counts once for each day they came. The countries aren't added up: the months hold
+    how many there were, and the same country comes in many months."""
+    if not periods:
+        return None
+    parts_ = [website_part(w) for *_, w in periods]
+    return {"since": periods[0][0], **{key: sum(p[key] for p in parts_) for key in ("page_views", "visitors", "clicks")}}
 
 
 def weeks_ended(month_, through):
@@ -735,9 +768,11 @@ def monthly(path):
     installs, countries, transcriptions, hours of audio and most used model, "website": its page views, visitors,
     countries and download clicks (None when it has none), "so_far": the month so far, {"month", "through", "app", "website"}, or
     None, "census": the breakdowns of the newest finished month as census() has them (a month so far holds headline
-    numbers only, tools/usage_totals.py), "visits": the month so far's website visits, {"month", "through", "visits"},
-    or None (then the census has the newest month's own)}. {} while the file isn't there, before the first month is
-    exported; None, with a line in the log, when it can't be read. A part that can't be read is left out alone."""
+    numbers only, tools/usage_totals.py), "visits": the website's visits of all time as all_visits() adds them up, or
+    None, "all_time": the website's numbers of all time as website_whole() adds them up, or None}. All time is every
+    finished month of the website's totals and the month so far when it is shown. {} while the file isn't there,
+    before the first month is exported; None, with a line in the log, when it can't be read. A part that can't be
+    read is left out alone."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -746,7 +781,7 @@ def monthly(path):
         note(f"{path} can't be read ({e}); the counts are left out")
         return None
     try:
-        months = {k: v for k, v in data["months"].items() if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", k)}
+        months = {k: v for k, v in data["months"].items() if MONTH.fullmatch(k)}
         if not months:
             return {}
         newest = max(months)
@@ -762,12 +797,15 @@ def monthly(path):
         except (AttributeError, KeyError, TypeError, ValueError) as e:
             raw_site = None
             note(f"the website's totals for {newest} in {path} can't be read ({e!r}); they are left out")
-    so_far = seen = None
+    # every period of the website's totals, for the numbers of all time: the finished months, and below the month so far
+    website = data.get("website")
+    periods = {k: (None, w) for k, w in website.items() if MONTH.fullmatch(str(k))} if isinstance(website, dict) else {}
+    so_far = None
     raw = data.get("so_far")
     if isinstance(raw, dict):
         try:
             month_, through = raw["month"], raw["through"]
-            if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month_) or date.fromisoformat(through).strftime("%Y-%m") != month_:
+            if not MONTH.fullmatch(month_) or date.fromisoformat(through).strftime("%Y-%m") != month_:
                 raise ValueError(f"{month_!r} through {through!r}")
             if month_ > newest:
                 parts_ = {}
@@ -779,12 +817,18 @@ def monthly(path):
                         note(f"the month so far's {part} totals in {path} can't be read ({e!r}); they are left out")
                 if parts_["app"] or parts_["website"]:
                     so_far = {"month": month_, "through": through, **parts_}
-                    visits = visit_totals(raw["website"]) if parts_["website"] else None
-                    seen = {"month": month_, "through": through, "visits": visits} if visits else None
+                    if parts_["website"]:
+                        periods.setdefault(month_, (through, raw["website"]))  # a finished month is never counted twice
         except (KeyError, TypeError, ValueError) as e:
             note(f"the month so far in {path} can't be read ({e!r}); it is left out")
-    return {"app": app, "website": site, "so_far": so_far, "visits": seen,
-            "census": census(months[newest], raw_site, newest, None, own_visits=not seen)}
+    periods = [(month_, through, w) for month_, (through, w) in sorted(periods.items())]
+    try:
+        whole = website_whole(periods)
+    except (AttributeError, KeyError, TypeError, ValueError) as e:
+        whole = None
+        note(f"a month of the website's totals in {path} can't be read ({e!r}); its numbers of all time are left out")
+    return {"app": app, "website": site, "so_far": so_far, "visits": all_visits(periods), "all_time": whole,
+            "census": census(months[newest], raw_site, newest)}
 
 
 # ---- the section of numbers: a grid of cards, each a figure as a dashboard shows one, drawn here from the numbers ---
@@ -959,16 +1003,23 @@ def stat(n, label, lang, size="", tenths=False):
     return f'<p class="stat{size}">{figure(n, lang, tenths)}<span>{label}</span></p>'
 
 
+def quiet_rows(rows):
+    """The rows of a quiet list, [(role, name, value, what its tooltip says, the length of its hairline in per cent or
+    None for no hairline)]: each row its name and its value in Plex Mono and, under it, the hairline, teal for the row
+    the list is about (the role "is-lead"), grey for the others."""
+    items = "".join(
+        f'<li class="quiet-row {role}"{tip(name, said, role == "is-lead")}><span class="quiet-name">{name}</span>'
+        f'<span class="quiet-share">{value}</span>'
+        + (f'<span class="quiet-line" style="--v: {length:.1f}"></span>' if length is not None else "") + "</li>"
+        for role, name, value, said, length in rows)
+    return f'<ol class="quiet" aria-hidden="true" data-tip-group>{items}</ol>'
+
+
 def quiet(rows, total, lead=None, hairline=True):
     """A quiet list: each row its name and its share in Plex Mono, the largest first and "other" last (as rows come),
     and under it a hairline as long as its share, teal for the row the list is about, grey for the others."""
-    given = roles(rows, lead)
-    items = "".join(
-        f'<li class="quiet-row {role}"{tip(name, f"{n:,} · {share_of(n, total)}", role == "is-lead")}><span class="quiet-name">{name}</span>'
-        f'<span class="quiet-share">{share_of(n, total)}</span>'
-        + (f'<span class="quiet-line" style="--v: {n / total * 100:.1f}"></span>' if hairline else "") + "</li>"
-        for (_, name, n), role in zip(rows, given))
-    return f'<ol class="quiet" aria-hidden="true" data-tip-group>{items}</ol>'
+    return quiet_rows([(role, name, share_of(n, total), f"{n:,} · {share_of(n, total)}", n / total * 100 if hairline else None)
+                       for (_, name, n), role in zip(rows, roles(rows, lead))])
 
 
 def ring(rows, total, say):
@@ -1142,46 +1193,44 @@ def key_row(items):
             + "".join(f'<li><span class="sw {swatch}"></span>{text}</li>' for swatch, text in items) + "</ul>")
 
 
-def crowd(key, title, rows, kind, unit, say, words, lang, visits=None, map_=True):
+def crowd(key, title, rows, kind, unit, say, words, lang):
     """One breakdown of the census, in the form that fits it: a quiet list of names and shares (most of them), the
-    devices as three glyphs with their shares, local or hosted as one small ring, and the website's countries as a
-    list under the world map, which shades the countries by their visits (all of them, unfolded, and the list counts
-    the same visits; without the visits, both use the page views of those that pass the fold) under a legend of its
-    ramp, or as the list alone when map_ is False (the month so far draws the map); each with a table for screen
+    devices as three glyphs with their shares, and local or hosted as one small ring; each with a table for screen
     readers."""
     total = sum(n for _, n in rows)
     named = [("other" if v == "other" else f"c{i}", label_of(kind, key, v, say, words), n) for i, (v, n) in enumerate(rows)]
-    lead = next((k for k, _, _ in named if k != "other"), None)
-    drawn = spoken = ""
     if key == "devices":
         picture = glyphs([(v if v in LUCIDE else "other", name, n) for (v, _), (_, name, n) in zip(rows, named)], total)
     elif key == "hosted" and len(rows) == 2:
         picture = ring(named, total, say)
-    elif key == "wcountries":
-        if visits:  # the list under the map counts what the map shades: the visits of every country, unfolded
-            rows = sorted(visits["countries"].items(), key=lambda kv: (kv[0] == "other", -kv[1], kv[0]))
-            named = [("other" if v == "other" else f"c{i}", label_of(kind, key, v, say, words), n)
-                     for i, (v, n) in enumerate(rows)]
-            total, unit = visits["total"], "visits"
-            lead = next((k for k, _, _ in named if k != "other"), None)
-        picture = quiet(named, total, lead)
-        if visits:
-            shade, whole, unit_key, label = visits["countries"], visits["total"], "visit_count", say("legend_visits")
-        else:
-            shade, whole, unit_key, label = {v: n for v, n in rows if v != "other"}, total, "view_count", say("legend_views")
-        drawn, low, high = world_map(shade, whole, unit_key, say, words) if map_ else ("", 0, 0)
-        if drawn:  # the legend over the map, which spans the card, and the list of countries under it
-            picture = f'{ramp_key(label, low, high)}<div class="map-row">{drawn}</div>{picture}'
     else:
-        picture = quiet(named, total, lead)
-    return (f'<div class="crowd{" crowd-map" if drawn else ""}"><p class="crowd-title">{title}</p>{picture}'
+        picture = quiet(named, total, next((k for k, _, _ in named if k != "other"), None))
+    return (f'<div class="crowd"><p class="crowd-title">{title}</p>{picture}'
             + table(title, [say("value"), say(f"unit_{unit}"), say("share")],
-                    [(name, plain(n, lang), share_of(n, total)) for _, name, n in named], boxed=True) + spoken + "</div>")
+                    [(name, plain(n, lang), share_of(n, total)) for _, name, n in named], boxed=True) + "</div>")
 
 
-def daily_html(visits, month_, say, words, lang):
-    """The website's visits of each day of a period, as a calendar with its table; nothing without days."""
-    days = visits["days"] if visits else None
+def countries_html(v, say, words, lang):
+    """The website's visits of all time by country (v, as all_visits() has them): the world map, which shades every
+    country by its visits, unfolded, under a legend of its ramp, and under the map the list of the same countries,
+    which counts the same visits, so the two never disagree; with a table for screen readers. Without the map's file,
+    the list alone."""
+    title, total = say("t_wcountries"), v["total"]
+    rows = sorted(v["countries"].items(), key=lambda kv: (kv[0] == "other", -kv[1], kv[0]))
+    named = [("other" if c == "other" else f"c{i}", label_of("country", "wcountries", c, say, words), n)
+             for i, (c, n) in enumerate(rows)]
+    picture = quiet(named, total, next((k for k, _, _ in named if k != "other"), None))
+    drawn, low, high = world_map(v["countries"], total, "visit_count", say, words)
+    if drawn:  # the legend over the map, which spans the card, and the list of countries under it
+        picture = f'{ramp_key(say("legend_visits"), low, high)}<div class="map-row">{drawn}</div>{picture}'
+    return (f'<div class="crowd{" crowd-map" if drawn else ""}"><p class="crowd-title">{title}</p>{picture}'
+            + table(title, [say("value"), say("unit_visits"), say("share")],
+                    [(name, plain(n, lang), share_of(n, total)) for _, name, n in named], boxed=True) + "</div>")
+
+
+def daily_html(days, month_, say, words, lang):
+    """The website's visits of each day of a period ([(date, visits)]), as a calendar with its table; nothing without
+    days."""
     if not days:
         return ""
     return (f'<div class="crowd chart-box"><p class="crowd-title">{say("daily")}</p>'
@@ -1192,25 +1241,49 @@ def daily_html(visits, month_, say, words, lang):
 
 def census_html(c, say, words, lang):
     """The census of the newest month: its groups (where, computers, how it is used, website visitors), each with its
-    breakdowns, and the website's visits of each day, as a calendar, under the visitors."""
+    breakdowns."""
     chosen = {g: dict(items) for g, items in c["groups"]}
     out = []
     for group, breakdowns in CENSUS:
-        inner = "".join(crowd(key, say(f"t_{key}"), chosen[group][key], kind, unit, say, words, lang, c["visits"], c["map"])
+        inner = "".join(crowd(key, say(f"t_{key}"), chosen[group][key], kind, unit, say, words, lang)
                         for key, kind, unit in breakdowns if key in chosen.get(group, {}))
-        if group == "visitors":
-            inner += daily_html(c["visits"], c["month"], say, words, lang)
         if inner:
             out.append(f'<div class="group group-{group}"><h4>{say(f"g_{group}")}</h4>{inner}</div>')
     return "".join(out)
 
 
-def visits_html(v, title, say, words, lang):
-    """The month so far's website visits, under its title: the world map with the list of countries under it, and the
-    calendar of each day; totals only, as the census draws a finished month's."""
-    inner = (crowd("wcountries", say("t_wcountries"), [], "country", "views", say, words, lang, v["visits"])
-             + daily_html(v["visits"], v["month"], say, words, lang))
-    return (f'<div class="census census-visits"><h4 class="census-title">{title}</h4>'
+def period_name(month_, through, say, words):
+    """A period's name: a finished month's, "November 2026", or a month so far's with its last day (through),
+    "December 2026, so far, to 9 December"."""
+    if not through:
+        return month(month_, words)
+    return say("so_far", month=month(month_, words), day=day(date.fromisoformat(through), words, year=False))
+
+
+def months_html(months, say, words, lang):
+    """The website's visits of each month ([(month, through, visits)], the oldest first, as all_visits() has them) as a
+    quiet list, the newest first: each row the month's name (a month so far's as the row of periods names it), its
+    visits and, under it, a hairline as long as its visits against the busiest month's, whose line is the teal one;
+    with a table for screen readers."""
+    rows = [(period_name(month_, through, say, words), n) for month_, through, n in reversed(months)]
+    top = max(n for _, n in rows)
+    given = roles([(i,) for i in range(len(rows))], next(i for i, (_, n) in enumerate(rows) if n == top))
+    picture = quiet_rows([(role, name, plain(n, lang), say("visit_count_one" if n == 1 else "visit_count", n=plain(n, lang)),
+                           n / top * 100) for (name, n), role in zip(rows, given)])
+    return (f'<div class="crowd crowd-months"><p class="crowd-title">{say("monthly")}</p>{picture}'
+            + table(say("monthly"), [say("month"), say("unit_visits")], [(name, plain(n, lang)) for name, n in rows], boxed=True)
+            + "</div>")
+
+
+def visits_html(v, say, words, lang):
+    """The website's visits of all time (v, as all_visits() has them), under a title that says their first day: the
+    world map with the list of countries under it, both of all time, then, side by side from 700 px, the visits of
+    each month and the calendar of each day of the newest period (the month so far, else the newest finished month).
+    Totals only."""
+    newest = v["newest"]
+    inner = (countries_html(v, say, words, lang) + months_html(v["months"], say, words, lang)
+             + daily_html(newest["days"], newest["month"], say, words, lang))
+    return (f'<div class="census census-visits"><h4 class="census-title">{say("visits_title", day=day(v["since"], words))}</h4>'
             f'<div class="groups"><div class="group group-visits">{inner}</div></div></div>')
 
 
@@ -1247,11 +1320,21 @@ def period_html(app, site, title, say, lang, so_far=False, words=None):
     return f'<div class="period"><h4>{title}</h4><div class="stats">{stats}</div>{web}</div>'
 
 
+def all_time_html(whole, say, words, lang):
+    """The website's numbers of all time (whole, as website_whole() has them), one line across the card under the
+    periods: its page views, visitors and download clicks, under a title that names the first month."""
+    return (f'<div class="all-time"><div class="website"><h4>{say("website_all", month=month(whole["since"], words))}</h4>'
+            + counted(whole["page_views"], "page_views", say, lang, " stat-small")
+            + counted(whole["visitors"], "visitors", say, lang, " stat-small")
+            + counted(whole["clicks"], "clicks", say, lang, " stat-small") + "</div></div>")
+
+
 def numbers(words, lang, gh, totals):
     """The section of numbers: a grid of cards, three to a row from 1000 px. Five figure cards of GitHub's numbers
     from the stats branch (the downloads with those of the last seven days, the latest release's, the larger
     system's share, the repository's page views of the last 30 days and the stars), then the anonymous counts' newest
-    month across a row, or a card saying when the first totals come; under it, a line saying where they come from.
+    month across a row (beside it the month so far, under them the website's numbers and visits of all time, then
+    the census), or a card saying when the first totals come; under it, a line saying where they come from.
     Nothing when there is nothing to show."""
     say = lambda key, **values: fill(words[f"numbers.{key}"], values)  # noqa: E731
     cards, caption = [], []
@@ -1324,12 +1407,12 @@ def numbers(words, lang, gh, totals):
     elif totals:
         app, site, sofar, picture = totals["app"], totals["website"], totals["so_far"], totals["census"]
         periods = period_html(app, site, month(app["month"], words), say, lang)
-        seen = ""
         if sofar:
-            named = say("so_far", month=month(sofar["month"], words), day=day(date.fromisoformat(sofar["through"]), words, year=False))
-            periods += period_html(sofar["app"], sofar["website"], named, say, lang, True, words)
-            if totals["visits"]:  # the month so far's map and calendar, under the two periods
-                seen = visits_html(totals["visits"], say("visits_title", period=named), say, words, lang)
+            periods += period_html(sofar["app"], sofar["website"], period_name(sofar["month"], sofar["through"], say, words),
+                                   say, lang, True, words)
+        if totals["all_time"]:
+            periods += all_time_html(totals["all_time"], say, words, lang)
+        seen = visits_html(totals["visits"], say, words, lang) if totals["visits"] else ""
         groups = census_html(picture, say, words, lang)
         body = (f'<div class="periods">{periods}</div>{seen}'
                 + (f'<div class="census"><h4 class="census-title">{say("census", period=month(picture["month"], words))}</h4>'

@@ -653,7 +653,7 @@ class SiteTest(unittest.TestCase):
         numbers |= {"numbers.months"} | {f"numbers.model_{engine}" for engine in build.ENGINES}
         numbers |= {f"numbers.{system}" for system in ("windows", "linux", "other")}
         # the census names its groups, breakdowns and values by the keys of its table in build.py
-        numbers |= {f"numbers.{key}" for key in ("under", "over", "gb", "min", "visit_count", "visit_count_one", "view_count", "view_count_one")}
+        numbers |= {f"numbers.{key}" for key in ("under", "over", "gb", "min", "visit_count", "visit_count_one")}
         numbers |= {f"numbers.g_{group}" for group, _ in build.CENSUS}
         numbers |= {f"numbers.t_{key}" for _, bs in build.CENSUS for key, *_ in bs}
         numbers |= {f"numbers.unit_{unit}" for _, bs in build.CENSUS for *_, unit in bs}
@@ -1161,6 +1161,13 @@ class NumbersTest(unittest.TestCase):
             found[lang] = sections[0] if sections else None
         return found
 
+    @staticmethod
+    def at(source, path):
+        """The value at a path of keys in one period's totals."""
+        for key in path:
+            source = source[key]
+        return source
+
     def build(self, name, **kwargs):
         """A build with other numbers (and the made-up releases, unless latest is given), and what it said in the
         log."""
@@ -1275,11 +1282,15 @@ class NumbersTest(unittest.TestCase):
         self.assertEqual(c["table"], [[long_day(d), fmt(n)] for d, n in e["stars"]])
         c, u, w = cards["counts"], e["app"], e["website"]
         self.assertEqual((c["title"], c["span"]), ("The anonymous counts", "span-3"))
+        whole = lambda *path: sum(self.at(m, path) for m in fixture.USAGE["website"].values())  # noqa: E731
         self.assertEqual(c["stats"], [(str(u["installs"]["active"]), "installs ran Sedjem"),
                                       (str(u["installs"]["countries"]["count"]), "countries"),
                                       (str(u["runs"]["transcriptions"]), "transcriptions"), (str(u["runs"]["hours"]), "hours of audio"),
                                       (str(w["page_views"]), "page views"), (str(w["visitors"]), "visitors"), (str(w["countries"]["count"]), "countries"),
-                                      (str(w["downloads"]["clicks"]), "download clicks")])
+                                      (str(w["downloads"]["clicks"]), "download clicks"),
+                                      # the website's numbers of all time: October's and November's, added up
+                                      (str(whole("page_views")), "page views"), (str(whole("visitors")), "visitors"),
+                                      (str(whole("downloads", "clicks")), "download clicks")])
         (model,) = self.full["en"].find(lambda n: "model" in n.classes())
         self.assertEqual(squash(model.text()), "Most used model: whisper-medium code-switching")
 
@@ -1414,15 +1425,19 @@ class NumbersTest(unittest.TestCase):
     def test_the_dates_are_the_numbers_own(self):
         """GitHub's numbers are as of the newest day in its daily snapshots, said under the grid; the latest release is
         out on the day it was published (UTC), not the later day the stats first counted it, the stars count from their first day, the page views run to the last day
-        recorded, and the counts are of the newest month, each named in the page's language and in a time element."""
+        recorded, and the counts are of the newest month, with the website's of all time from their first month and its
+        visits from their first day, each named in the page's language and in a time element."""
         for lang, section in self.full.items():
             (source,) = section.find(lambda n: "numbers-source" in n.classes())
             self.assertEqual([(t.attrs["datetime"], squash(t.text())) for t in source.find(lambda n: n.tag == "time")],
                              [("2026-12-02", {"en": "2 December 2026", "ar": "2 ديسمبر 2026"}[lang])])
             times = lambda key: [(t.attrs["datetime"], squash(t.text())) for t in section.find(  # noqa: E731
                 lambda n: n.attrs.get("id") == f"numbers-{key}")[0].find(lambda n: n.tag == "time" and not n.inside(lambda m: m.tag == "table"))]
-            self.assertEqual(times("counts"), [("2026-11", {"en": "November 2026", "ar": "نوفمبر 2026"}[lang])] * 3,
-                             "the month, the census that names it and the calendar of its days")
+            november = ("2026-11", {"en": "November 2026", "ar": "نوفمبر 2026"}[lang])
+            self.assertEqual(times("counts"), [november, ("2026-10", {"en": "October 2026", "ar": "أكتوبر 2026"}[lang]),
+                                               ("2026-11-01", {"en": "1 November 2026", "ar": "1 نوفمبر 2026"}[lang])] + [november] * 3,
+                             "the month, the first month of the website's totals, the first day of its visits, the row of "
+                             "the month's visits, the calendar of its days and the census that names it")
             self.assertEqual(times("releases"), [("2026-12-01", {"en": "1 December", "ar": "1 ديسمبر"}[lang])])
             self.assertEqual(times("stars"), [("2026-12-01", {"en": "1 December", "ar": "1 ديسمبر"}[lang])])
             self.assertEqual(times("views"), [])
@@ -1573,7 +1588,7 @@ class NumbersTest(unittest.TestCase):
         data = json.loads(json.dumps(fixture.USAGE))
         del data["website"]["2026-11"]
         sections, log = self.build("no-website", stats=self.stats, usage=fixture.write_usage(self.dir / "no-website.json", data))
-        self.assertFalse(sections["en"].find(lambda n: "website" in n.classes()))
+        self.assertFalse(sections["en"].find(lambda n: "website" in n.classes() and n.inside(lambda m: "period" in m.classes())))
         self.assertIn("installs ran Sedjem", str(self.cards(sections["en"])["counts"]["stats"]))
         self.assertEqual(log, "")
 
@@ -1582,7 +1597,7 @@ class NumbersTest(unittest.TestCase):
         written alike: Western digits and the same separators, as the Arabic copy writes every number."""
         values = {lang: [(d.attrs["value"], d.text()) for d in section.find(lambda n: n.tag == "data")]
                   for lang, section in self.full.items()}
-        self.assertEqual(len(values["en"]), 5 + 8)  # the figure of each of GitHub's cards, and eight of the counts'
+        self.assertEqual(len(values["en"]), 5 + 8 + 3)  # the figure of each of GitHub's cards, eight of the month's counts and the website's three of all time
         self.assertEqual(values["en"], values["ar"])
         points = {lang: [plot.attrs["data-points"] for plot in section.find(lambda n: "plot" in n.classes())]
                   for lang, section in self.full.items()}
@@ -1623,8 +1638,8 @@ class NumbersTest(unittest.TestCase):
     @staticmethod
     def census(section):
         """The census of a section's counts card: {group: {breakdown title: [(name, share)]}}, as drawn (the rows of a
-        quiet list, the glyphs of the devices, the two parts of a ring), and the groups' order; the month so far's visits
-        are not part of it."""
+        quiet list, the glyphs of the devices, the two parts of a ring), and the groups' order; the website's visits of
+        all time are not part of it."""
         out = {}
         for group in section.find(lambda n: "group" in n.classes() and not n.inside(lambda m: "census-visits" in m.classes())):
             title = squash(group.find(lambda n: n.tag == "h4")[0].text())
@@ -1641,6 +1656,185 @@ class NumbersTest(unittest.TestCase):
                     out[title][name] = rows
         return out
 
+    @staticmethod
+    def visits(section):
+        """The website's visits of all time as a section's counts card draws them, or None without the block: its
+        title, the list of countries under the map ((name, visits, share), from its table), the rows of the months
+        ((name, visits, the hairline's length, whether it is the teal one)) with their table, the calendar's month
+        and its days ((day, visits), from its table), and its parts in their order."""
+        blocks = section.find(lambda n: "census-visits" in n.classes())
+        if not blocks:
+            return None
+        (block,) = blocks
+        rows = lambda node: [tuple(squash(c.text()) for c in tr.children if not isinstance(c, str))  # noqa: E731
+                             for tr in node.find(lambda n: n.tag == "tr" and n.parent.tag == "tbody")]
+        one = lambda node, name: node.find(lambda n: name in n.classes())[0]  # noqa: E731
+        parts = block.find(lambda n: n.tag == "div" and n.classes()[:1] == ["crowd"])
+        months = one(block, "crowd-months")
+        boxes = block.find(lambda n: "chart-box" in n.classes())
+        return {"title": squash(one(block, "census-title").text()), "countries": rows(parts[0]),
+                "months": [(squash(one(li, "quiet-name").text()), squash(one(li, "quiet-share").text()),
+                            one(li, "quiet-line").attrs["style"], "is-lead" in li.classes())
+                           for li in months.find(lambda n: n.tag == "li" and "quiet-row" in n.classes())],
+                "months_table": rows(months),
+                "calendar": (squash(one(boxes[0], "calendar-month").text()), rows(boxes[0])) if boxes else None,
+                "parts": [p.classes()[-1] for p in parts]}
+
+    def test_the_website_visits_are_those_of_all_time(self):
+        """The block of visits adds up the visits of every finished month and of the month so far, as docs/usage.json
+        publishes them: its title says their first day, the map and the list of countries count them all, "Visits each
+        month" has a row for each month with visits, the newest first and the month so far named as the row of periods
+        names it, the busiest with the teal line, and its rows add up to the map's total; the calendar is the newest
+        period's alone. A month without visits adds nothing, a month so far that isn't shown isn't counted, and no
+        month is counted twice. The census under the block never draws a map or a calendar of its own."""
+        title = {"en": "Website visits: since 1 November 2026", "ar": "زيارات الموقع: من 1 نوفمبر 2026"}
+        november = {"en": "November 2026", "ar": "نوفمبر 2026"}
+        # a file without a month so far: November's visits alone, as October's website totals have none
+        self.assertNotIn("visits", fixture.USAGE["website"]["2026-10"])
+        for lang, section in self.full.items():
+            got = self.visits(section)
+            self.assertEqual(got["title"], title[lang])
+            self.assertEqual([r[1:] for r in got["countries"]],
+                             [("6", "43%"), ("3", "21%"), ("2", "14%"), ("1", "7%"), ("1", "7%"), ("1", "7%")])
+            self.assertEqual(got["months"], [(november[lang], "14", "--v: 100.0", True)])
+            self.assertEqual(got["months_table"], [(november[lang], "14")])
+            self.assertEqual((got["calendar"][0], len(got["calendar"][1])), (november[lang], 30))
+            self.assertEqual(got["parts"], ["crowd-map", "crowd-months", "chart-box"], "the map, then the months and the days")
+        # a file with a month so far: November's and December's, added up by country and listed by month
+        december = {"en": "December 2026, so far, to 2 December", "ar": "ديسمبر 2026، لحد دلوقتي، لحد 2 ديسمبر"}
+        names = {"en": ["Egypt", "Saudi Arabia", "United States", "France", "XX", "Other"],
+                 "ar": ["مصر", "السعودية", "أمريكا", "فرنسا", "XX", "غيرهم"]}
+        added = {}
+        for visits in (fixture.VISITS, fixture.SO_FAR["website"]["visits"]):
+            for code, n in visits["countries"].items():
+                added[code] = added.get(code, 0) + n
+        self.assertEqual(added, {"EG": 8, "US": 3, "SA": 3, "FR": 1, "other": 1, "XX": 1})
+        for lang, section in self.sofar.items():
+            got = self.visits(section)
+            self.assertEqual(got["title"], title[lang], "the first day of the first month with visits")
+            self.assertEqual(got["countries"], list(zip(names[lang], ["8", "3", "3", "1", "1", "1"], ["47%", "18%", "18%", "6%", "6%", "6%"])))
+            self.assertEqual(got["months"], [(december[lang], "3", "--v: 21.4", False), (november[lang], "14", "--v: 100.0", True)],
+                             "the newest first; a line as long as the month's visits against the busiest month's, which is the teal one")
+            self.assertEqual(got["months_table"], [(december[lang], "3"), (november[lang], "14")])
+            self.assertEqual(sum(int(n) for _, n in got["months_table"]), sum(int(r[1]) for r in got["countries"]))
+            self.assertEqual(got["calendar"], ({"en": "December 2026", "ar": "ديسمبر 2026"}[lang],
+                                               [({"en": "1 December 2026", "ar": "1 ديسمبر 2026"}[lang], "1"),
+                                                ({"en": "2 December 2026", "ar": "2 ديسمبر 2026"}[lang], "2")]),
+                             "the newest period alone")
+            (block,) = section.find(lambda n: "census-visits" in n.classes())
+            self.assertEqual([t.attrs["datetime"] for t in block.find(lambda n: n.tag == "time" and not n.inside(lambda m: m.tag == "table"))],
+                             ["2026-11-01", "2026-12", "2026-12-02", "2026-11", "2026-12"])
+            self.assertEqual(squash(block.find(lambda n: "ramp-key" in n.classes())[0].text()),
+                             {"en": "Visits 1 8", "ar": "الزيارات 1 8"}[lang])
+            (egypt,) = [p for p in block.find(lambda n: n.tag == "path" and "s5" in n.classes())]
+            self.assertEqual(egypt.attrs["data-tip-b"], {"en": "8 visits · 47%", "ar": "8 زيارات · 47%"}[lang])
+            row = block.find(lambda n: n.tag == "li" and "quiet-row" in n.classes() and n.inside(lambda m: "crowd-months" in m.classes()))[0]
+            self.assertEqual((row.attrs["data-tip-a"], row.attrs["data-tip-b"]), (december[lang], {"en": "3 visits", "ar": "3 زيارات"}[lang]))
+            # no switch between months and no note: the title, the three parts and nothing else
+            self.assertFalse(block.find(lambda n: n.tag in ("button", "a", "input", "select", "details")))
+            self.assertEqual(squash(visible_text(block)).count(title[lang]), 1)
+            self.assertFalse(block.find(lambda n: n.tag == "p" and not {"crowd-title", "calendar-month"} & set(n.classes())))
+        # the census never draws a map or a calendar of its own, with a month so far or without one
+        for sections in (self.full, self.sofar):
+            (census,) = sections["en"].find(lambda n: "census" in n.classes() and "census-visits" not in n.classes())
+            self.assertFalse(census.find(lambda n: {"map", "map-row", "ramp-key", "chart-box", "calendar"} & set(n.classes())))
+        visits = lambda name, data: self.visits(self.build(name, stats=self.stats, usage=fixture.write_usage(  # noqa: E731
+            self.dir / f"{name}.json", data))[0]["en"])
+        # an older month with visits moves the first day back and has a row of its own
+        data = json.loads(json.dumps(fixture.USAGE_SO_FAR))
+        data["website"]["2026-10"]["visits"] = {"total": 5, "countries": {"EG": 4, "QA": 1}, "days": {"2026-10-30": 2, "2026-10-31": 3}}
+        got = visits("visits-october", data)
+        self.assertEqual(got["title"], "Website visits: since 1 October 2026")
+        self.assertEqual([m[:2] for m in got["months"]], [("December 2026, so far, to 2 December", "3"), ("November 2026", "14"), ("October 2026", "5")])
+        self.assertEqual([m[3] for m in got["months"]], [False, True, False], "one teal line")
+        self.assertEqual(got["countries"][0], ("Egypt", "12", "55%"))
+        self.assertEqual(sum(int(r[1]) for r in got["countries"]), 22)
+        self.assertEqual(got["calendar"][0], "December 2026")
+        # the newest finished month without visits: the month so far's alone, from its first day
+        data = json.loads(json.dumps(fixture.USAGE_SO_FAR))
+        del data["website"]["2026-11"]["visits"]
+        got = visits("visits-december", data)
+        self.assertEqual((got["title"], got["months"]), ("Website visits: since 1 December 2026",
+                                                         [("December 2026, so far, to 2 December", "3", "--v: 100.0", True)]))
+        self.assertEqual(got["countries"], [("Egypt", "2", "67%"), ("Saudi Arabia", "1", "33%")])
+        # a month so far without visits: the calendar is the newest finished month's
+        data = json.loads(json.dumps(fixture.USAGE_SO_FAR))
+        del data["so_far"]["website"]["visits"]
+        got = visits("visits-november", data)
+        self.assertEqual(([m[:2] for m in got["months"]], got["calendar"][0]), ([("November 2026", "14")], "November 2026"))
+        # a month so far that isn't shown (it is no newer than the newest month) isn't added
+        data = json.loads(json.dumps(fixture.USAGE_SO_FAR))
+        data["so_far"].update(month="2026-11", through="2026-11-30")
+        self.assertEqual([m[:2] for m in visits("visits-same", data)["months"]], [("November 2026", "14")])
+        # and a month that is in the website's totals as finished is never counted again as the month so far
+        data = json.loads(json.dumps(fixture.USAGE_SO_FAR))
+        data["website"]["2026-12"] = {**data["so_far"]["website"], "visits": {"total": 9, "countries": {"EG": 9}, "days": {"2026-12-31": 9}}}
+        got = visits("visits-once", data)
+        self.assertEqual([m[:2] for m in got["months"]], [("December 2026", "9"), ("November 2026", "14")])
+        self.assertEqual(got["countries"][0], ("Egypt", "15", "65%"))
+        # no period with visits, no block
+        self.assertIsNone(build.all_visits([]))
+        self.assertIsNone(build.all_visits([("2026-10", None, fixture.USAGE["website"]["2026-10"]), ("2026-11", None, "soon")]))
+        whole = build.all_visits([("2026-11", None, {"visits": fixture.VISITS}), ("2026-12", "2026-12-02", fixture.SO_FAR["website"])])
+        self.assertEqual((whole["total"], whole["since"], whole["months"], whole["newest"]["month"], len(whole["newest"]["days"])),
+                         (17, date(2026, 11, 1), [("2026-11", None, 14), ("2026-12", "2026-12-02", 3)], "2026-12", 2))
+
+    def test_the_periods_end_with_the_websites_numbers_of_all_time(self):
+        """Under the periods, across the card, one line for the website alone: its page views, visitors and download
+        clicks added up over every month of the website's totals, the month so far included, under a title that names
+        the first month; it has no countries. A month so far that isn't shown isn't added; a month whose totals can't
+        be read leaves the line out, with a line in the log; and without website totals there is none."""
+        website = fixture.USAGE["website"]
+        labels = {"en": ["page views", "visitors", "download clicks"], "ar": ["مشاهدات الصفحات", "زوار", "ضغطات على التحميل"]}
+        title = {"en": "On this website: All time, since October 2026", "ar": "على الموقع ده: من الأول، من أكتوبر 2026"}
+
+        def line(section):
+            """The line's title, its month and its numbers ((value, label)), with the parts of the row it ends."""
+            (card,) = section.find(lambda n: n.attrs.get("id") == "numbers-counts")
+            (found,) = card.find(lambda n: "all-time" in n.classes())
+            (row,) = card.find(lambda n: "periods" in n.classes())
+            self.assertEqual([c.classes()[0] for c in row.children if not isinstance(c, str)][-1], "all-time", "under the periods")
+            self.assertIs(found.parent, row)
+            return (squash(found.find(lambda n: n.tag == "h4")[0].text()), [t.attrs["datetime"] for t in found.find(lambda n: n.tag == "time")],
+                    [(p.find(lambda n: n.tag == "data")[0].attrs["value"], squash(p.find(lambda n: n.tag == "span")[0].text()))
+                     for p in found.find(lambda n: "stat" in n.classes())])
+
+        for sections, periods, numbers in ((self.full, [website["2026-10"], website["2026-11"]], ["12444", "7080", "681"]),
+                                           (self.sofar, [*website.values(), fixture.SO_FAR["website"]], ["12654", "7230", "690"])):
+            added = [str(sum(self.at(w, path) for w in periods)) for path in (("page_views",), ("visitors",), ("downloads", "clicks"))]
+            self.assertEqual(added, numbers)
+            for lang, section in sections.items():
+                self.assertEqual(line(section), (title[lang], ["2026-10"], list(zip(numbers, labels[lang]))), "no countries: they can't be added up")
+        # a month so far that isn't shown isn't added
+        data = json.loads(json.dumps(fixture.USAGE_SO_FAR))
+        data["so_far"].update(month="2026-11", through="2026-11-30")
+        sections, log = self.build("all-time-same", stats=self.stats, usage=fixture.write_usage(self.dir / "all-time-same.json", data))
+        self.assertEqual(([v for v, _ in line(sections["en"])[2]], log), (["12444", "7080", "681"], ""))
+        # the first month with website totals names the "since", and a count of one takes the singular
+        data = json.loads(json.dumps(fixture.USAGE))
+        del data["website"]["2026-10"]
+        data["website"]["2026-11"].update(page_views=1, visitors=1, downloads={"clicks": 1})
+        sections, _ = self.build("all-time-one", stats=self.stats, usage=fixture.write_usage(self.dir / "all-time-one.json", data))
+        self.assertEqual(line(sections["en"]), ("On this website: All time, since November 2026", ["2026-11"],
+                                                [("1", "page view"), ("1", "visitor"), ("1", "download click")]))
+        # a month whose totals can't be read: a sum without it would be wrong, so the line is left out, and only the line
+        data = json.loads(json.dumps(fixture.USAGE))
+        del data["website"]["2026-10"]["visitors"]
+        sections, log = self.build("all-time-odd", stats=self.stats, usage=fixture.write_usage(self.dir / "all-time-odd.json", data))
+        self.assertFalse(sections["en"].find(lambda n: "all-time" in n.classes()))
+        self.assertIn("its numbers of all time are left out", log)
+        self.assertEqual(len(self.cards(sections["en"])["counts"]["stats"]), 8)
+        self.assertEqual(self.visits(sections["en"])["months"], [("November 2026", "14", "--v: 100.0", True)], "the visits stay")
+        # without website totals there is no line, and nothing in the log
+        data = json.loads(json.dumps(fixture.USAGE))
+        del data["website"]
+        sections, log = self.build("all-time-none", stats=self.stats, usage=fixture.write_usage(self.dir / "all-time-none.json", data))
+        self.assertFalse(sections["en"].find(lambda n: "all-time" in n.classes() or "census-visits" in n.classes()))
+        self.assertEqual(log, "")
+        self.assertIsNone(build.website_whole([]))
+        css = re.sub(r"/\*.*?\*/", "", (ROOT / "site" / "styles.css").read_text(encoding="utf-8"), flags=re.S)
+        self.assertRegex(css, r"\.all-time \{ grid-column: 1 / -1; [^}]*border-top: 1px solid var\(--line\); \}")
+
     def test_the_census_is_the_months_breakdowns_folded(self):
         """Who runs Sedjem: four groups of breakdowns of the newest month, each a name and its share, the largest first
         and "other" last; the hardware, languages and lengths with fewer than 3 are folded into "other" here (the
@@ -1654,9 +1848,9 @@ class NumbersTest(unittest.TestCase):
             "Installs by country": rows(("Egypt", 640), ("Saudi Arabia", 210), ("Emirates", 120), ("United States", 60),
                               ("Germany", 41), ("Jordan", 30), ("Other", 103)),
             "Regions": rows(("Cairo", 300), ("Giza", 200), ("Other", 704)),
-            # the website's countries count what the map shades: the visits, unfolded
-            "Website visitors by country": rows(("Egypt", 6), ("United States", 3), ("Saudi Arabia", 2), ("France", 1),
-                                                ("XX", 1), ("Other", 1))})
+            # the website's countries of the month are its page views, folded; the visits are drawn for all time
+            "Website visitors by country": rows(("Egypt", 6000), ("United States", 3000), ("Saudi Arabia", 1500), ("XX", 345),
+                                                ("Other", 1500))})
         self.assertEqual(got["Computers"], {
             "System": rows(("Windows", 1000), ("Linux", 150), ("Other", 54)),
             "Graphics card": rows(("Nvidia", 500), ("No graphics card", 400), ("Other", 304)),
@@ -1686,6 +1880,7 @@ class NumbersTest(unittest.TestCase):
         self.assertEqual(forms["Device"], ["glyphs"])
         self.assertEqual(forms["On the computer or hosted"], ["quiet", "ring"], "one small ring, its two parts named beside it")
         self.assertEqual(forms["Visits each day"], ["calendar"])
+        self.assertEqual(forms["Visits each month"], ["quiet"])
         self.assertEqual({k: v for k, v in forms.items() if k not in ("Device", "Visits each day", "On the computer or hosted")},
                          {k: ["quiet"] for k in forms if k not in ("Device", "Visits each day", "On the computer or hosted")})
         self.assertFalse(counts.find(lambda n: "split" in n.classes() or "legend" in n.classes()), "no stacked bar in the card")
@@ -1772,9 +1967,9 @@ class NumbersTest(unittest.TestCase):
     def test_the_month_so_far_stands_beside_the_newest_month(self):
         """With a month so far in docs/usage.json the counts card shows two periods side by side, the finished month and
         the month so far, marked "so far, to 2 December", with its headline numbers alone (its runs once a week of it
-        has ended); under them the month so far's website visits, its map and its calendar; and the census is the newest
-        finished month's, with no map of its own. A month so far that is no newer than the newest month is not shown,
-        and one that can't be read is left out with a line in the log."""
+        has ended); under them the website's visits of all time, with the one map and the one calendar of the card; and
+        the census is the newest finished month's, with no map of its own. A month so far that is no newer than the
+        newest month is not shown, and one that can't be read is left out with a line in the log."""
         for lang, section in self.sofar.items():
             (card,) = section.find(lambda n: n.attrs.get("id") == "numbers-counts")
             periods = card.find(lambda n: "period" in n.classes())
@@ -1787,21 +1982,16 @@ class NumbersTest(unittest.TestCase):
             self.assertEqual(figures, [["1204", "23", "5310", "2750.5", "12345", "7000", "31", "678"], ["33", "3", "210", "150", "4", "9"]])
             self.assertFalse(periods[1].find(lambda n: "model" in n.classes()), "a month so far has no breakdown of the models")
             titles = [squash(t.text()) for t in card.find(lambda n: "census-title" in n.classes())]
-            self.assertEqual(titles, {"en": ["Website visits: December 2026, so far, to 2 December", "Who runs Sedjem: November 2026"],
-                                      "ar": ["زيارات الموقع: ديسمبر 2026، لحد دلوقتي، لحد 2 ديسمبر", "مين بيشغّل Sedjem: نوفمبر 2026"]}[lang])
+            self.assertEqual(titles, {"en": ["Website visits: since 1 November 2026", "Who runs Sedjem: November 2026"],
+                                      "ar": ["زيارات الموقع: من 1 نوفمبر 2026", "مين بيشغّل Sedjem: نوفمبر 2026"]}[lang])
             (seen,) = card.find(lambda n: "census-visits" in n.classes())
-            self.assertEqual(len(seen.find(lambda n: n.tag == "svg" and "map" in n.classes())), 1, "the month so far's map")
-            self.assertEqual(len(seen.find(lambda n: "chart-box" in n.classes())), 1, "and its calendar")
+            self.assertEqual(len(seen.find(lambda n: n.tag == "svg" and "map" in n.classes())), 1, "the map of all time")
+            self.assertEqual(len(seen.find(lambda n: "chart-box" in n.classes())), 1, "and the newest period's calendar")
             self.assertEqual(len(card.find(lambda n: n.tag == "svg" and "map" in n.classes())), 1, "one map on the card")
-        got, alone = self.census(self.sofar["en"]), self.census(self.full["en"])
-        # the census is November's, as without a month so far, but for the visits: the map, the list of the countries'
-        # visits under it and the calendar are the month so far's, so its countries are the page views that pass the fold
-        self.assertEqual(got["Where"].pop("Website visitors by country")[:2], [("Egypt", "49%"), ("United States", "24%")])
-        self.assertEqual(alone["Where"].pop("Website visitors by country")[:2], [("Egypt", "43%"), ("United States", "21%")])
-        self.assertEqual(got, alone)
-        (census,) = self.sofar["en"].find(lambda n: "census" in n.classes() and "census-visits" not in n.classes())
-        self.assertFalse(census.find(lambda n: "map" in n.classes() or "chart-box" in n.classes()),
-                         "its map and calendar are the month so far's")
+        # the census is November's, the same with a month so far and without one
+        got = self.census(self.sofar["en"])
+        self.assertEqual(got["Where"]["Website visitors by country"][:2], [("Egypt", "49%"), ("United States", "24%")])
+        self.assertEqual(got, self.census(self.full["en"]))
         self.assertEqual(list(self.cards(self.sofar["en"])), ["downloads", "releases", "platforms", "views", "stars", "counts"])
         # once a week of the month has ended, its runs come too: those of the weeks that ended by its last day
         data = json.loads(json.dumps(fixture.USAGE_SO_FAR))
@@ -1856,10 +2046,10 @@ class NumbersTest(unittest.TestCase):
         sf["website"].update({"page_views": 1, "visitors": 1, "countries": {"count": 1}, "downloads": {"clicks": 1}})
         sections, _ = self.build("singular", stats=self.stats, usage=fixture.write_usage(self.dir / "singular.json", data))
         stats = lambda lang: self.cards(sections[lang])["counts"]["stats"]  # noqa: E731
-        self.assertEqual(stats("en")[8:], [("1", "install ran Sedjem"), ("1", "country"), ("1", "transcriptions in the weeks reported so far"),
+        self.assertEqual(stats("en")[8:16], [("1", "install ran Sedjem"), ("1", "country"), ("1", "transcriptions in the weeks reported so far"),
                                            ("1.0", "hours of audio in the weeks reported so far"),
                                            ("1", "page view"), ("1", "visitor"), ("1", "country"), ("1", "download click")])
-        self.assertEqual(stats("ar")[8:], [("1", "نسخة من Sedjem اشتغلت"), ("1", "دولة"), ("1", "نصوص اتعملت في الأسابيع اللي اتبلّغ عنها لحد دلوقتي"),
+        self.assertEqual(stats("ar")[8:16], [("1", "نسخة من Sedjem اشتغلت"), ("1", "دولة"), ("1", "نصوص اتعملت في الأسابيع اللي اتبلّغ عنها لحد دلوقتي"),
                                            ("1.0", "ساعات صوت في الأسابيع اللي اتبلّغ عنها لحد دلوقتي"),
                                            ("1", "مشاهدة صفحة"), ("1", "زائر"), ("1", "دولة"), ("1", "ضغطة على التحميل")])
         self.assertEqual([label for _, label in stats("en")[:8]], ["installs ran Sedjem", "countries", "transcriptions", "hours of audio",
@@ -1873,7 +2063,7 @@ class NumbersTest(unittest.TestCase):
         """"Visits each day" counts the website's visits (the totals' days) as a calendar heatmap: a cell shows its day
         number and its count, tinted by its share of the busiest day, the days after the period's last day are empty
         outlines, and the table for screen readers has every day's count; the legend is two swatches, fewer to more;
-        a month so far shows the days to its last."""
+        it is the calendar of the newest period alone, and a month so far shows the days to its last."""
         per = {int(d[8:]): n for d, n in fixture.VISITS["days"].items()}
         for lang, section in self.full.items():
             (box,) = section.find(lambda n: "chart-box" in n.classes())
@@ -1909,12 +2099,12 @@ class NumbersTest(unittest.TestCase):
             self.assertTrue(self.census(sections["en"]), "the rest of the census stays")
 
     def test_the_world_map_shades_the_countries_by_their_visits(self):
-        """The Where group draws the world once, across the card: the land in a quiet grey and each country with a visit
+        """The visits' block draws the world once, across the card: the land in a quiet grey and each country with a visit
         in the brand's teal, one of five steps by its visits against the largest, unfolded (a country with one visit is
         shaded), a code the map doesn't have ignored; each shaded country has its tooltip data (name, visits, share);
         the legend is the word, the lowest count, the ramp as the map draws it and the highest; the list of countries
         sits under the map; the map is hidden from screen readers and carries a table; and the Arabic page has the very
-        same map, not mirrored. Without visits the countries that pass the fold are shaded by their page views."""
+        same map, not mirrored. Without visits there is no map: page views are never drawn on one."""
         asset = json.loads((ROOT / "site" / "worldmap.json").read_text(encoding="utf-8"))
         outlines = asset["countries"]
         visits = {"EG": 6, "FR": 1, "SA": 2, "US": 3}  # XX is a code the map doesn't have; "other" has no country
@@ -1922,7 +2112,7 @@ class NumbersTest(unittest.TestCase):
         for lang, section in self.full.items():
             (svg,) = section.find(lambda n: n.tag == "svg" and "map" in n.classes())
             self.assertEqual((svg.attrs["viewbox"], svg.attrs["aria-hidden"], svg.attrs["focusable"]), (asset["viewBox"], "true", "false"))
-            self.assertTrue(svg.inside(lambda n: "group-where" in n.classes()))
+            self.assertTrue(svg.inside(lambda n: "group-visits" in n.classes()))
             (lit,) = svg.find(lambda n: n.tag == "g" and "lit" in n.classes())
             (land,) = svg.find(lambda n: n.tag == "g" and "land" in n.classes())
             lit_paths = [p for p in lit.children if not isinstance(p, str)]
@@ -1960,19 +2150,14 @@ class NumbersTest(unittest.TestCase):
                          [("1", "0.22"), ("2", "0.42"), ("3", "0.62"), ("4", "0.82"), ("5", "1")], "five steps of one hue, light to strong")
         self.assertEqual([build.step_of(n, 6) for n in (1, 2, 3, 4, 5, 6)], [1, 2, 3, 4, 5, 5])
         self.assertEqual([build.step_of(1, 1), build.step_of(7, 0)], [5, 1])
-        # without visits the countries that pass the fold are shaded by their page views (one with 2 isn't), and a one-group list has no map
+        # without visits there is no map and no block of visits: the census lists the month's page views, folded, and
+        # never draws them on a map
         data = json.loads(json.dumps(fixture.USAGE))
         del data["website"]["2026-11"]["visits"]
         data["website"]["2026-11"]["countries"]["page_views"] = {"EG": 5, "US": 2, "ZZ": 1, "other": 3}
         sections, _ = self.build("map-fold", stats=self.stats, usage=fixture.write_usage(self.dir / "map-fold.json", data))
-        (lit,) = sections["en"].find(lambda n: n.tag == "g" and "lit" in n.classes())
-        (path,) = [p for p in lit.children if not isinstance(p, str)]
-        self.assertEqual((path.attrs["d"], path.attrs["data-tip-b"]), (outlines["EG"], "5 page views · 45%"))
-        self.assertEqual(squash(sections["en"].find(lambda n: "ramp-key" in n.classes())[0].text()), "Page views 5 5")
+        self.assertFalse(sections["en"].find(lambda n: {"map", "ramp-key", "census-visits"} & set(n.classes())))
         self.assertEqual(self.census(sections["en"])["Where"]["Website visitors by country"][:2], [("Egypt", "45%"), ("Other", "55%")])
-        data["website"]["2026-11"]["countries"]["page_views"] = {"EG": 5}
-        sections, _ = self.build("map-one", stats=self.stats, usage=fixture.write_usage(self.dir / "map-one.json", data))
-        self.assertFalse(sections["en"].find(lambda n: "map" in n.classes()))
         # the legend's range is the shaded countries' alone: "other" and a code without an outline (BH) aren't drawn
         self.assertNotIn("BH", outlines)
         data = json.loads(json.dumps(fixture.USAGE))
@@ -1980,13 +2165,15 @@ class NumbersTest(unittest.TestCase):
                                                 "days": {"2026-11-01": 95}}
         sections, _ = self.build("map-range", stats=self.stats, usage=fixture.write_usage(self.dir / "map-range.json", data))
         self.assertEqual(squash(sections["en"].find(lambda n: "ramp-key" in n.classes())[0].text()), "Visits 2 3")
-        # with visits, the map and its list stay even when the page views' countries fold into one group
+        # the map and its list don't depend on the month's page views: they stay when those fold into one group, which
+        # the census then leaves out
         data["website"]["2026-11"]["countries"]["page_views"] = {"EG": 5}
         data["website"]["2026-11"]["visits"] = {"total": 4, "countries": {"EG": 3, "FR": 1}, "days": {"2026-11-01": 4}}
         sections, _ = self.build("map-visits", stats=self.stats, usage=fixture.write_usage(self.dir / "map-visits.json", data))
         (lit,) = sections["en"].find(lambda n: n.tag == "g" and "lit" in n.classes())
         self.assertEqual(len([p for p in lit.children if not isinstance(p, str)]), 2)
-        self.assertEqual(self.census(sections["en"])["Where"]["Website visitors by country"], [("Egypt", "75%"), ("France", "25%")])
+        self.assertEqual(self.visits(sections["en"])["countries"], [("Egypt", "3", "75%"), ("France", "1", "25%")])
+        self.assertNotIn("Website visitors by country", self.census(sections["en"])["Where"])
 
     def test_the_map_stays_within_its_budget_and_needs_its_file(self):
         """The map adds at most about 80 kB to a page; the asset is the one the generator writes (no Antarctica, codes
@@ -2011,7 +2198,8 @@ class NumbersTest(unittest.TestCase):
                 sections, log = self.build(f"map-{name}", stats=self.stats, usage=self.usage)
             self.assertFalse(sections["en"].find(lambda n: "map" in n.classes()), name)
             self.assertIn("the map is left out", log)
-            self.assertIn("Website visitors by country", self.census(sections["en"])["Where"], "the list stays")
+            self.assertEqual([name for name, *_ in self.visits(sections["en"])["countries"]],
+                             ["Egypt", "United States", "Saudi Arabia", "France", "XX", "Other"], "the list stays")
             self.assertFalse(sections["en"].find(lambda n: "map-row" in n.classes()))
 
     def test_the_generator_makes_the_assets_paths_from_natural_earths_data(self):
@@ -2068,6 +2256,10 @@ class NumbersTest(unittest.TestCase):
                 if "chart-box" in crowd.classes():
                     cells = crowd.find(lambda n: "cell" in n.classes() and "data-tip-a" in n.attrs)
                     self.assertEqual([c.attrs["data-tip-b"].split()[0] for c in cells], [r[1] for r in rows], (lang, title))
+                    continue
+                if "crowd-months" in crowd.classes():  # a month's row says its visits, as a day of the calendar does
+                    self.assertEqual([(i.attrs["data-tip-a"], i.attrs["data-tip-b"].split()[0]) for i in items],
+                                     [(r[0], r[1]) for r in rows], (lang, title))
                     continue
                 self.assertEqual([(i.attrs["data-tip-a"], i.attrs["data-tip-b"]) for i in items],
                                  [(r[0], f"{r[1]} · {r[2]}") for r in rows], (lang, title))
