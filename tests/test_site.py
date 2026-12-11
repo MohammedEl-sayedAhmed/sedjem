@@ -1901,6 +1901,35 @@ class NumbersTest(unittest.TestCase):
         self.assertEqual(ar["فين"]["النسخ حسب الدولة"][0], ("مصر", "53%"))
         self.assertEqual(ar["على أنهي أجهزة"]["الرام"][0][0], "8–16 جيجا")
 
+    def test_a_share_under_1_per_cent_reads_the_same_way_on_both_pages(self):
+        """A share under half of one per cent reads "<1%" on both pages (issue #193). The HTML has it escaped, so no
+        page has a raw "<" in its text. On the Arabic page it is one left-to-right run between Unicode isolates
+        wherever it shows: the lists, the bar's legend, the tables and the tooltips' plain text, so that the "<" is not
+        drawn mirrored after the "1%". The English page has it as it was. In the made-up numbers, the memory "over 32
+        GB" (4 of 1,204) and the previews (7 of the downloads) are such shares."""
+        raw = re.compile(r".{0,30}<(?![A-Za-z/!]).{0,10}")
+        for name in ("index.html", "ar/index.html", "404.html"):
+            self.assertEqual(raw.findall((self.dir / "full" / name).read_text(encoding="utf-8")), [], name)
+        ltr = "\u2066<1%\u2069"
+        memory = {"en": self.census(self.full["en"])["Computers"]["Memory"][-1],
+                  "ar": self.census(self.full["ar"])["على أنهي أجهزة"]["الرام"][-1]}
+        self.assertEqual(memory, {"en": ("over 32 GB", "<1%"), "ar": ("أكتر من 32 جيجا", ltr)})
+        for lang, section in self.full.items():
+            found = {}
+            for node in section.iter():
+                for text in [c for c in node.children if isinstance(c, str)]:
+                    if "<1%" in text:
+                        found.setdefault(node.tag if node.tag == "td" else node.classes()[0], []).append(text)
+                if "<1%" in node.attrs.get("data-tip-b", ""):
+                    found.setdefault("tooltip", []).append(node.attrs["data-tip-b"])
+            self.assertEqual(sorted(found), ["quiet-share", "share", "td", "tooltip"], lang)
+            for where, texts in found.items():
+                for text in texts:
+                    if lang == "ar":
+                        self.assertEqual(text.count("<1%"), text.count(ltr), (where, text))
+                    else:
+                        self.assertNotRegex(text, "[\u2066-\u2069]", (where, text))
+
     def test_one_part_of_a_picture_is_teal_and_the_others_grey(self):
         """Every bar, list and row of glyphs has one teal part (the one the picture is about, the largest of a
         breakdown) and the others in greys, "other" and the previews in the lightest; the dots, ticks, ears and the

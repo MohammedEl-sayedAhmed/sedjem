@@ -870,6 +870,41 @@ class SiteInBrowserTest(unittest.TestCase):
                             self.assertEqual(len({card["beside"] for card in row}), 1)
                         self.assertEqual(page.errors, [])
 
+    def test_a_share_under_1_per_cent_reads_left_to_right(self):
+        """A share under 1% reads "<1%" on screen on both pages, as drawn: its characters from left to right are "<",
+        "1" and "%", in the lists, the bar's legend and the tooltip of a list's row. On the Arabic page, without a
+        direction of its own, it was drawn as "1%>" (issue #193)."""
+        order = """(el) => { const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+              const at = node.data.indexOf("<");
+              if (at < 0) continue;
+              const range = document.createRange(), seen = [];
+              for (let i = at; i < at + 3; i++) {
+                range.setStart(node, i); range.setEnd(node, i + 1);
+                const b = range.getBoundingClientRect();
+                seen.push([b.left + b.width / 2, node.data[i]]);
+              }
+              return seen.sort((a, b) => a[0] - b[0]).map((x) => x[1]).join("");
+            }
+            return null; }"""
+        for path in PAGES:
+            with self.subTest(path):
+                page = self.open(path, 1440)
+                shares = page.locator("section[aria-labelledby='numbers'] :is(.quiet-share, .glyph-share, .legend .share)",
+                                      has_text="<1%")
+                self.assertGreaterEqual(shares.count(), 2, "the made-up memory over 32 GB and the previews")
+                for i in range(shares.count()):
+                    share = shares.nth(i)
+                    share.scroll_into_view_if_needed()
+                    self.assertEqual(share.evaluate(order), "<1%", share.evaluate("e => e.closest('[data-tip-a], li').outerHTML"))
+                row = page.locator(".quiet-row", has=page.locator(".quiet-share", has_text="<1%")).first
+                row.scroll_into_view_if_needed()
+                row.hover()
+                tip = page.locator(".tipbox span")
+                self.assertIn("<1%", tip.text_content())
+                self.assertEqual(tip.evaluate(order), "<1%", tip.text_content())
+                self.assertEqual(page.errors, [])
+
     def test_a_chart_tells_its_points_on_hover_and_from_the_keyboard(self):
         """With scripts, a pointer over a small line shows the nearest day's value and date, the same as its table's
         row, with a hairline at the day; on the Arabic page, where time runs from the right, the nearest day is the one
