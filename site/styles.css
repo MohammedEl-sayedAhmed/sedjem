@@ -643,8 +643,9 @@ html[dir="rtl"] .tag.start { translate: 0 -100%; }
 .stack .kpi-figure data { font-size: var(--fs-figure); }
 
 /* the anonymous counts: the newest month and the month so far side by side, each with its numbers and the website's in
-   one line; under them the census, thin bars in four groups; before the first month, a calm hatched card with the
-   line that says when they come */
+   one line, and across the card under them the website's numbers of all time; then the website's visits of all time
+   (the map with its list, and side by side the months and the newest period's calendar) and the census in four
+   groups; before the first month, a calm hatched card with the line that says when they come */
 .periods { display: grid; gap: 24px; }
 .period { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .period h4, .census-title { margin: 0; color: var(--text); font-weight: 600; }
@@ -654,6 +655,7 @@ html[dir="rtl"] .tag.start { translate: 0 -100%; }
 .website { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
 .website h4 { flex-basis: 100%; margin: 0; color: var(--muted); font-weight: 500; }
 .website .stat { flex-direction: row; align-items: baseline; gap: 6px; }
+.all-time { grid-column: 1 / -1; padding-top: 16px; border-top: 1px solid var(--line); }
 .census { display: grid; gap: 20px; padding-top: 24px; border-top: 1px solid var(--line); }
 .groups { display: grid; gap: 32px; }
 .group { display: grid; gap: 20px; align-content: start; min-width: 0; }
@@ -664,7 +666,7 @@ html[dir="rtl"] .tag.start { translate: 0 -100%; }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 /* the census's forms, each quiet and each with one teal accent: a list of names and shares in mono with a hairline under
    each row as long as its share, the devices as line glyphs in the text colour, one small ring, a row of the brand's
-   ears, and a calendar of the month's page views */
+   ears, and a calendar of a month's visits */
 .quiet { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; font-size: var(--fs-small); line-height: var(--lh-small); }
 .quiet-row { break-inside: avoid; position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0 8px; }
 .quiet-name { min-width: 0; overflow-wrap: anywhere; }

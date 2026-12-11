@@ -1487,7 +1487,7 @@ class Totals(unittest.TestCase):
 
     def test_the_website_reads_what_the_script_writes(self):
         """The page's section of numbers (site/build.py monthly) reads back the newest month docs/usage.json has, with
-        the website's totals for the same month."""
+        the website's totals for the same month, and its visits and numbers of all time."""
         spec = importlib.util.spec_from_file_location("site_build", ROOT / "site" / "build.py")
         build = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(build)
@@ -1505,8 +1505,10 @@ class Totals(unittest.TestCase):
                                        "transcriptions": 17, "hours": 7.8, "model": "cohere"})
         self.assertEqual(read["website"], {"page_views": 16, "visitors": 8, "countries": 3, "clicks": 5})
         self.assertIsNone(read["so_far"])
-        self.assertEqual((read["census"]["month"], read["census"]["through"], read["census"]["visits"]["total"]), ("2026-11", None, 1),
+        self.assertEqual((read["census"]["month"], read["visits"]["total"], read["visits"]["months"]), ("2026-11", 1, [("2026-11", None, 1)]),
                          "the export's rows share one session, so one visit")
+        self.assertEqual(read["all_time"], {"since": "2026-11", "page_views": 16, "visitors": 8, "clicks": 5},
+                         "October has no website totals, so all time is November")
         self.assertEqual(dict(read["census"]["groups"])["where"][0], ("countries", [("EG", 4), ("SA", 3), ("other", 4)]))
         self.assertEqual(build.ENGINES, totals.ENGINES)
 
@@ -1705,7 +1707,8 @@ class Totals(unittest.TestCase):
 
     def test_the_site_reads_the_month_so_far_the_script_writes(self):
         """What --so-far writes is what the page's section reads: the month so far's headline numbers beside the newest
-        month, its visits (by country and by day) under them, and the census of the newest finished month."""
+        month, its visits added to the finished month's for all time (by country, by month, and its own by day), and
+        the census of the newest finished month."""
         spec = importlib.util.spec_from_file_location("site_build", ROOT / "site" / "build.py")
         build = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(build)
@@ -1719,13 +1722,16 @@ class Totals(unittest.TestCase):
             totals.main([*app, "--website", site, "--so-far", "--exported", "2026-12-04", "--root", str(root)])
         read = build.monthly(root / "docs" / "usage.json")
         self.assertEqual((read["app"]["month"], read["so_far"]["month"], read["so_far"]["through"]), ("2026-11", "2026-12", "2026-12-04"))
-        self.assertEqual((read["so_far"]["website"]["page_views"], read["census"]["month"], read["census"]["through"]),
-                         (1, "2026-11", None))
+        self.assertEqual((read["so_far"]["website"]["page_views"], read["census"]["month"]), (1, "2026-11"))
         self.assertEqual(read["so_far"]["app"], {"month": "2026-12", "weeks": 0, "last_week": "", "installs": 0, "countries": 0,
                                                  "transcriptions": 7, "hours": 0.0, "model": None},
                          "December's export has a week of December and no active install; no week has ended by the 4th")
-        self.assertEqual((read["visits"]["month"], read["visits"]["through"], read["visits"]["visits"]["total"]), ("2026-12", "2026-12-04", 1))
-        self.assertIsNone(read["census"]["visits"], "the map and the calendar are the month so far's")
+        self.assertEqual((read["visits"]["total"], read["visits"]["months"], read["visits"]["since"].isoformat()),
+                         (2, [("2026-11", None, 1), ("2026-12", "2026-12-04", 1)], "2026-11-01"), "November's visit and December's")
+        self.assertEqual((read["visits"]["newest"]["month"], [d.isoformat() for d, _ in read["visits"]["newest"]["days"]][-1]),
+                         ("2026-12", "2026-12-04"), "the calendar is the month so far's")
+        self.assertEqual((read["all_time"]["since"], read["all_time"]["page_views"]),
+                         ("2026-11", read["website"]["page_views"] + read["so_far"]["website"]["page_views"]))
         self.assertEqual(dict(read["census"]["groups"])["where"][0], ("countries", [("EG", 4), ("SA", 3), ("other", 4)]))
 
     def test_a_finished_month_with_a_full_copy_in_git_history(self):
@@ -1767,8 +1773,8 @@ class Totals(unittest.TestCase):
         self.assertIn("November 2026 has headline numbers only, for the reason given above.", " ".join(docs.split()))
         page = build.monthly(root / "docs" / "usage.json")
         self.assertEqual((page["app"]["installs"], page["app"]["model"], page["website"]["visitors"]), (11, None, 8))
-        self.assertEqual([key for _, shown in page["census"]["groups"] for key, _ in shown], ["wcountries"],
-                         "the map of the website's visits, and no breakdown")
+        self.assertEqual((page["census"]["groups"], page["visits"]["total"]), ([], 1),
+                         "no breakdown; the website's visits are drawn for all time")
 
         # 3 of each after the copy: every breakdown; and a month without a copy keeps them all
         copy = {"2026-11": {"through": "2026-11-09", "app": 8, "website": 5}}

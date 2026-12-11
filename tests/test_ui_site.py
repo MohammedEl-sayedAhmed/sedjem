@@ -750,7 +750,7 @@ class SiteInBrowserTest(unittest.TestCase):
             });
             const tops = Array.from(sec.querySelectorAll('.card')).map(c => [c.id, Math.round(c.getBoundingClientRect().top), Math.round(c.getBoundingClientRect().width)]);
             return {out, figures: sec.querySelectorAll('.card data').length, soon: sec.querySelectorAll('.soon').length, tops}; }"""
-        for base, figures, soon in ((self.base, 13, 0), (self.plain_base, 0, 1)):
+        for base, figures, soon in ((self.base, 16, 0), (self.plain_base, 0, 1)):
             for path in PAGES:
                 for width in (320, 390, 768, 1024, 1280, 1440):
                     for scripts in (True, False) if width in (390, 1440) else (True,):
@@ -780,6 +780,36 @@ class SiteInBrowserTest(unittest.TestCase):
                                 else:
                                     self.assertEqual(len(rows), 6)
                             self.assertEqual(page.errors, [])
+
+    def test_the_websites_numbers_of_all_time_take_their_places(self):
+        """In the counts' card the website's line of all time runs across the card under the periods, over a hairline.
+        In the block of visits the map with its list runs across the card too, and under it "Visits each month" and
+        "Visits each day" stand side by side from 700 px, the months on the start side (the right on the Arabic page),
+        and one under the other on a phone."""
+        places = """() => { const card = document.querySelector('#numbers-counts');
+            const box = s => { const b = card.querySelector(s).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+            return {periods: box('.periods'), period: box('.period'), all: box('.all-time'), group: box('.group-visits'),
+                    map: box('.crowd-map'), months: box('.crowd-months'), days: box('.chart-box'),
+                    line: getComputedStyle(card.querySelector('.all-time')).borderTopWidth}; }"""
+        for path in PAGES:
+            for width in (390, 768, 1280):
+                with self.subTest(path, width=width):
+                    page = self.open(path, width)
+                    page.locator("#numbers-counts").scroll_into_view_if_needed()
+                    page.evaluate("document.fonts.ready.then(() => true)")
+                    at = page.evaluate(places)
+                    self.assertEqual((at["all"][0], at["all"][2], at["line"]), (at["periods"][0], at["periods"][2], "1px"))
+                    self.assertGreaterEqual(at["all"][1], at["period"][3], "under the periods")
+                    self.assertEqual((at["map"][0], at["map"][2]), (at["group"][0], at["group"][2]), "the map across the card")
+                    self.assertGreaterEqual(at["months"][1], at["map"][3])
+                    if width >= 700:
+                        self.assertEqual(at["months"][1], at["days"][1], "side by side")
+                        first, second = (at["days"], at["months"]) if path == "/ar/" else (at["months"], at["days"])
+                        self.assertLessEqual(first[2], second[0], "the months on the start side")
+                    else:
+                        self.assertGreaterEqual(at["days"][1], at["months"][3], "one under the other")
+                        self.assertEqual((at["months"][0], at["months"][2]), (at["group"][0], at["group"][2]))
+                    self.assertEqual(page.errors, [])
 
     def test_the_benchmarks_fit_and_their_bars_start_at_zero(self):
         """The benchmarks from 320 to 1440 px on both pages, light and dark: nothing reaches past its card or the column
