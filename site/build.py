@@ -914,9 +914,18 @@ def roles(rows, lead=None):
     return [("is-lead" if k == lead else "is-rest" if k in REST else f"is-g{min(next(steps), 3)}") for k, *_ in rows]
 
 
+UNDER_ONE = "&lt;1%"  # the share of a part under half of one per cent, as HTML
+
+
 def share_of(n, total):
-    """A part's share of its whole in per cent, "<1%" for a part under half of one."""
-    return f"{round(n / total * 100)}%" if n / total >= 0.005 else "<1%"
+    """A part's share of its whole in per cent, as HTML: "<1%", escaped, for a part under half of one."""
+    return f"{round(n / total * 100)}%" if n / total >= 0.005 else UNDER_ONE
+
+
+def ltr_shares(text, lang):
+    """On the Arabic page, each "<1%" kept one left-to-right run between Unicode isolates, in the text and in the
+    tooltips' plain text alike, so that the "<" stays before the 1 and isn't drawn mirrored; the other page as it is."""
+    return text.replace(UNDER_ONE, f"\u2066{UNDER_ONE}\u2069") if lang == "ar" else text
 
 
 def bare(text):
@@ -1339,7 +1348,7 @@ def numbers(words, lang, gh, totals):
         caption.append(say("caption_counts", method=METHOD))
     if not cards:
         return ""
-    return "\n".join([
+    return ltr_shares("\n".join([
         '  <section class="sec numbers" aria-labelledby="numbers">',
         '    <div class="wrap sec-grid">',
         '      <div class="claim">',
@@ -1351,7 +1360,7 @@ def numbers(words, lang, gh, totals):
         "      </div>",
         f'      <p class="numbers-source">{" ".join(caption)}</p>',
         "    </div>",
-        "  </section>"])
+        "  </section>"]), lang)
 
 
 # ---- the benchmarks: the same figure cards, each over bars to compare, from the numbers of the docs' charts --------
