@@ -1,6 +1,6 @@
 # Sedjem statistics
 
-Updated on 2026-12-16 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-10-05.
+Updated on 2026-12-17 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-10-05.
 
 <a href="charts/activity-light.svg#gh-light-mode-only"><img src="charts/activity-light.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
 <a href="charts/activity-dark.svg#gh-dark-mode-only"><img src="charts/activity-dark.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
@@ -9,63 +9,61 @@ Updated on 2026-12-16 by the Repository stats workflow on main (`.github/workflo
 
 | | |
 |---|---|
-| Downloads of the app, all releases | 324 |
-| Clones since 2026-10-05 | 6,840 (1,546 unique per day, added up) |
-| Page views since 2026-10-05 | 1,074 (255 unique per day, added up) |
+| Downloads of the app, all releases | 361 |
+| Clones since 2026-10-05 | 6,860 (1,558 unique per day, added up) |
+| Page views since 2026-10-05 | 1,081 (260 unique per day, added up) |
 | Stars, forks, watchers | 11, 1, 0 |
 
 ## Downloads by release
 
 | Release | File | Downloads |
 |---|---|---|
-| v0.3.9-preview.20261212 | Sedjem-0.3.9-preview.20261212-linux-x64.tar.gz | 1 |
-| v0.3.9-preview.20261212 | Sedjem-0.3.9-preview.20261212-setup.exe | 2 |
-| v0.3.9-preview.20261212 | SHA256SUMS.txt | 2 |
-| v0.3.9-preview.20261210 | Sedjem-0.3.9-preview.20261210-linux-x64.tar.gz | 1 |
-| v0.3.9-preview.20261210 | Sedjem-0.3.9-preview.20261210-setup.exe | 1 |
-| v0.3.9-preview.20261210 | SHA256SUMS.txt | 1 |
-| v0.3.8 | Sedjem-0.3.8-linux-x64.tar.gz | 4 |
-| v0.3.8 | Sedjem-0.3.8-setup.exe | 23 |
-| v0.3.8 | SHA256SUMS.txt | 8 |
-| v0.3.8-preview.20261209 | Sedjem-0.3.8-preview.20261209-linux-x64.tar.gz | 1 |
-| v0.3.8-preview.20261209 | Sedjem-0.3.8-preview.20261209-setup.exe | 1 |
-| v0.3.8-preview.20261209 | SHA256SUMS.txt | 1 |
-| v0.3.7 | Sedjem-0.3.7-linux-x64.tar.gz | 7 |
-| v0.3.7 | Sedjem-0.3.7-setup.exe | 35 |
-| v0.3.7 | SHA256SUMS.txt | 15 |
-| v0.3.6 | Sedjem-0.3.6-linux-x64.tar.gz | 6 |
-| v0.3.6 | Sedjem-0.3.6-setup.exe | 14 |
-| v0.3.6 | SHA256SUMS.txt | 11 |
-| v0.3.5 | Sedjem-0.3.5-linux-x64.tar.gz | 6 |
-| v0.3.5 | Sedjem-0.3.5-setup.exe | 32 |
-| v0.3.5 | SHA256SUMS.txt | 25 |
-| v0.3.4 | Sedjem-0.3.4-linux-x64.tar.gz | 7 |
-| v0.3.4 | Sedjem-0.3.4-setup.exe | 14 |
-| v0.3.4 | SHA256SUMS.txt | 9 |
-| v0.3.3 | Sedjem-0.3.3-linux-x64.tar.gz | 1 |
-| v0.3.3 | Sedjem-0.3.3-setup.exe | 20 |
-| v0.3.3 | SHA256SUMS.txt | 15 |
-| v0.3.2 | Sedjem-0.3.2-linux-x64.tar.gz | 6 |
-| v0.3.2 | Sedjem-0.3.2-setup.exe | 20 |
-| v0.3.2 | SHA256SUMS.txt | 1 |
-| v0.3.1 | Sedjem-0.3.1-linux-x64.tar.gz | 2 |
-| v0.3.1 | Sedjem-0.3.1-setup.exe | 52 |
-| v0.3.1 | SHA256SUMS.txt | 2 |
-| v0.3.0 | Sedjem-0.3.0-linux-x64.tar.gz | 1 |
-| v0.3.0 | Sedjem-0.3.0-setup.exe | 2 |
-| v0.3.0 | SHA256SUMS.txt | 2 |
-| v0.2.0 | Sedjem-0.2.0-linux-x64.tar.gz | 1 |
-| v0.2.0 | Sedjem-0.2.0-setup.exe | 8 |
-| v0.2.0 | SHA256SUMS.txt | 1 |
-| v0.1.0 | Sedjem-0.1.0-linux-x64.tar.gz | 4 |
-| v0.1.0 | Sedjem-0.1.0-setup.exe | 14 |
-| v0.1.0 | SHA256SUMS.txt | 2 |
-| 16 deleted releases | the app's files | 38 |
+| v0.3.9-preview.20261212 | Sedjem-0.3.9-preview.20261212-linux-x64.tar.gz | 2 |
+| v0.3.9-preview.20261212 | Sedjem-0.3.9-preview.20261212-setup.exe | 3 |
+| v0.3.9-preview.20261212 | SHA256SUMS.txt | 3 |
+| v0.3.9-preview.20261210 | Sedjem-0.3.9-preview.20261210-linux-x64.tar.gz | 2 |
+| v0.3.9-preview.20261210 | Sedjem-0.3.9-preview.20261210-setup.exe | 2 |
+| v0.3.9-preview.20261210 | SHA256SUMS.txt | 2 |
+| v0.3.8 | Sedjem-0.3.8-linux-x64.tar.gz | 5 |
+| v0.3.8 | Sedjem-0.3.8-setup.exe | 25 |
+| v0.3.8 | SHA256SUMS.txt | 9 |
+| v0.3.7 | Sedjem-0.3.7-linux-x64.tar.gz | 8 |
+| v0.3.7 | Sedjem-0.3.7-setup.exe | 36 |
+| v0.3.7 | SHA256SUMS.txt | 16 |
+| v0.3.6 | Sedjem-0.3.6-linux-x64.tar.gz | 7 |
+| v0.3.6 | Sedjem-0.3.6-setup.exe | 15 |
+| v0.3.6 | SHA256SUMS.txt | 12 |
+| v0.3.5 | Sedjem-0.3.5-linux-x64.tar.gz | 7 |
+| v0.3.5 | Sedjem-0.3.5-setup.exe | 33 |
+| v0.3.5 | SHA256SUMS.txt | 26 |
+| v0.3.4 | Sedjem-0.3.4-linux-x64.tar.gz | 8 |
+| v0.3.4 | Sedjem-0.3.4-setup.exe | 15 |
+| v0.3.4 | SHA256SUMS.txt | 10 |
+| v0.3.3 | Sedjem-0.3.3-linux-x64.tar.gz | 2 |
+| v0.3.3 | Sedjem-0.3.3-setup.exe | 21 |
+| v0.3.3 | SHA256SUMS.txt | 16 |
+| v0.3.2 | Sedjem-0.3.2-linux-x64.tar.gz | 7 |
+| v0.3.2 | Sedjem-0.3.2-setup.exe | 21 |
+| v0.3.2 | SHA256SUMS.txt | 2 |
+| v0.3.1 | Sedjem-0.3.1-linux-x64.tar.gz | 3 |
+| v0.3.1 | Sedjem-0.3.1-setup.exe | 63 |
+| v0.3.1 | SHA256SUMS.txt | 3 |
+| v0.3.0 | Sedjem-0.3.0-linux-x64.tar.gz | 2 |
+| v0.3.0 | Sedjem-0.3.0-setup.exe | 3 |
+| v0.3.0 | SHA256SUMS.txt | 3 |
+| v0.2.0 | Sedjem-0.2.0-linux-x64.tar.gz | 2 |
+| v0.2.0 | Sedjem-0.2.0-setup.exe | 9 |
+| v0.2.0 | SHA256SUMS.txt | 2 |
+| v0.1.0 | Sedjem-0.1.0-linux-x64.tar.gz | 5 |
+| v0.1.0 | Sedjem-0.1.0-setup.exe | 15 |
+| v0.1.0 | SHA256SUMS.txt | 3 |
+| 17 deleted releases | the app's files | 40 |
 
 ## Last 30 days
 
 | Day | Clones | Unique cloners | Views | Unique visitors |
 |---|---|---|---|---|
+| 2026-12-16 | 20 | 12 | 7 | 5 |
 | 2026-12-15 | 32 | 25 | 5 | 3 |
 | 2026-12-14 | 52 | 10 | 7 | 4 |
 | 2026-12-13 | 4 | 3 | 10 | 3 |
@@ -95,18 +93,16 @@ Updated on 2026-12-16 by the Repository stats workflow on main (`.github/workflo
 | 2026-11-19 | 347 | 78 | 7 | 2 |
 | 2026-11-18 | 369 | 50 | 29 | 1 |
 | 2026-11-17 | 70 | 6 | 4 | 4 |
-| 2026-11-16 | 38 | 8 | 8 | 4 |
 
-## Where visitors came from (the 14 days to 2026-12-16)
+## Where visitors came from (the 14 days to 2026-12-17)
 
 | Site | Views | Unique visitors |
 |---|---|---|
-| Google | 19 | 14 |
-| github.com | 19 | 7 |
+| Google | 19 | 15 |
+| github.com | 16 | 7 |
 | chatgpt.com | 4 | 3 |
-| mohammedel-sayedahmed.github.io | 3 | 3 |
+| mohammedel-sayedahmed.github.io | 2 | 2 |
 | Bing | 1 | 1 |
-| linkedin.com | 1 | 1 |
 
 ## Reading the numbers
 
