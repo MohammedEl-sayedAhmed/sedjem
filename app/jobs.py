@@ -295,10 +295,14 @@ class Runner:
             threading.Thread(target=self.loop, args=(name, fn), daemon=True, name=f"sedjem-{name}").start()
 
     # ---- queueing -----------------------------------------------------------------------------
+    @staticmethod
+    def downloaded(folder):
+        """Whether a YouTube or Drive job's file is there, as it was downloaded or already prepared."""
+        return any((folder / n).exists() for n in ("audio.flac", "video.mp4")) or source_file(folder) is not None
+
     def submit(self, jid):
         job, folder = self.store.get(jid), self.store.dir(jid)
-        if job and job.get("source_url") and not any((folder / n).exists() for n in ("audio.flac", "video.mp4")) \
-                and source_file(folder) is None:  # a YouTube or Drive job not downloaded yet
+        if job and job.get("source_url") and not self.downloaded(folder):  # a YouTube or Drive job
             self.store.update(jid, status="preparing", stage="waiting-download", error=None)
             self.queues["download"].put(jid)
             return
@@ -344,9 +348,14 @@ class Runner:
         however the work ends, so a count that a restart finds is of the times the app died in it. A job with a count is
         read alone: if the app dies again, it was this job and not the one next to it. Without the count on disk, the
         work doesn't start."""
-        tries = (self.store.get(jid) or {}).get(field) or 0
+        tries = 0
+
+        def ready():  # (the count is read each time: Try again may have taken it out meanwhile)
+            nonlocal tries
+            tries = (self.store.get(jid) or {}).get(field) or 0
+            return not self.closing and not (self.busy if tries else any(self.busy.values()))
         with self.turn:
-            self.turn.wait_for(lambda: not self.closing and not (self.busy if tries else any(self.busy.values())))
+            self.turn.wait_for(ready)
             if self.store.update(jid, **{field: tries + 1}) is None:
                 raise engines.EngineError("the job could not be read")
             self.busy[jid, field] = tries
@@ -364,7 +373,8 @@ class Runner:
         with self.turn:
             self.closing = True
             for (jid, field), tries in self.busy.items():
-                self.store.update(jid, **{field: tries or None})
+                with contextlib.suppress(OSError):  # a full disk must not keep the models below running
+                    self.store.update(jid, **{field: tries or None})
         for jid, proc in list(self.procs.items()):
             self.cancelled.add(jid)
             engines.stop(proc)
@@ -410,6 +420,8 @@ class Runner:
         job = self.store.get(jid)
         if not job or job["status"] == "cancelled" or jid in self.cancelled:
             return
+        if job["status"] != "preparing" or self.downloaded(self.store.dir(jid)):  # twice in the queue (see read)
+            return
         self.store.update(jid, status="preparing", stage="downloading", done=0, total=None, error=None)
         last = [0.0]
 
@@ -446,6 +458,8 @@ class Runner:
         if not job or job["status"] == "cancelled" or jid in self.cancelled:
             if job and job.get("served"):  # another computer's recording isn't kept for a job that won't run
                 self.drop_upload(job, self.source(job, self.store.dir(jid)))
+            return
+        if job["status"] != "preparing":  # cancelled while it waited and tried again, it is in the queue twice
             return
         folder = self.store.dir(jid)
         audio, movie = folder / "audio.flac", folder / video.NAME

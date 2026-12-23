@@ -249,6 +249,46 @@ class Tries(InAFolder):
                     time.sleep(0.2)
                 self.assertFalse(self.store.get(waiting).get("prepare_tries"), "nothing more is started")
 
+    def test_the_models_are_stopped_when_the_count_cannot_be_written(self):
+        jid, reading, go = self.add(self.tone("fine.wav")), threading.Event(), threading.Event()
+        self.addCleanup(go.set)
+        with mock.patch.object(jobs, "convert", lambda *a: (reading.set(), go.wait(30))):
+            runner = self.runner()
+            runner.submit(jid)
+            self.assertTrue(reading.wait(20))
+            runner.procs["another"] = "its process"
+            with mock.patch.object(jobs, "write_json", side_effect=OSError("disk full")), \
+                    mock.patch.object(engines, "stop") as stop:
+                runner.shutdown()
+            runner.procs.clear()
+            stop.assert_called_once_with("its process")
+
+    def test_try_again_while_it_waits_takes_its_count_out(self):
+        first, again = self.add(self.tone("fine.wav")), self.add(self.tone("fine.wav"), prepare_tries=1)
+        runner, reading, go = self.runner(), threading.Event(), threading.Event()
+        self.addCleanup(go.set)
+
+        def read_first():
+            with runner.reading(first, "prepare_tries"):
+                reading.set()
+                go.wait(20)
+        seen = []
+
+        def read_again():
+            with runner.reading(again, "prepare_tries"):
+                seen.append(self.store.get(again)["prepare_tries"])
+        threads = [threading.Thread(target=f, daemon=True) for f in (read_first, read_again)]
+        threads[0].start()
+        self.assertTrue(reading.wait(20))
+        threads[1].start()
+        time.sleep(0.2)
+        self.assertEqual(seen, [], "it waits to be read alone")
+        self.store.update(again, prepare_tries=None)
+        go.set()
+        for t in threads:
+            t.join(20)
+        self.assertEqual(seen, [1], "not 2: the old try doesn't come back")
+
     def test_a_start_that_finds_its_port_taken_is_not_a_crash(self):
         jid, go = self.add(self.tone("fine.wav")), threading.Event()
         self.addCleanup(go.set)
@@ -338,6 +378,60 @@ class ByHand(InAFolder):
                 time.sleep(0.02)
         job = self.store.get(jid)
         self.assertEqual((job["status"], job["error"], seen), ("done", None, [1]))
+
+    def finished(self, *ids):
+        end = time.time() + 20
+        while time.time() < end and any(self.store.get(i)["status"] in jobs.ACTIVE for i in ids):
+            time.sleep(0.02)
+
+    def test_cancelled_while_it_waits_and_tried_again_it_runs_once(self):
+        ids = [self.add(self.tone(f"{n}.wav"), upload=True) for n in ("first", "second", "third")]
+        gates, real, runner = {i: threading.Event() for i in ids}, jobs.convert, self.app.runner
+        for g in gates.values():
+            self.addCleanup(g.set)
+
+        def convert(source, dest, *rest):
+            gates[source.parent.name].wait(20)
+            real(source, dest, *rest)
+        with mock.patch.object(jobs, "convert", convert), \
+                mock.patch.object(engines, "run_hosted", return_value={"lines": []}) as hosted:
+            for i in ids:
+                runner.submit(i)
+            runner.cancel(ids[1])
+            self.assertEqual(self.again(ids[1], model="elevenlabs", confirm_upload=True)[0], 201)
+            gates[ids[0]].set()
+            gates[ids[1]].set()
+            self.finished(*ids[:2])
+            self.assertEqual(self.store.get(ids[1])["status"], "done")
+            gates[ids[2]].set()
+            self.finished(*ids)
+            time.sleep(0.3)  # (a second run would start here, from the second place in the queue)
+            self.finished(*ids)
+        self.assertEqual([self.store.get(i)["status"] for i in ids], ["done"] * 3)
+        self.assertEqual(hosted.call_count, 3, "one run for each recording")
+
+    def test_a_download_cancelled_while_it_waits_and_tried_again_is_downloaded_once(self):
+        link = {"source_url": "https://www.youtube.com/watch?v=jNQXAC9IVRw", "youtube_id": "jNQXAC9IVRw"}
+        ids, go, seen = [self.add(**link) for _ in range(2)], threading.Event(), []
+        self.addCleanup(go.set)
+
+        def download(cfg, job, folder, on_progress, cancelled, joining):
+            seen.append(job["id"])
+            go.wait(20)
+            shutil.copy(self.home / "fine.wav", folder / "source.wav")
+            return {"source_name": "fine.wav"}
+        self.tone("fine.wav")
+        with mock.patch.object(youtube, "download", download), \
+                mock.patch.object(engines, "run_hosted", return_value={"lines": []}) as hosted:
+            for i in ids:
+                self.app.runner.submit(i)
+            self.app.runner.cancel(ids[1])
+            self.assertEqual(self.again(ids[1], model="elevenlabs", confirm_upload=True)[0], 201)
+            go.set()
+            self.finished(*ids)
+            time.sleep(0.3)
+            self.finished(*ids)
+        self.assertEqual((seen, hosted.call_count), (ids, 2))
 
     def test_a_recording_that_is_gone_is_refused(self):
         jid = self.add(self.home / "moved.wav", status="failed", stage=None)
