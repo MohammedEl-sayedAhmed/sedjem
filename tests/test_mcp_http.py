@@ -10,6 +10,7 @@ of 127.0.0.1, never the real one (8767), and nothing touches your own data or th
   Listening     the switch, a port in use, the bind, the limits, and the connections that are open when it stops
   Token         made at the first switch-on, kept, replaced, in one private file, in no log and no answer
   SameRules     the switches, hiding, saving and the log hold as they do over stdio
+  TheApp        the job tools, through the app's own API, and the check of --self-test
 
 What each tool answers is tested in tests/test_mcp.py.
 Run: .venv/bin/python -m unittest discover -s tests -p "test_mcp_http.py" -v
@@ -21,6 +22,7 @@ import http.client
 import io
 import json
 import os
+import re
 import shutil
 import socket
 import stat
@@ -38,7 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import test_mcp as stdio  # noqa: E402  (its demo data folder; imported as a module, so its tests don't run twice)
 
-from app import assistants, mcp, mcp_http  # noqa: E402
+from app import assistants, engines, mcp, mcp_http, selftest, server  # noqa: E402
 from app.config import Config  # noqa: E402
 from app.jobs import Store  # noqa: E402
 
@@ -818,6 +820,65 @@ class SameRules(Case):
         mcp.Server(self.cfg).handle(rpc("tools/call", {**SEARCH, "_meta": meta()}))  # as over stdio
         http_entry, stdio_entry = [{k: v for k, v in e.items() if k != "time"} for e in assistants.read_log(self.cfg)]
         self.assertEqual(http_entry, stdio_entry)
+
+
+class TheApp(unittest.TestCase):
+    """The endpoint that the app makes, whose job tools go through the app's own API."""
+
+    def test_a_job_tool_goes_through_the_app(self):
+        home = Path(tempfile.mkdtemp(prefix="sedjem-mcp-http-"))
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        stdio.demo(home)
+        (home / "app_data" / "config.toml").write_text("[assistants]\nhttp_port = 0\n", encoding="utf-8")
+        folder = home / "recordings"
+        folder.mkdir()
+        (folder / "standup.m4a").write_bytes(b"(a recording)")
+        for p in (mock.patch.object(engines, "gpu_info", return_value={"devices": [], "cuda_devices": 0, "cuda_libs": None}),
+                  mock.patch.object(Config, "availability", lambda cfg, model: (True, None))):
+            p.start()
+            self.addCleanup(p.stop)
+        http_server, app = server.make_server(Config(home=home), port=0)
+        self.assertIsNone(app.mcp_http.listener, "making the app opens no port")
+        threading.Thread(target=http_server.serve_forever, daemon=True).start()
+        self.addCleanup(http_server.server_close)
+        self.addCleanup(http_server.shutdown)
+        self.addCleanup(app.mcp_http.stop)
+        submit = mock.patch.object(app.runner, "submit")
+        submit.start()
+        self.addCleanup(submit.stop)
+        app.cfg.save_settings(mcp_http=True)
+        app.mcp_http.start()
+
+        case = Case()
+        case.endpoint = app.mcp_http
+        self.addCleanup(case.doCleanups)
+
+        def transcribe():
+            return case.modern("tools/call", {"name": "transcribe_file", "arguments": {
+                "path": str(folder / "standup.m4a")}})[2]["result"]
+        said = transcribe()
+        self.assertEqual((said["isError"], said["content"][0]["text"]), (True, mcp.FILES_OFF))
+        app.cfg.save_settings(mcp_files=True, mcp_folders=[str(folder)])
+        said = transcribe()
+        self.assertNotIn("isError", said, said)
+        jid = re.search(r"id (\d{8}-\d{6}-[0-9a-f]{4})", said["content"][0]["text"]).group(1)
+        self.assertEqual(app.store.get(jid)["assistant"], {"client": "sedjem-tests 1.0"})
+        app.runner.submit.assert_called_once_with(jid)
+
+    def test_the_check_of_the_self_test(self):
+        """What every desktop build runs (app/selftest.py, check_mcp_http): it passes here, and says so when Sedjem
+        doesn't listen or answers without the token."""
+        def check():
+            with tempfile.TemporaryDirectory(prefix="sedjem-mcp-http-") as tmp:
+                return selftest.check_mcp_http(tmp)
+        self.assertEqual({k: v for k, v in check().items() if k != "url"},
+                         {"on": True, "listening": True, "error": None, "modern": True, "legacy": True,
+                          "without_token": 401, "logged": True, "ok": True})
+        with mock.patch.object(mcp_http, "Listener", side_effect=OSError(98, "Address already in use")), \
+                mock.patch.object(mcp_http, "START_WAIT", 0):
+            self.assertFalse(check()["ok"])
+        with mock.patch.object(mcp_http.Keys, "ok", return_value=True):
+            self.assertFalse(check()["ok"])
 
 
 if __name__ == "__main__":
