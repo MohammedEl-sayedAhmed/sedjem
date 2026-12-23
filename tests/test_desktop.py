@@ -461,8 +461,7 @@ class NativeWindowOnWindows(WindowCase):
         self.assertIs(view.form_closing("UserClosing"), True)
         for reason in ("WindowsShutDown", "TaskManagerClosing"):
             self.assertIs(view.form_closing(reason), False, reason)
-        self.assertTrue(self.controller.quitting)
-        self.assertEqual(self.tray.stops, 1, "the icon goes too")
+        self.assertFalse(self.controller.quitting, "a shutdown that is stopped leaves Quit and the icon working")
 
     def test_only_a_minimised_window_is_restored(self):
         view = self.started()
@@ -656,9 +655,10 @@ class Flags(unittest.TestCase):
         self.cfg = Config(home=self.dir.name)
         Entry.made.clear()
 
-    def run_main(self, argv, running=None, shown=False, native=True, quits=0):
+    def run_main(self, argv, running=None, shown=False, native=True, quits=0, leave=lambda app, view: app.on_quit()):
         """main(argv) with every window replaced, and Settings → Quit as soon as a window is open. running: the port
-        of a copy that runs. native: whether a native window can open. Returns the stand-ins."""
+        of a copy that runs. native: whether a native window can open. leave: another way out than Settings → Quit,
+        for a native window. Returns the stand-ins."""
         m = types.SimpleNamespace(tray=Tray(), app=None, seen={}, views=[], tabs=[])
 
         def server(cfg, port=None):
@@ -677,7 +677,7 @@ class Flags(unittest.TestCase):
             m.views.append(view)
             made(view)
             view.events.shown.set()
-            app.on_quit()  # Settings → Quit
+            leave(app, view)
             view.closed.wait(5)
             return True
 
@@ -746,12 +746,31 @@ class Flags(unittest.TestCase):
                                                            "quit_question": False}, "after Quit the icon is gone")
                 self.assertEqual((m.app.on_show, m.app.on_quit), (m.app.background.open, m.app.background.quit))
                 self.assertEqual(m.app.job_listeners, [m.app.background.job_ended])
+                self.assertTrue(m.app.runner.closing, "a proper exit: what is being read doesn't count as a crash")
                 self.assertEqual([e.repairs for e in Entry.made], [0], "the setting is off: the entry is left alone")
                 self.assertIs(m.app.startup, Entry.made[0])
                 self.assertEqual(m.tray.stops, 1)
         m = self.run_main([])
         self.assertEqual(m.seen["view"], {"tray": True, "start_at_sign_in": False, "quit_question": False})
         self.assertTrue(m.views[0].closed.is_set(), "Settings → Quit closed the window, with a tray")
+
+    def test_every_way_out_of_a_native_window_is_a_proper_exit(self):
+        """What is being read then doesn't count as a crash at the next start (app/jobs.py, Runner.shutdown)."""
+        def closed_without_a_tray(app, view):
+            app.background.backend.present = False
+            self.assertFalse(view.events.closing.set(), "the close goes on")
+            view.closed.set()
+
+        ways = {"the page's Quit, and --quit": lambda app, view: app.quit(),
+                "an update": lambda app, view: app.updates.quit(restarting=True),
+                "the tray's Quit": lambda app, view: app.background.quit_asked(),
+                "the X without a tray": closed_without_a_tray}
+        for way, leave in ways.items():
+            with self.subTest(way):
+                m = self.run_main([], leave=leave)
+                self.assertTrue(m.views[0].closed.is_set())
+                self.assertTrue(m.app.runner.closing)
+                self.assertEqual(m.tray.stops, 1)
 
     def test_a_start_with_the_setting_on_repairs_the_entry(self):
         self.cfg.save_settings(start_at_sign_in=True)

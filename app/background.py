@@ -21,8 +21,8 @@ once Sedjem quits, nothing is hidden or shown any more.
                                opens
   a transcription ends         a notification, while the window is not shown and notifications are on: finished,
                                failed and cancelled, also for a job run here for another computer, never for one an
-                               assistant started. A course gives one, when its last lecture ends, and its click opens
-                               the course's first lecture. A minimised window counts as shown
+                               assistant started. A course gives one, 2 seconds after its last lecture ended, and its
+                               click opens the course's first lecture. A minimised window counts as shown
 
 The backend: start(on_open, on_quit, on_click, on_change), present (whether a tray exists now), set_status(text) (the
 icon's tooltip), notify(summary, body, key) (key comes back in on_click) and stop(). A backend that fails counts as
@@ -42,6 +42,7 @@ START_WAIT = 30    # seconds a start with --hidden waits for a tray before it op
 GONE_WAIT = 120    # seconds without a tray, the window not shown, before the window opens
 BUSY_EVERY = 3     # seconds between two looks at the jobs for the icon's text, while some run
 IDLE_EVERY = 20    # and while none does
+COURSE_WAIT = 2    # seconds after a lecture's end before its course is told of: two can end at the same moment
 NAME = "Sedjem"    # the icon's text while nothing runs
 TIP_LIMIT = 63     # NotifyIcon.Text on .NET Framework takes no more, and raises on a longer text
 TITLE_LIMIT = 63   # a notification's title on Windows
@@ -213,7 +214,7 @@ class Controller:
         self.stopped = False
         self.status = None       # the text the icon has now
         self.timers = {}         # name -> a timer that waits
-        self.courses = {}        # course id -> {"done", "failed", "cancelled", "ids"} of its lectures that ended
+        self.courses = {}        # course id -> {job id: (outcome, its own notification)} of its lectures that ended
 
     # ---- small helpers ----------------------------------------------------------------------------
     @property
@@ -312,8 +313,11 @@ class Controller:
     def closing(self, user=True):
         """The window is closing. Returns True when the close goes on and Sedjem quits, and False when the window
         was hidden instead and Sedjem keeps running in the tray. user: False when the system closes it (Windows
-        shutting down), which always goes on."""
-        stays = user and self.tray and self.setting("close_to_tray", True)
+        shutting down), which always goes on. Nothing changes here then: another program can still stop the shutdown,
+        and the window, the icon and Quit must go on working. When it isn't stopped, the app ends as its window does."""
+        if not user:
+            return True
+        stays = self.tray and self.setting("close_to_tray", True)
         with self.lock:
             keep = stays and not self.quitting
             if keep:
@@ -441,36 +445,39 @@ class Controller:
         key = None if job.get("served") else job.get("id")  # a job for another computer has no page here
         course = job.get("course") if isinstance(job.get("course"), dict) else {}
         if course.get("id") and not job.get("served"):
-            found = self.course_ended(job, course, outcome)
-            if found is None:
-                self.refresh()
-                return
-            text, key = found if found is not True else (text, key)
+            with self.lock:  # (a lecture that was tried again has the same id: only its last end counts)
+                self.courses.setdefault(course["id"], {})[job.get("id")] = (outcome, (text, key))
+            self.after(("course", course["id"]), COURSE_WAIT, lambda: self.course_ended(course))
+        else:
+            self.tell(text, key)
+        self.refresh()
+
+    def tell(self, text, key):
+        """Show a notification of an end, when the window is not shown and notifications are on."""
         with self.lock:
             unseen = self.state != SHOWN and not self.quitting
         if unseen and self.setting("notifications", True):
             self.notify(*text, key)
-        self.refresh()
 
-    def course_ended(self, job, course, outcome):
-        """A lecture of a course ended. None while other lectures of the course still run or wait; ((summary, body),
-        key) for the course's one notification when this was the last of several; True when it was the only one,
-        which is told like any transcription."""
+    def course_ended(self, course):
+        """COURSE_WAIT after a lecture of a course ended: nothing while other lectures of the course still run or wait,
+        since their end asks again. Else one notification for the course, or the lecture's own when it was the only
+        one."""
         cid = course["id"]
-        with self.lock:
-            tally = self.courses.setdefault(cid, {"done": 0, "failed": 0, "cancelled": 0, "ids": set()})
-            tally[outcome] += 1
-            tally["ids"].add(job.get("id"))
-            ended = set(tally["ids"])
         lectures = [j for j in self.library() if (j.get("course") or {}).get("id") == cid]
-        # (a lecture that was cancelled while its model ran still says "running" for a moment)
-        if any(j.get("status") in RUNNING + WAITING and j.get("id") not in ended for j in lectures):
-            return None
         with self.lock:
-            tally = self.courses.pop(cid, None)
-        if tally is None:
-            return None  # another lecture that ended at the same moment told of the course
-        if len(tally["ids"]) < 2:
-            return True
-        first = first_lecture([j for j in lectures if j.get("id")] or [job])
-        return course_text(course.get("title"), tally["done"], tally["failed"], tally["cancelled"]), first.get("id")
+            self.timers.pop(("course", cid), None)
+            ended = self.courses.get(cid, {})
+            # (a lecture that was cancelled while its model ran still says "running" for a moment)
+            stopping = {jid for jid, (outcome, _) in ended.items() if outcome == "cancelled"}
+            if not ended or any(j.get("status") in WAITING or (j.get("status") in RUNNING and j.get("id") not in stopping)
+                                for j in lectures):
+                return
+            del self.courses[cid]
+        outcomes = [outcome for outcome, _ in ended.values()]
+        if len(outcomes) == 1:
+            (_, told), = ended.values()
+            self.tell(*told)
+            return
+        first = first_lecture(lectures).get("id") if lectures else None
+        self.tell(course_text(course.get("title"), *(outcomes.count(x) for x in ("done", "failed", "cancelled"))), first)

@@ -196,7 +196,17 @@ class Close(Case):
     def test_a_close_by_the_system_always_goes_on(self):
         self.c.start()
         self.assertIs(self.c.closing(user=False), True)
-        self.assertEqual((self.window.calls, self.c.quitting, self.tray.stops), ([], True, 1))
+        self.assertEqual(self.window.calls, [], "nothing is hidden")
+
+    def test_a_shutdown_that_is_stopped_leaves_everything_working(self):
+        """Windows asks every window first, and another program can say no: Sedjem's window then stays open."""
+        self.c.start()
+        self.c.closing(user=False)
+        self.assertEqual((self.c.quitting, self.tray.stops, self.c.tray), (False, 0, True))
+        self.assertIs(self.c.closing(), False, "the X hides it")
+        self.assertIs(self.c.open(), True)
+        self.c.quit()
+        self.assertEqual(self.quits, [1])
 
     def test_the_first_close_says_that_sedjem_still_runs_once(self):
         self.settings["tray_notice_shown"] = False
@@ -688,16 +698,53 @@ class Courses(Case):
         self.jobs[:] = [self.course(n, status) if j["id"] == job(n)["id"] else j for j in self.jobs]
         self.c.job_ended(next(j for j in self.jobs if j["id"] == job(n)["id"]), None, stage)
 
+    def wait(self):
+        """The moment after a lecture's end is over, for each course that waits."""
+        for t in self.timers.waiting(B.COURSE_WAIT):
+            t.fired = True
+            t.fn()
+
     def test_one_notification_when_the_last_lecture_ends(self):
         self.jobs[:] = [self.course(3), self.course(1, "running"), self.course(2)]
         self.hidden()
         self.end(1)
         self.end(2, "failed", "model")
+        self.wait()
         self.assertEqual(self.tray.shown, [])
         self.end(3)
+        self.wait()
         self.assertEqual(self.tray.shown, [("Computer Networks", "Course finished · 2 lectures transcribed, 1 failed",
                                             job(1)["id"])])
-        self.assertEqual(self.c.courses, {})
+        self.assertEqual((self.c.courses, self.timers.waiting(B.COURSE_WAIT)), ({}, []))
+
+    def test_two_lectures_that_end_at_the_same_moment_give_one(self):
+        """On two queues, as one run here and one by a hosted service: the store has both ends before either is told."""
+        self.jobs[:] = [self.course(1, "done"), self.course(2, "done")]
+        self.hidden()
+        self.c.job_ended(self.jobs[0])
+        self.c.job_ended(self.jobs[1])
+        self.wait()
+        self.assertEqual(self.tray.shown, [("Computer Networks", "Course finished · 2 lectures transcribed", job(1)["id"])])
+
+    def test_a_lecture_tried_again_holds_the_course_and_counts_once(self):
+        """Try again on a recording that couldn't be read starts the same job (app/server.py retry_job)."""
+        self.jobs[:] = [self.course(1), self.course(2, "running")]
+        self.hidden()
+        self.end(1, "failed", "read")
+        self.jobs[0] = self.course(1, "preparing")
+        self.end(2)
+        self.wait()
+        self.assertEqual(self.tray.shown, [], "it still waits")
+        self.end(1)
+        self.wait()
+        self.assertEqual([b for _, b, _ in self.tray.shown], ["Course finished · 2 lectures transcribed"])
+
+    def test_quit_right_after_the_last_lecture_tells_nothing(self):
+        self.jobs[:] = [self.course(1, "done")]
+        self.hidden()
+        self.c.job_ended(self.jobs[0])
+        self.c.quit()
+        self.assertEqual((self.timers.waiting(B.COURSE_WAIT), self.tray.shown), ([], []))
 
     def test_its_click_opens_the_first_lecture(self):
         self.jobs[:] = [self.course(2, "running"), self.course(3)]
@@ -705,6 +752,7 @@ class Courses(Case):
         self.hidden()
         self.end(2)
         self.end(3)
+        self.wait()
         (_, body, key), = self.tray.shown
         self.assertEqual((body, key), ("Course finished · 2 lectures transcribed", job(1)["id"]))
         self.tray.calls["click"](key)
@@ -714,8 +762,10 @@ class Courses(Case):
         self.jobs[:] = [self.course(1, "running"), self.course(2)]
         self.hidden()
         self.c.job_ended(self.jobs[0], None, "cancelled")  # the store still says running
+        self.wait()
         self.assertEqual(self.tray.shown, [])
         self.end(2)
+        self.wait()
         self.assertEqual(self.tray.shown, [("Computer Networks", "Course finished · 1 lecture transcribed, 1 cancelled",
                                             job(1)["id"])])
 
@@ -724,6 +774,7 @@ class Courses(Case):
         self.jobs[:] = [self.course(1, "done"), self.course(2, "running")]
         self.hidden()
         self.end(2)
+        self.wait()
         self.assertEqual(self.tray.shown, [("Lecture 2", "Transcribed · 48 min", job(2)["id"])])
 
     def test_a_course_that_ends_while_the_window_is_shown_gives_none(self):
@@ -731,11 +782,13 @@ class Courses(Case):
         self.c.start()
         self.end(1)
         self.end(2)
+        self.wait()
         self.assertEqual((self.tray.shown, self.c.courses), ([], {}))
         self.jobs[:] = [self.course(1, "done"), self.course(2, "done"), self.course(3, "running"), self.course(4)]
         self.c.closing()  # more lectures later, with the window hidden: only they are counted
         self.end(3)
         self.end(4, "failed", "model")
+        self.wait()
         self.assertEqual([b for _, b, _ in self.tray.shown], ["Course finished · 1 lecture transcribed, 1 failed"])
 
     def test_the_lectures_are_counted_while_the_window_is_shown(self):
@@ -745,6 +798,7 @@ class Courses(Case):
         self.c.closing()
         self.end(2)
         self.end(3)
+        self.wait()
         self.assertEqual([b for _, b, _ in self.tray.shown], ["Course finished · 3 lectures transcribed"])
 
     def test_two_courses_are_counted_apart(self):
@@ -753,11 +807,13 @@ class Courses(Case):
         self.hidden()
         self.end(1)
         self.end(2)
+        self.wait()
         self.assertEqual([s for s, _, _ in self.tray.shown], ["Computer Networks"])
         self.jobs[2] = other(11, "done")
         self.c.job_ended(self.jobs[2])
         self.jobs[3] = other(12, "failed")
         self.c.job_ended(self.jobs[3], None, "model")
+        self.wait()
         self.assertEqual([(s, b) for s, b, _ in self.tray.shown][1:],
                          [("Databases", "Course finished · 1 lecture transcribed, 1 failed")])
 
@@ -767,6 +823,7 @@ class Courses(Case):
         self.hidden()
         self.c.job_ended(self.jobs[0])
         self.c.job_ended(self.jobs[1])
+        self.wait()
         self.assertEqual((self.tray.shown, self.c.courses), ([], {}))
 
     def test_with_notifications_off_the_count_is_still_cleared(self):
@@ -775,6 +832,7 @@ class Courses(Case):
         self.hidden()
         self.end(1)
         self.end(2)
+        self.wait()
         self.assertEqual((self.tray.shown, self.c.courses), ([], {}))
 
 

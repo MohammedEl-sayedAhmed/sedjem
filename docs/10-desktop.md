@@ -88,7 +88,9 @@ the window quits Sedjem, as it did before. When Windows shuts down or signs you 
 it up.
 
 *Quit* in the tray's menu quits at once when nothing runs. While transcriptions run or wait, it opens the window,
-which asks the same question as *Quit Sedjem* in *Settings*.
+which asks the same question as *Quit Sedjem* in *Settings*. Either way it is a proper exit, as every other way out
+is: a recording that is being read then starts again at the next start and doesn't count as a crash
+([what the app does](09-app.md#what-it-does)).
 
 A browser window (2 above) works the same: closing it leaves Sedjem in the tray, and the icon opens a new one. A
 tab in the default browser (3), and a browser window that an already running browser took over, are windows that
@@ -117,9 +119,10 @@ gives none.
   and the number of speakers, *Failed* with a short reason, or *Cancelled*. A reason that has a path, an address,
   a file's name or what could be a key in it is replaced with where the transcription stopped, since a notification
   can show on the lock screen.
-- A course gives one notification, when its last lecture ends, with how many lectures were transcribed, failed and
-  were cancelled. Two lectures of one course that end at the very same moment on two queues can each give their
-  own notification instead.
+- A course gives one notification, about two seconds after its last lecture ended, with how many lectures were
+  transcribed, failed and were cancelled. A lecture that was tried again counts once, as it ended last.
+- A recording that Sedjem gave up at its start, because Sedjem had closed twice while it read it
+  ([what the app does](09-app.md#what-it-does)), gives one too when Sedjem started hidden.
 - A transcription run here for another computer gives one too. One that an assistant started gives none: the
   assistant follows it.
 - A click opens that transcription, or a course's first lecture. On Windows the click works only while the

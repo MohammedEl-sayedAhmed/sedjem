@@ -14,6 +14,7 @@ settings as they are at that moment (Handler.assistant): the switch for links or
 folder the user allowed, a hosted model only when allowed, never another computer, and a cancel only of a job an
 assistant started. Each job an assistant starts is marked "assistant": {"client": name}.
 """
+import collections
 import json
 import os
 import posixpath
@@ -88,8 +89,11 @@ class App:
         self.served = Store(cfg.storage / "remote")  # jobs run here for other computers, apart from the library
         self.remote = remote.Remote(self)  # both sides of running jobs on another computer (app/remote.py)
         # what else hears of each job that finished, failed or was cancelled, after the usage counts: the desktop
-        # app's notifications (app/background.py), called as fn(job, lines, stage)
+        # app's notifications (app/background.py), called as fn(job, lines, stage). The runner starts below, before
+        # anything can listen, and gives up a job that the app died on (Runner.recover), so the ends wait for listen()
         self.job_listeners = []
+        self.unheard = collections.deque(maxlen=50)  # None once an entry point has called listen()
+        self.ends_lock = threading.Lock()  # guards the two
         self.runner = Runner(Joined(self.store, self.served), cfg, gpus=self.gpu_names, ended=self.job_ended)
         self.runner.remote = self.remote
         self.runner.recover()
@@ -124,7 +128,24 @@ class App:
         """A job finished, failed or was cancelled (app/jobs.py Runner.ended; stage: where a failed job stopped, or
         "cancelled"): the usage counts first, then each listener, also for a job that was cancelled and for one run
         here for another computer. One that fails stops neither the others nor the thread that runs the jobs."""
-        for fn in (self.usage.job_ended, *self.job_listeners):
+        with self.ends_lock:
+            listeners = list(self.job_listeners)
+            if self.unheard is not None:
+                self.unheard.append((job, lines, stage))
+        self.tell((self.usage.job_ended, *listeners), job, lines, stage)
+
+    def listen(self, *listeners):
+        """An entry point says, once, what else hears of the ends of jobs: these are told now of the ones that ended
+        since the start, then of each as it ends. None in a browser and with --server."""
+        with self.ends_lock:
+            before, self.unheard = self.unheard or (), None
+            self.job_listeners.extend(listeners)
+        for end in before:
+            self.tell(listeners, *end)
+
+    @staticmethod
+    def tell(listeners, job, lines, stage):
+        for fn in listeners:
             try:
                 fn(job, lines, stage)
             except Exception:  # noqa: BLE001 — telling of a job's end is never a reason for a job to fail

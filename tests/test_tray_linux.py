@@ -9,6 +9,7 @@ Needs: dbus-daemon (the dbus package) and jeepney (requirements-desktop.txt, Lin
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -22,6 +23,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from app import tray_linux  # noqa: E402
+from app.jobs import Store  # noqa: E402
 
 try:
     import jeepney
@@ -40,6 +42,19 @@ CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configurat
 <busconfig><type>session</type><listen>unix:tmpdir={dir}</listen><auth>EXTERNAL</auth>
 <policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/>
 </policy></busconfig>
+"""
+# The desktop app with a decoder that never ends, so that a recording is being read for as long as a test needs. The
+# first argument is a file it writes once it reads; the others are the app's. A browser's end counts as the close of
+# its window at once
+READING = """
+import sys, time
+from pathlib import Path
+from app import desktop, jobs
+from app.server import App
+jobs.convert = lambda *a: (Path(sys.argv[1]).touch(), time.sleep(300))
+App.probe_gpu = lambda self: None
+desktop.HANDED_OVER = 0
+desktop.main(sys.argv[2:])
 """
 
 
@@ -522,11 +537,30 @@ class DesktopAppTests(BusCase):
             proc.wait(10)
         super().tearDown()
 
-    def app(self, *flags):
-        proc = subprocess.Popen([sys.executable, "-m", "app.desktop", *flags], cwd=ROOT, env=self.env,
+    def app(self, *flags, run=("-m", "app.desktop")):
+        proc = subprocess.Popen([sys.executable, *run, *flags], cwd=ROOT, env=self.env,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.started.append(proc)
         return proc
+
+    def add(self, **fields):
+        """A recording that waits to be read, as a Sedjem that was closed leaves it; the store and its id."""
+        recording = Path(self.dir.name) / "lecture.wav"
+        recording.touch()
+        jid = "20260101-000001-abcd"
+        store = Store(self.home / "app_data")
+        store.create({"id": jid, "title": "Lecture 3", "created": "2026-01-01T00:00:01+00:00", "model": "elevenlabs",
+                      "kind": "hosted", "options": {}, "status": "preparing", "stage": "waiting",
+                      "source_path": str(recording), **fields})
+        return store, jid
+
+    def click_menu(self, watcher, line):
+        """The user's click on a line of the icon's menu."""
+        item = watcher.items[-1][:-len(tray_linux.ITEM_PATH)]
+        where = DBusAddress(tray_linux.MENU_PATH, bus_name=item, interface=tray_linux.MENU_IF)
+        self.user.send_and_get_reply(jeepney.new_method_call(where, "Event", "isvu", (
+            line, "clicked", ("s", ""), 0)), timeout=30)
+        return item
 
     def api(self, path, body=None):
         storage = self.home / "app_data"
@@ -562,10 +596,7 @@ class DesktopAppTests(BusCase):
         self.assertFalse(self.opened.exists())
 
         # Open Sedjem in the tray's menu: the window opens, here a tab, on the login page
-        item = watcher.items[0][:-len(tray_linux.ITEM_PATH)]
-        where = DBusAddress(tray_linux.MENU_PATH, bus_name=item, interface=tray_linux.MENU_IF)
-        self.user.send_and_get_reply(jeepney.new_method_call(where, "Event", "isvu", (
-            tray_linux.OPEN, "clicked", ("s", ""), 0)), timeout=30)
+        item = self.click_menu(watcher, tray_linux.OPEN)
         self.assertTrue(wait_for(self.opened.exists, 30))
         login = self.home / "app_data" / "open-sedjem.html"
         self.assertEqual(self.opened.read_text(encoding="utf-8").split(), [login.as_uri()])
@@ -576,6 +607,88 @@ class DesktopAppTests(BusCase):
         self.assertFalse((self.home / "app_data" / "port").exists())
         self.assertFalse(self.user.send_and_get_reply(message_bus.NameHasOwner(item), timeout=3).body[0])
         self.assertEqual(self.app("--quit").wait(60), 0, "with none running, --quit has nothing to do")
+
+    def test_every_way_out_is_a_proper_exit_while_a_recording_is_read(self):
+        """Else the next start takes it for a crash, and after two gives the recording up (app/jobs.py, reading)."""
+        watcher, reads = self.watcher(), Path(self.dir.name) / "reads"
+        store, jid = self.add()
+
+        def from_the_tray():
+            self.click_menu(watcher, tray_linux.QUIT)
+            self.assertTrue(wait_for(self.opened.exists, 30), "the window opens, and its page asks first")
+            self.assertIs(self.api("/api/jobs")["quit_question"], True)
+            self.assertIs(self.api("/api/quit/question", {})["ask"], True)
+            self.api("/api/quit", {})  # the answer, as Settings → Quit
+
+        ways = {"the tray's Quit": (from_the_tray, 0),
+                "--quit": (lambda: self.assertEqual(self.app("--quit").wait(90), 0), 0),
+                "a shutdown": (lambda: primary.send_signal(signal.SIGTERM), -signal.SIGTERM),
+                "a logout": (lambda: primary.send_signal(signal.SIGHUP), -signal.SIGHUP)}
+        for way, (leave, code) in ways.items():
+            with self.subTest(way):
+                watcher.items.clear()
+                primary = self.app(str(reads), "--hidden", "--browser", run=("-c", READING))
+                self.assertTrue(wait_for(lambda: reads.exists() and (self.background() or {}).get("tray"), 60))
+                self.assertEqual(store.get(jid)["prepare_tries"], 1)
+                leave()
+                self.assertEqual(primary.wait(30), code)
+                job = store.get(jid)
+                self.assertEqual((job["status"], job["prepare_tries"]), ("preparing", None))
+                reads.unlink()
+
+    def test_closing_the_window_without_a_tray_is_a_proper_exit(self):
+        """And with a tray, the recording goes on. The window is a browser in app mode, as in the packaged build."""
+        reads, close = (Path(self.dir.name) / n for n in ("reads", "close"))
+        browser = Path(self.env["PATH"]) / "google-chrome"  # ends when its window closes
+        browser.write_text(f'#!/bin/sh\nwhile [ ! -e "{close}" ]; do /bin/sleep 0.1; done\n', encoding="utf-8")
+        browser.chmod(0o755)
+        store, jid = self.add()
+        app = self.app(str(reads), "--browser", run=("-c", READING))
+        self.assertTrue(wait_for(lambda: reads.exists() and self.background(), 60))
+        self.assertIs(self.background()["tray"], False)
+        close.touch()
+        self.assertEqual(app.wait(30), 0)
+        self.assertIsNone(store.get(jid)["prepare_tries"])
+
+        self.watcher()
+        self.notifications()
+        for f in (reads, close):
+            f.unlink()
+        app = self.app(str(reads), "--browser", run=("-c", READING))
+        self.assertTrue(wait_for(lambda: reads.exists() and (self.background() or {}).get("tray"), 60))
+        close.touch()
+        settings = lambda: self.api("/api/status")["settings"]  # noqa: E731
+        self.assertTrue(wait_for(lambda: settings()["tray_notice_shown"], 30), "the window was hidden")
+        self.assertEqual((app.poll(), store.get(jid)["prepare_tries"]), (None, 1), "it is still read")
+        self.assertEqual(self.app("--quit").wait(90), 0)
+        self.assertEqual((app.wait(30), store.get(jid)["prepare_tries"]), (0, None))
+
+    def test_a_hidden_start_tells_of_a_recording_that_was_given_up(self):
+        """Sedjem closed twice on it: this start doesn't read it again, and with no window only a notification says so."""
+        self.watcher()
+        server = self.notifications()
+        store, jid = self.add(prepare_tries=2)
+        app = self.app("--hidden", "--browser")
+        self.assertTrue(wait_for(lambda: server.notes, 60))
+        self.assertEqual((server.notes[1]["summary"], server.notes[1]["body"]),
+                         ("Lecture 3", "Failed: Sedjem closed twice while it read this file, so it stopped trying. "
+                                       "You can try again, or delete it."))
+        self.assertEqual(store.get(jid)["status"], "failed")
+        self.assertFalse(self.opened.exists(), "no window")
+        time.sleep(0.3)  # (the app hears the notification's number a moment after the server gave it)
+        server.click(1)
+        self.assertTrue(wait_for(self.opened.exists, 30))
+        login = (self.home / "app_data" / "open-sedjem.html").read_text(encoding="utf-8")
+        self.assertIn(f'name="job" value="{jid}"', login, "its click opens that recording's page")
+        self.assertEqual(self.app("--quit").wait(90), 0)
+        self.assertEqual(app.wait(30), 0)
+
+        self.opened.unlink()  # told once: the next start has nothing to tell
+        app = self.app("--hidden", "--browser")
+        self.assertTrue(wait_for(lambda: (self.background() or {}).get("tray") is True, 60))
+        self.assertEqual(len(server.notes), 1)
+        self.assertEqual(self.app("--quit").wait(90), 0)
+        self.assertEqual(app.wait(30), 0)
 
 
 class WithoutJeepneyTests(unittest.TestCase):

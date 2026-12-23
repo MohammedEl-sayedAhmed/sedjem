@@ -5,6 +5,7 @@ with the error when it can't be written, the question of the tray's Quit, which 
 usage counts and every listener. The start-up entry here is a stand-in: no test writes the real one.
 Run: .venv/bin/python -m unittest tests.test_background_api -v
 """
+import collections
 import json
 import shutil
 import sys
@@ -283,6 +284,22 @@ class Api(unittest.TestCase):
         with mock.patch.object(self.app.usage, "job_ended", side_effect=RuntimeError("no disk")):
             self.app.runner.ended(job["id"], lines)  # nor do counts that fail
         self.assertEqual(len(heard), 3)
+
+    def test_ends_before_anything_listens_are_kept_for_the_listener(self):
+        """The runner starts with the app, before the tray can listen, and may give up a job at once."""
+        first, second = self.new_job(), self.new_job()
+        self.app.unheard = collections.deque(maxlen=50)  # as at a start
+        self.addCleanup(setattr, self.app, "unheard", None)
+        heard = []
+        with mock.patch.object(self.app.usage, "job_ended") as counted:
+            self.app.runner.ended(first["id"], None, "read")
+            self.app.listen(lambda job, lines, stage: 1 / 0,  # one that fails stops no other
+                            lambda job, lines, stage: heard.append((job["id"], stage)))
+            self.assertEqual(heard, [(first["id"], "read")])
+            self.app.runner.ended(second["id"], None, "model")
+        self.assertEqual(heard, [(first["id"], "read"), (second["id"], "model")], "each once")
+        self.assertEqual(counted.call_count, 2, "the usage counts hear at once, and never twice")
+        self.assertIsNone(self.app.unheard, "nothing more is kept")
 
     def test_a_cancelled_job_reaches_the_listeners_once(self):
         heard = []

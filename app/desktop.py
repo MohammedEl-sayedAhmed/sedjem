@@ -690,6 +690,7 @@ def main(argv=None):
             print(f"Sedjem is running at {url} (stop with Settings → Quit or Ctrl+C)\n"
                   f"Open {login} in a web browser to use it from there.", flush=True)
             app.on_quit = stopped.set
+            app.listen()  # no tray, so nothing else hears of the ends of jobs
             while not stopped.wait(1):
                 pass
             return
@@ -707,17 +708,18 @@ def main(argv=None):
             on_quit=window.quit, locked=locked)
         app.background, app.startup = controller, startup.Entry()
         app.on_show, app.on_quit = controller.open, controller.quit
-        app.job_listeners.append(controller.job_ended)
         if cfg.settings().get("start_at_sign_in") is True:
             app.startup.repair()  # the start-up entry follows Sedjem when its folder moved (app/startup.py)
         controller.start(hidden=args.hidden)  # the icon before the window: on Windows it sets up WinForms first
+        # once the controller knows whether a window shows: a start at sign-in tells of a job that was given up
+        app.listen(controller.job_ended)
         window.run(first=not args.hidden)
     except KeyboardInterrupt:
         pass
     finally:
+        app.runner.shutdown()  # first: when Windows shuts down it can end the process before the rest is done
         if controller is not None:
             controller.stop()  # the icon goes with Sedjem
-        app.runner.shutdown()
         app.remote.stop()
         server.shutdown()
         app.session.stopped(server.server_address[1])  # before the port is free, when an update's new copy goes on
