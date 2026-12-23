@@ -7,9 +7,8 @@ data crosses from one side to another. [How Sedjem fits together](16-architectur
 assistants was brought up to date on 20 November 2026, when they could start transcriptions, and the part on the
 tray was added on 9 December 2026.
 
-One change would make Sedjem harder to attack, and it has an issue:
-[#125](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/125) (the page and the local server). A security
-problem that this page misses goes privately to the maintainer, as [the security policy](../SECURITY.md) says.
+A security problem that this page misses goes privately to the maintainer, as [the security policy](../SECURITY.md)
+says.
 
 ## The local server and its page
 
@@ -19,6 +18,11 @@ The app's page and its API are served by a local server, which asks for no passw
   server listens on this computer only and doesn't start on another host. It answers only requests addressed to
   127.0.0.1, `localhost` or `[::1]`, refuses another site's Origin, and needs the `X-Sedjem: 1` header, which another
   site can't send, on every request that changes something.
+- A media element or an image on another website sends no Origin, but the browser marks its request
+  `Sec-Fetch-Site: cross-site`. The server refuses every request marked so, before it looks at the secret or the
+  signature, so another site can't play a recording even with its full address. Two requests may come from elsewhere:
+  opening the page itself, which holds no data, from a link; and the login page's form, a local file, which carries
+  the secret.
 - Another program on the computer, including one that another user account runs, could connect to the server. Every
   request for data needs a secret that only the user's own window has. It is kept in a file only the user can read,
   and it never appears in a command line or an address the app opens. Before a second start trusts a copy that is
@@ -45,11 +49,17 @@ The app's page and its API are served by a local server, which asks for no passw
 - A video added with streaming plays in YouTube's player, a frame from `www.youtube-nocookie.com` that the page loads
   only when the video is played ([AgDR 20](agdr/AgDR-0020-youtube-player-driven-by-postmessage.md)). The frame's
   address is built from a video ID that the page checks first, the page reads only messages from that frame with
-  YouTube's origin, and its Content-Security-Policy allows no other frame. The frame is another origin, so it can't
+  YouTube's origin, and its policy (below) allows no other frame. The frame is another origin, so it can't
   read the page, its secret or the API.
-- Left: requests that only read (GET) need no header, so another site could play a recording in a media element if it
-  guessed the job's ID; it can't read the bytes. The page's Content-Security-Policy limits only frames, so it is not
-  yet a second layer against script. Both are in [#125](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/125).
+- The page's Content-Security-Policy is a second layer behind the escaping. Only the app's own script files run, so
+  script in an injected text, an event handler or a `javascript:` link doesn't, and the page connects only to the app
+  and loads nothing from another host but YouTube's player. No other page can show it in a frame. Inline `style`
+  attributes are allowed, since the page uses them everywhere. Every browser test fails when a page goes against the
+  policy ([AgDR 29](agdr/AgDR-0029-a-strict-policy-and-eval-in-the-native-window-only.md)).
+- Left: the native window's page also allows `eval`, which pywebview's bridge needs; script has to run already to use
+  it. Browsers count every port of 127.0.0.1 as one site, so a page from another server on this computer isn't
+  marked `cross-site`; the secret, the signature and the Origin check still stop it. A browser too old to send
+  `Sec-Fetch-Site` is held back by the signature in the recording's address alone.
 
 ## The tray, the start at sign-in and the installer
 

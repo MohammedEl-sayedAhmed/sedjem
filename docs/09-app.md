@@ -879,7 +879,11 @@ the speaker step with a stand-in model process).
 
 - The server listens on this computer only: the app doesn't start if `[server] host` names an address that other
   computers can reach, and says why. It answers only requests addressed to 127.0.0.1, and refuses changes that
-  don't carry the app's own header, so other websites open in the same browser can't use it.
+  don't carry the app's own header, so other websites open in the same browser can't use it. It also refuses every
+  request that the browser marks as another site's, so such a website can't play a recording either. A link to the
+  page itself still opens it.
+- The page runs only the app's own scripts and connects only to the app: its Content-Security-Policy tells the
+  browser so ([the threat model](17-threat-model.md#the-local-server-and-its-page)).
 - Every request for data needs a secret that only your own window has. The app makes a new one each time it starts,
   on a new port, and keeps it in `session.key` in the data folder, a file that only your account can read (on
   Windows, the data folder's own permissions keep it, as they keep `secrets.json` and the transcripts). So other
@@ -989,7 +993,8 @@ Run the tests with `.venv/bin/python -m unittest discover -s tests -v`.
 Every request needs the header `X-Sedjem-Token` with the secret in `session.key` in the data folder, and every change
 also needs the header `X-Sedjem: 1`. The app's port is in `port` in the data folder. The secret is new each time the
 app starts, and so is the port, unless `--port` or `[server] port` names one. `GET /api/ping` needs neither header: it
-says only whether Sedjem answers.
+says only whether Sedjem answers. A request with the header `Sec-Fetch-Site: cross-site`, which browsers send for
+another website, is refused; a script sends no such header.
 
 | Call | What |
 |---|---|

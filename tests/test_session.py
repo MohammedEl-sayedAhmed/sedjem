@@ -342,6 +342,42 @@ class Server(unittest.TestCase):
                 self.assertEqual(self.call("GET", f"{path}?sig={sig}")[0], 401)
         self.assertEqual(self.call("DELETE", f"/api/jobs/{jid}/audio?sig={sig}", headers={"X-Sedjem": "1"})[0], 401)
 
+    def test_a_request_from_another_site_is_refused(self):
+        """As browsers mark them (Sec-Fetch-Site), a media element's and an image's included, which send no Origin.
+        Refused before the secret and the signature are looked at, so a right one doesn't help."""
+        jid = "20260101-000000-abcd"
+        media = [f"/api/jobs/{jid}/{kind}?sig={self.app.session.sign(jid)}" for kind in ("audio", "video")]
+        secret = {HEADER: self.app.session.secret}
+        for path in (*media, "/api/status", "/api/ping", "/static/app.js", "/static/index.html", "/"):
+            for method in ("GET", "HEAD"):
+                for dest in ("audio", "video", "image", "iframe", "empty", None):
+                    with self.subTest(path=path, method=method, dest=dest):
+                        sent = {"Sec-Fetch-Site": "cross-site", **secret, **({"Sec-Fetch-Dest": dest} if dest else {})}
+                        self.assertEqual(self.call(method, path, headers=sent)[0], 403)
+            for site in ("same-origin", "same-site", "none", None):
+                with self.subTest(path=path, site=site):
+                    sent = {**secret, **({"Sec-Fetch-Site": site} if site else {})}
+                    self.assertEqual(self.call("GET", path, headers=sent)[0], 404 if path in media else 200)
+
+    def test_a_link_on_another_site_opens_the_page_and_nothing_else(self):
+        link = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+        self.assertEqual(self.call("GET", "/", headers=link)[0], 200)
+        jid = "20260101-000000-abcd"
+        for path in ("/static/index.html", "/api/ping", f"/api/jobs/{jid}/audio?sig={self.app.session.sign(jid)}"):
+            with self.subTest(path=path):
+                self.assertEqual(self.call("GET", path, headers=link)[0], 403)
+
+    def test_the_policy_of_the_page(self):
+        for path in ("/", "/static/index.html", "/?window=other"):
+            with self.subTest(path=path):
+                self.assertEqual(self.call("GET", path)[1]["Content-Security-Policy"], server.PAGE_POLICY)
+        rules = dict(rule.split(" ", 1) for rule in server.PAGE_POLICY.split("; "))
+        self.assertEqual((rules["default-src"], rules["script-src"], rules["connect-src"], rules["frame-ancestors"]),
+                         ("'none'", "'self'", "'self'", "'none'"))
+        native = self.call("GET", desktop.native_address("/"))[1]["Content-Security-Policy"]
+        self.assertEqual(native, server.PAGE_POLICY.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"))
+        self.assertEqual(desktop.native_address("http://127.0.0.1:1/#/job/x"), "http://127.0.0.1:1/?window=native#/job/x")
+
     def test_login_from_the_page_the_app_opens(self):
         """open-sedjem.html is a local file, so its form comes with Origin: null. The answer is the app's own page
         that stores the secret and goes on."""
