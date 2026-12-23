@@ -285,8 +285,9 @@ Every package and native library has an entry, and so has a project whose code i
 That is a project which its build takes in as files of its own: a download, a submodule, a folder, or a single file or
 header. JavaScript counts too, such as meriyah and astring in yt-dlp-ejs.
 It is also one that shows under its own name in the finished library, as PyTorch's kernels do in CTranslate2. A small
-one inside a bundled library is in that library's note, with its text, such as x264's `x86inc.asm` in dav1d. A package
-that ships a notice file for what is inside it needs nothing more, as onnxruntime does.
+one inside a bundled library has an entry of its own, such as Darts-clone, or is in that library's note with its text,
+such as x264's `x86inc.asm` in dav1d. A package that ships a notice file for what is inside it needs nothing more, as
+onnxruntime does.
 
 These are left out:
 
