@@ -249,8 +249,9 @@ names on every system, and nothing is written outside the courses folder.
 
 YouTube hides the addresses of its streams behind a small JavaScript challenge, which yt-dlp answers with
 its yt-dlp-ejs scripts in a JavaScript runtime. The app uses Deno, or Node.js 22 or later, when
-one is installed. Both keep the script in a sandbox; QuickJS and Bun have none, so the app never uses
-them. When neither is found, the YouTube panel says so and offers to download Deno, pinned by
+one is installed. Deno gives the script no permissions. Node.js keeps it from files and from starting
+programs, but not from environment variables or, before version 25, from the network. QuickJS and Bun have
+no limits, so the app never uses them. When neither Deno nor Node.js is found, the YouTube panel says so and offers to download Deno, pinned by
 size and checksum like the models (about 40 MB, unpacked under `models/deno/`); *Settings → Models* lists
 it too. Without a runtime yt-dlp still gets many videos, but YouTube may hold some formats back.
 

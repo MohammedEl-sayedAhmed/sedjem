@@ -120,7 +120,9 @@ only programs the user runs can reach it.
   only from YouTube's hosts.
 - yt-dlp runs a script from YouTube to read the video's address. It runs in Deno without permissions or in Node.js
   with its permission model, and never in QuickJS or Bun, which have no sandbox. Without Deno and Node.js the script
-  doesn't run, and YouTube may hold some formats back.
+  doesn't run, and YouTube may hold some formats back. Left: Node.js's permission model isn't meant to stop malicious
+  code. A tampered script could read environment variables, where an API key may be, and before Node.js 25 it could
+  use the network. Deno allows neither.
 
 ## Whisper models converted from Hugging Face
 

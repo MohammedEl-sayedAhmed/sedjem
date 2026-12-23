@@ -177,8 +177,9 @@ def deno_path(cfg):
 
 
 def js_runtimes(cfg):
-    """yt-dlp's js_runtimes: the runtimes that run YouTube's script in a sandbox. Bun and QuickJS have none, so
-    they are left out, and yt-dlp uses no runtime that isn't named here; it picks the best one it finds."""
+    """yt-dlp's js_runtimes: the runtimes that limit what YouTube's script can do (Node.js less than Deno:
+    docs/17-threat-model.md). Bun and QuickJS set no limits, so they are left out, and yt-dlp uses no runtime that
+    isn't named here; it picks the best one it finds."""
     deno = deno_path(cfg)
     return {"deno": {"path": str(deno)} if deno else {}, "node": {}}
 
