@@ -278,14 +278,27 @@ class Server(unittest.TestCase):
         self.assertEqual(saved["sedjem-theme"], "dark")
         status, _, raw = self.call("GET", "/api/prefs", headers={HEADER: self.app.session.secret})
         self.assertEqual(json.loads(raw)["sedjem-sort"], "oldest")
-        self.assertIn(b'<html lang="en" data-theme="dark">', self.call("GET", "/")[2])  # no flash of the other theme
+        self.assertIn(b'<html lang="en" data-theme="dark" ', self.call("GET", "/")[2])  # no flash of the other theme
         self.assertNotIn("sedjem-sort", patch({"sedjem-sort": None})[1])  # null forgets it
         for bad in ({"sedjem-token": "x"}, {"sedjem-theme": 1}, {"sedjem-theme": "x" * 1001}, ["sedjem-theme"],
                     {"sedjem-sort": "\ud800"}):  # (a lone surrogate: JSON has it, UTF-8 can't write it)
             with self.subTest(bad=bad):
                 self.assertEqual(patch(bad)[0], 400)
         patch({"sedjem-theme": '"><script>alert(1)</script>'})  # kept, as text, but never put into the page
-        self.assertIn(b'<html lang="en">', self.call("GET", "/")[2])
+        self.assertIn(f'<html lang="en" data-copy="{server.COPY}">'.encode(), self.call("GET", "/")[2])
+
+    def test_the_page_says_which_kind_of_copy_it_is(self):
+        """For how to start Sedjem again (app/static/app.js, startAgain). It needs no secret, so it is one of three
+        words and nothing else about the computer."""
+        for frozen, windows, kind in ((True, True, "installed"), (True, False, "installed"),
+                                      (False, False, "source"), (False, True, "source-windows")):
+            with self.subTest(frozen=frozen, windows=windows):
+                self.assertEqual(server.copy_kind(frozen, windows), kind)
+                with mock.patch.object(server, "COPY", kind):
+                    status, _, page = self.call("GET", "/")
+                self.assertEqual(status, 200)
+                self.assertEqual(re.search(rb"<html[^>]*>", page)[0], f'<html lang="en" data-copy="{kind}">'.encode())
+        self.assertEqual(server.COPY, "source-windows" if os.name == "nt" else "source", "the tests run from source")
 
     def test_the_port_is_the_apps_alone(self):
         """No other program, another account's included, can bind the port too and take some of its connections: on
@@ -329,11 +342,73 @@ class Server(unittest.TestCase):
                 self.assertEqual(self.call("GET", f"{path}?sig={sig}")[0], 401)
         self.assertEqual(self.call("DELETE", f"/api/jobs/{jid}/audio?sig={sig}", headers={"X-Sedjem": "1"})[0], 401)
 
+    def test_a_request_from_another_site_is_refused(self):
+        """As browsers mark them (Sec-Fetch-Site), a media element's and an image's included, which send no Origin.
+        Refused before the secret and the signature are looked at, so a right one doesn't help."""
+        jid = "20260101-000000-abcd"
+        media = [f"/api/jobs/{jid}/{kind}?sig={self.app.session.sign(jid)}" for kind in ("audio", "video")]
+        secret = {HEADER: self.app.session.secret}
+        for path in (*media, "/api/status", "/api/ping", "/static/app.js", "/static/index.html", "/"):
+            for method in ("GET", "HEAD"):
+                for dest in ("audio", "video", "image", "iframe", "empty", None):
+                    with self.subTest(path=path, method=method, dest=dest):
+                        sent = {"Sec-Fetch-Site": "cross-site", **secret, **({"Sec-Fetch-Dest": dest} if dest else {})}
+                        self.assertEqual(self.call(method, path, headers=sent)[0], 403)
+            # none: an address typed, or the browser's own Save video as; no header: a script, an old browser. Data is
+            # given to these and the page alone: not to a page on another port of 127.0.0.1 (same-site), and not for
+            # a value that no browser sends
+            for site in ("same-origin", "none", None, "same-site", "Cross-Site", "none, cross-site"):
+                with self.subTest(path=path, site=site):
+                    sent = {**secret, **({"Sec-Fetch-Site": site} if site else {})}
+                    refused = site not in ("same-origin", "none", None) and path.startswith("/api/")
+                    self.assertEqual(self.call("GET", path, headers=sent)[0],
+                                     403 if refused else 404 if path in media else 200)
+
+    def test_data_is_never_given_ahead(self):
+        """A page on any site can have the browser ask for an address before it goes there, and Chromium marks that
+        request "none", as one of the user's own. The page itself, which holds no data, may be asked for so."""
+        jid = "20260101-000000-abcd"
+        media = f"/api/jobs/{jid}/audio?sig={self.app.session.sign(jid)}"
+        for purpose in ("prefetch", "prefetch;prerender"):
+            for site in ("none", "same-origin", None):
+                sent = {"Sec-Purpose": purpose, "Sec-Fetch-Dest": "document", HEADER: self.app.session.secret,
+                        **({"Sec-Fetch-Site": site} if site else {})}
+                for path, status in ((media, 403), ("/api/status", 403), ("/", 200)):
+                    with self.subTest(purpose=purpose, site=site, path=path):
+                        self.assertEqual(self.call("GET", path, headers=sent)[0], status)
+
+    def test_a_link_on_another_site_opens_the_page_and_nothing_else(self):
+        link = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+        self.assertEqual(self.call("GET", "/", headers=link)[0], 200)
+        jid = "20260101-000000-abcd"
+        for path in ("/static/index.html", "/api/ping", f"/api/jobs/{jid}/audio?sig={self.app.session.sign(jid)}"):
+            with self.subTest(path=path):
+                self.assertEqual(self.call("GET", path, headers=link)[0], 403)
+
+    def test_the_policy_of_the_page(self):
+        for path in ("/", "/static/index.html", "/?window=other"):
+            with self.subTest(path=path):
+                self.assertEqual(self.call("GET", path)[1]["Content-Security-Policy"], server.PAGE_POLICY)
+        rules = dict(rule.split(" ", 1) for rule in server.PAGE_POLICY.split("; "))
+        self.assertEqual((rules["default-src"], rules["script-src"], rules["connect-src"], rules["frame-ancestors"]),
+                         ("'none'", "'self'", "'self'", "'none'"))
+        native = self.call("GET", desktop.native_address("/"))[1]["Content-Security-Policy"]
+        self.assertEqual(native, server.NATIVE_POLICY)
+        self.assertEqual(native, server.PAGE_POLICY.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"))
+        for site, policy in (("none", server.NATIVE_POLICY), ("same-origin", server.NATIVE_POLICY),
+                             ("same-site", server.NATIVE_POLICY), ("cross-site", server.PAGE_POLICY)):
+            with self.subTest(site=site):  # a link on another site can't open the page with eval
+                sent = {"Sec-Fetch-Site": site, "Sec-Fetch-Dest": "document"}
+                status, headers, _ = self.call("GET", desktop.native_address("/"), headers=sent)
+                self.assertEqual((status, headers["Content-Security-Policy"]), (200, policy))
+        self.assertEqual(desktop.native_address("http://127.0.0.1:1/#/job/x"), "http://127.0.0.1:1/?window=native#/job/x")
+
     def test_login_from_the_page_the_app_opens(self):
-        """open-sedjem.html is a local file, so its form comes with Origin: null. The answer is the app's own page
-        that stores the secret and goes on."""
+        """open-sedjem.html is a local file, so its form comes with Origin: null, and marked as another site's. The
+        answer is the app's own page that stores the secret and goes on."""
         status, headers, body = self.call("POST", "/api/login", f"secret={self.app.session.secret}",
-                                          {"Content-Type": "application/x-www-form-urlencoded", "Origin": "null"})
+                                          {"Content-Type": "application/x-www-form-urlencoded", "Origin": "null",
+                                           "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Dest": "document"})
         self.assertEqual(status, 200)
         self.assertTrue(headers["Content-Type"].startswith("text/html"))
         self.assertEqual(headers["Cache-Control"], "no-store")

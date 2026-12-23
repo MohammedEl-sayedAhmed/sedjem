@@ -2,7 +2,9 @@
 
 Safety: it listens on this computer only (make_server refuses any other host), answers only requests
 addressed to 127.0.0.1 (no DNS rebinding), and every request that changes something must carry the
-X-Sedjem header, which other websites open in the same browser cannot send (no cross-site requests).
+X-Sedjem header, which other websites open in the same browser cannot send (no cross-site requests). A
+request that the browser marks as another site's is refused too, reading ones included; only the page itself
+may be opened from anywhere (Handler.guard).
 Every /api request except /api/ping and /api/login must also carry the secret that only this user's
 own window has (app/session.py), since other programs on the computer, other user accounts included,
 can connect too; the port is new at each start, and so is the secret. Running jobs for other computers (app/remote.py) has a server of its own, on another
@@ -14,7 +16,9 @@ settings as they are at that moment (Handler.assistant): the switch for links or
 folder the user allowed, a hosted model only when allowed, never another computer, and a cancel only of a job an
 assistant started. Each job an assistant starts is marked "assistant": {"client": name}.
 """
+import base64
 import collections
+import hashlib
 import json
 import os
 import posixpath
@@ -53,13 +57,30 @@ def _utf8(text):
         return False
 
 
+def copy_kind(frozen=FROZEN, windows=os.name == "nt"):
+    """The kind of copy this is, for how the page says to start it again (app/static/app.js, startAgain): "installed"
+    (a desktop build), "source" (the project folder, with app.sh) or "source-windows" (the same, with app.cmd)."""
+    return "installed" if frozen else "source-windows" if windows else "source"
+
+
+COPY = copy_kind()
+
 # The page's preferences (app/static/app.js, updates.js), kept in <storage>/page.json, not in the browser: the port,
 # and with it the page's origin and its localStorage, is new at each start (app/session.py)
 PREFS = ("sedjem-theme", "sedjem-sort", "sedjem-video-large", "sedjem-update-noticed", "sedjem-update-from",
          "sedjem-youtube-video")
 PREFS_FILE = "page.json"
-# The page may frame nothing but YouTube's player, which plays a video added with streaming (app/static/youtube.js)
-PAGE_POLICY = {"Content-Security-Policy": "frame-src https://www.youtube-nocookie.com"}
+# What the page may load and run, a second layer behind the escaping: the app's own files and API, and nothing inline
+# but style attributes, which the page is full of. data: is the tick of a checkbox (app.css), blob: a recording picked
+# to upload, played before it is sent, and the one frame YouTube's player, which plays a video added with streaming
+# (app/static/youtube.js). See docs/agdr/AgDR-0028-a-strict-policy-and-eval-in-the-native-window-only.md.
+PAGE_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; "
+               "img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; "
+               "frame-src https://www.youtube-nocookie.com; "
+               "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+# The native window opens /?window=native (app/desktop.py): pywebview makes the functions of its bridge with
+# new Function and answers them through eval, both in the page, so there, and only there, the policy allows eval
+NATIVE_POLICY = PAGE_POLICY.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'")
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png"}
 AUDIO_EXT = re.compile(r"^\.[A-Za-z0-9]{1,6}$")
@@ -585,6 +606,17 @@ class Handler(BaseHTTPRequestHandler):
             return  # login() checks the secret itself
         if origin and origin.removeprefix("http://") not in allowed:
             raise ApiError(403, "cross-site request refused")
+        # Browsers say where a request comes from, also for a media element or an image, which send no Origin
+        site = self.headers.get("Sec-Fetch-Site")
+        if path.startswith("/api/"):
+            # Data is for the page alone: a page on another port of this computer is "same-site". "none" is the user's
+            # own doing, such as the browser's Save video as; but a speculation rule on another site makes the browser
+            # ask ahead with "none" too, for a tab that site then opens, and Sec-Purpose tells the two apart
+            refused = site not in (None, "none", "same-origin") or self.headers.get("Sec-Purpose") is not None
+        else:  # the page holds no data, so a link on another site may open it, but nothing may load or frame it
+            refused = site == "cross-site" and not (path == "/" and self.headers.get("Sec-Fetch-Dest") == "document")
+        if refused:
+            raise ApiError(403, "cross-site request refused")
         if method not in ("GET", "HEAD") and self.headers.get("X-Sedjem") != "1":
             raise ApiError(403, "missing X-Sedjem header")
         if path.startswith("/api/") and path != "/api/ping" and not self.app.session.allows(self.headers):
@@ -652,17 +684,21 @@ class Handler(BaseHTTPRequestHandler):
         if STATIC not in f.parents or not f.is_file():
             raise ApiError(404, "not found")
         self.reply(200, f.read_bytes(), TYPES.get(f.suffix, "application/octet-stream"),
-                   headers=PAGE_POLICY if f.suffix == ".html" else None)
+                   headers={"Content-Security-Policy": PAGE_POLICY} if f.suffix == ".html" else None)
 
-    def index(self, _params):
+    def index(self, params):
         """The page, in the theme the user chose (app/static/index.html would find it in localStorage, which is new
-        with each port), so it doesn't show the other theme while it loads its preferences. This is the one
-        preference the page shows before it has the secret: light or dark, nothing else."""
+        with each port), so it doesn't show the other theme while it loads its preferences, and with the kind of copy
+        (COPY), so it can say how to start Sedjem again when it has no status. A browser without the secret gets
+        this page too, so nothing else goes into it."""
         page = (STATIC / "index.html").read_text(encoding="utf-8")
         theme = self.app.prefs().get("sedjem-theme")
-        if theme in ("light", "dark"):
-            page = page.replace('<html lang="en">', f'<html lang="en" data-theme="{theme}">', 1)
-        self.reply(200, page.encode(), TYPES[".html"], headers=PAGE_POLICY)
+        shown = f' data-theme="{theme}"' if theme in ("light", "dark") else ""
+        page = page.replace('<html lang="en">', f'<html lang="en"{shown} data-copy="{COPY}">', 1)
+        # (the native window's own start is never cross-site: a link on another site gets the page without eval)
+        native = params.get("window") == "native" and self.headers.get("Sec-Fetch-Site") != "cross-site"
+        policy = NATIVE_POLICY if native else PAGE_POLICY
+        self.reply(200, page.encode(), TYPES[".html"], headers={"Content-Security-Policy": policy})
 
     # ---- API ----------------------------------------------------------------------------------------
     def ping(self, params):
@@ -694,8 +730,13 @@ class Handler(BaseHTTPRequestHandler):
         # the address the page goes on to is made here, never taken from the request
         jid = form.get("job", [""])[-1]
         job = jid if re.fullmatch(ID, jid) and self.app.store.get(jid) is not None else None
-        self.reply(200, self.app.session.landing_page(job).encode(), "text/html; charset=utf-8",
-                   headers={"Referrer-Policy": "no-referrer"})
+        page = self.app.session.landing_page(job)
+        script = page.partition("<script>")[2].partition("</script>")[0]  # its only one, allowed by its hash
+        digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+        self.reply(200, page.encode(), "text/html; charset=utf-8",
+                   headers={"Referrer-Policy": "no-referrer",
+                            "Content-Security-Policy": f"default-src 'none'; script-src 'sha256-{digest}'; "
+                                                       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"})
 
     def status(self, _params):
         self.json(self.app.status())

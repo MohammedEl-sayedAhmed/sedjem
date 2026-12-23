@@ -824,6 +824,7 @@ label.set-row.off { cursor: not-allowed; }  /* Settings → Desktop with no tray
 .set-nav button[aria-selected="true"] svg { color: var(--accent); }
 .set-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .set-panel { padding: 18px 22px 22px; overflow-y: auto; min-width: 0; }
+.set-panel:focus-visible, .set-item:focus-visible { outline-offset: -2px; }  /* the focus after its control is gone (app.js, keepSetFocus) */
 .set-panel > h3, .set-head h3 { font-size: 16px; margin: 0 0 12px; }
 .set-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .set-head h3 { margin: 0; }

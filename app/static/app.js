@@ -125,12 +125,19 @@ async function signIn() {
 let signingIn = null;  // one attempt at a time, shared by the requests that were refused meanwhile
 const signInOnce = () => (signingIn ??= signIn().catch(() => false).finally(() => { signingIn = null; }));
 
+// How to start this copy of Sedjem again, as the end of a sentence. The kind of copy comes with the page (app/server.py,
+// index), since some of these texts show when there is no status. plain: without markup, for confirm().
+function startAgain(plain = false) {
+  const file = { source: "./app.sh", "source-windows": "app.cmd" }[document.documentElement.dataset.copy];
+  return file ? `start it again with ${plain ? file : `<code>${file}</code>`} in the project folder` : "open Sedjem again";
+}
+
 function noAccess() {  // a tab that wasn't opened by the app: say how to open it
   if (document.getElementById("noAccess")) return;
   document.body.insertAdjacentHTML("beforeend", `<div id="noAccess" class="no-access" role="alert">
     <h1>Open Sedjem from its own window</h1>
-    <p>This page has no access to Sedjem, or Sedjem has restarted since it opened. Open Sedjem from its menu, or start
-    it with <code>./app.sh</code>: the page that opens is let in.</p></div>`);
+    <p>This page has no access to Sedjem, or Sedjem has restarted since it opened. To get in,
+    ${startAgain()} and use the page that opens.</p></div>`);
 }
 
 const api = {
@@ -2208,7 +2215,57 @@ function toggleDetails(tab, id) {
 }
 const REDUCED = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// The focus over a drawing (#230). A control of the new copy is the old one again when it has the same id, or the same
+// tag, data- attributes and address in a row of the same name; among equal ones, the one at the same place. So a new
+// control needs nothing of its own. One that is gone (Cancel, when its download ended) or is disabled now leaves the
+// focus to its row, and without a row to the panel, where a key that was meant for it presses nothing else.
+const SET_ROW = ".set-item, .set-row, .ai-snippet, li";
+function setKey(el) {
+  const row = el.closest(SET_ROW);
+  return JSON.stringify([el.id || [el.tagName, el.getAttribute("href"), { ...el.dataset }, row?.querySelector("b, bdi")?.textContent, el === row]]);
+}
+// Called before a drawing; returns what gives the focus back after it
+function keepSetFocus() {
+  const now = document.activeElement, was = now?.closest("select") || now;  // an open list has it on one of its options
+  if (!was?.closest("#settingsBody")) return () => {};
+  const places = [was, was.closest(SET_ROW)].filter(Boolean).map((el) => {
+    const key = setKey(el), same = () => $$(`#settingsBody ${el.tagName}`).filter((x) => setKey(x) === key), at = same().indexOf(el);
+    return () => { const now = same(); return now[Math.min(at, now.length - 1)]; };
+  });
+  return () => {
+    for (const place of [...places, () => $("#set-panel")]) {
+      const el = place();
+      if (!el) continue;
+      if (el.tabIndex < 0) el.tabIndex = -1;  // a row or the panel, which can't have the focus otherwise
+      el.focus({ preventScroll: true });
+      if (document.activeElement === el) return;
+    }
+  };
+}
+
+// While Space or the pointer is down on a control or a row, a drawing would take it away before the release, and the
+// press would do nothing: Settings waits, and is drawn right after it. Enter acts at once, so it needs no waiting. A
+// list isn't waited for: the system can take the release of the pointer that opened it.
+const PRESS = { down: false, late: false };
+function pressStart(e) {
+  if (e.type === "keydown" ? e.key !== " " : !e.isPrimary || e.button !== 0) return;
+  PRESS.down = !!e.target.closest("button, a, input, label, [data-row]") && !e.target.closest("select");
+}
+function pressEnd(e) {
+  if (!PRESS.down || (e.type === "keyup" && e.key !== " ")) return;
+  PRESS.down = false;
+  setTimeout(() => { if (PRESS.late && $("#settings").open) renderSettings(); });  // after the click that the release makes
+}
+["pointerdown", "keydown"].forEach((t) => $("#settingsBody").addEventListener(t, pressStart));
+["pointerup", "pointercancel", "contextmenu", "keyup", "blur"].forEach((t) => window.addEventListener(t, pressEnd));
+
+// For an answer from the server, which can come when another tab is open: only the tab it belongs to is drawn. It is
+// drawn fresh when it is opened again, and a key being typed on the other tab isn't emptied.
+const redrawTab = (tab) => $("#settings").open && SET.tab === tab && renderSettings();
+
 function renderSettings(focus) {
+  PRESS.late = PRESS.down && $("#settings").open;
+  if (PRESS.late) return;
   const st = S.status;
   const hosted = st.models.filter((m) => m.kind === "hosted");
   const local = st.models.filter((m) => m.kind === "local" && m.download);
@@ -2227,15 +2284,14 @@ function renderSettings(focus) {
   const panel = { models: modelsPanel, add: addPanel, hosted: hostedPanel, speed: speedPanel, assistants: assistantsPanel,
     remote: remotePanel, desktop: desktopPanel, about: aboutPanel, updates: updatesPanel }[SET.tab](items, hosted);
   // Redrawing the same tab (download progress every 1.5 s, a row opened) keeps the panel where it was scrolled,
-  // the row of tabs on a narrow screen too, and the focus on a tab or switch drawn again
+  // the row of tabs on a narrow screen too, and the focus on the same control
   const old = $("#set-panel"), top = old?.getAttribute("aria-labelledby") === `tab-${SET.tab}` ? old.scrollTop : 0;
-  const left = $("#settings .set-nav")?.scrollLeft || 0, was = document.activeElement;
-  const again = was?.closest?.("#settingsBody") ? (was.id ? `#${CSS.escape(was.id)}` : was.dataset.setting ? `[data-setting="${was.dataset.setting}"]` : "") : "";
+  const left = $("#settings .set-nav")?.scrollLeft || 0, focusAgain = keepSetFocus();
   $("#settingsBody").innerHTML = `<div class="set-layout">${nav}
     <div class="set-panel" id="set-panel" role="tabpanel" aria-labelledby="tab-${SET.tab}">${panel}</div></div>`;
   if (top) $("#set-panel").scrollTop = top;
   if (left) $("#settings .set-nav").scrollLeft = left;
-  if (again) $(`#settingsBody ${again}`)?.focus({ preventScroll: true });
+  focusAgain();
   bindSettings(focus);
 }
 
@@ -2536,18 +2592,18 @@ function bindSettings(focus) {
   $$("[data-key-form]").forEach((form) => (form.onsubmit = (e) => { e.preventDefault(); saveKey(form.dataset.keyForm, $("[data-key]", form).value, $("[data-region]", form)?.value); }));
   $$("[data-clear-key]").forEach((b) => (b.onclick = () => { if (confirm("Remove the saved key?")) saveKey(b.dataset.clearKey, ""); }));
   $$("[data-power]").forEach((b) => (b.onclick = async () => {
-    try { await api.post("/api/power", { profile: b.dataset.power }); await refreshStatus(); renderSettings(); toast(`Power mode: ${b.dataset.power}`); } catch (e) { toast(e.message, "error"); }
+    try { await api.post("/api/power", { profile: b.dataset.power }); await refreshStatus(); redrawTab("speed"); toast(`Power mode: ${b.dataset.power}`); } catch (e) { toast(e.message, "error"); }
   }));
   $$("input[data-setting], select[data-setting]").forEach((el) => (el.onchange = async () => {
-    const key = el.dataset.setting;
+    const key = el.dataset.setting, tab = SET.tab;
     const value = el.type === "radio" || el.tagName === "SELECT" ? el.value  // the speaker model, the default model (Settings → Models)
       : key === "device" ? (el.checked ? "auto" : "cpu") : key === "threads" ? parseInt(el.value, 10) : el.checked;
     if (key === "threads" && !(value >= 1 && value <= cores)) { el.value = threads; return; }
-    try { S.status = await api.post("/api/settings", { [key]: value }); renderTop(); renderSettings(); if (S.route.name === "new") renderModelGrid(); toast("Saved"); }
+    try { S.status = await api.post("/api/settings", { [key]: value }); renderTop(); redrawTab(tab); if (S.route.name === "new") renderModelGrid(); toast("Saved"); }
     catch (e) {
       toast(e.message, "error");
       // not saved (start at sign-in can fail to write its entry, #155): the switch goes back to what is saved
-      if (el.type === "checkbox") { await refreshStatus(); if ($("#settings").open) renderSettings(); }
+      if (el.type === "checkbox") { await refreshStatus(); redrawTab(tab); }
     }
     if (key === "remote_serve") loadRemote();  // listening or not, its addresses and code (remote.js)
   }));
@@ -2657,7 +2713,7 @@ function bindHub() {
   if (add) add.onclick = hubAdd;
 }
 
-const rerenderHub = () => $("#settings").open && renderSettings();
+const rerenderHub = () => redrawTab("add");
 
 async function hubCheck(file) {
   const url = HUB.url.trim();
@@ -2678,6 +2734,7 @@ async function addModel(body, name) {
     S.status = await api.post("/api/hub/add", body);
     toast(`Added ${name}. The download has started.`);
     renderTop(); scheduleStatus();
+    if (SET.tab === "models") refreshDownloadViews();  // opened meanwhile: a download that is done already changes no status
     if (S.route.name === "new") renderNew();
     return null;
   } catch (e) { return e.message; }
@@ -2751,9 +2808,9 @@ async function askQuit() {
   const own = S.jobs.filter((j) => ACTIVE.has(j.status)).length, served = S.served || 0, active = own + served;
   const theirs = served > 1 ? "for other computers" : "for another computer";
   const what = `${active} transcription${active > 1 ? "s" : ""}${served && !own ? ` ${theirs}` : ""}`;
-  if (!confirm(active ? `${what} ${active > 1 ? "are" : "is"} still running and will be stopped${served && own ? `, ${served} of them ${theirs}` : ""}. Quit Sedjem?` : "Quit Sedjem? You can start it again with ./app.sh.")) return;
+  if (!confirm(active ? `${what} ${active > 1 ? "are" : "is"} still running and will be stopped${served && own ? `, ${served} of them ${theirs}` : ""}. Quit Sedjem?` : `Quit Sedjem? To come back, ${startAgain(true)}.`)) return;
   try { await api.post("/api/quit"); } catch (e) { /* the server is going away */ }
-  document.body.innerHTML = `<div class="welcome" style="padding-top:20vh"><h1>Sedjem has stopped</h1><p>Start it again with <code>./app.sh</code> in the project folder.</p></div>`;
+  document.body.innerHTML = `<div class="welcome" style="padding-top:20vh"><h1>Sedjem has stopped</h1><p>To come back, ${startAgain()}.</p></div>`;
 }
 
 // The tray's Quit can't reach the page, so the server keeps its question (GET /api/jobs says one waits). The first
@@ -2891,7 +2948,7 @@ function scheduleJobs() {
 (async function init() {
   await loadPrefs().catch(() => {});  // before anything reads them: the theme, the order, updates.js's notes
   await refreshStatus();
-  if (!S.status) { view.innerHTML = `<div class="welcome"><h1>Can't reach the app</h1><p>Start it with <code>./app.sh</code>.</p></div>`; return; }
+  if (!S.status) { view.innerHTML = `<div class="welcome"><h1>Can't reach the app</h1><p>If it has stopped, ${startAgain()}.</p></div>`; return; }
   await refreshJobs();
   window.addEventListener("hashchange", route);
   route();

@@ -661,7 +661,7 @@ class Api(unittest.TestCase):
     def test_7_the_page_frames_only_youtubes_player(self):
         for path in ("/", "/static/index.html"):
             with urllib.request.urlopen(self.base + path, timeout=30) as r:
-                self.assertEqual(r.headers["Content-Security-Policy"], "frame-src https://www.youtube-nocookie.com", path)
+                self.assertIn("; frame-src https://www.youtube-nocookie.com; ", r.headers["Content-Security-Policy"], path)
         with urllib.request.urlopen(self.base + "/static/app.js", timeout=30) as r:
             self.assertIsNone(r.headers["Content-Security-Policy"])
 

@@ -255,6 +255,7 @@ def check_mcp(tmp):
 
 def check_window(url):
     import webview
+    from .desktop import native_address
     outcome = {"ok": False}
 
     def probe(win):
@@ -274,7 +275,7 @@ def check_window(url):
     watchdog.daemon = True
     watchdog.start()
     try:
-        webview.start(probe, webview.create_window("Sedjem self-test", url, width=900, height=600))
+        webview.start(probe, webview.create_window("Sedjem self-test", native_address(url), width=900, height=600))
     except Exception as e:  # noqa: BLE001
         outcome["error"] = f"{type(e).__name__}: {e}"
     watchdog.cancel()
