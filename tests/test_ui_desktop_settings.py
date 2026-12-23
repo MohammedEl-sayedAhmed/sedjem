@@ -65,10 +65,15 @@ class DesktopCase(UiTestCase):
         self.page.keyboard.press("ArrowUp")
         self.page.wait_for_selector("#settings #tab-desktop[aria-selected='true']")
         self.page.wait_for_function("() => window.desktopDrawn")
-        self.assertTrue(self.page.eval_on_selector("#tab-desktop", "t => t === document.activeElement"))
+        self.assertEqual(self.focused(), "tab-desktop")
 
     def switch(self, key):
         return self.page.locator(f"#settings #desk-{key}")
+
+    def focused(self):
+        """The id of what has the focus, read in one step: a redraw gives the focus to the new copy of a tab or a
+        switch, so one looked up first can be the old copy by the time it is compared."""
+        return self.page.evaluate("() => document.activeElement.id")
 
 
 class Tab(DesktopCase):
@@ -78,6 +83,35 @@ class Tab(DesktopCase):
         tabs = self.page.eval_on_selector_all("#settings [role=tab]", "ts => ts.map((t) => t.dataset.setTab)")
         self.assertEqual(tabs[tabs.index("desktop") + 1], "about")
         self.assertEqual(self.page.inner_text("#settings #tab-desktop").strip(), "Desktop")
+
+    def test_the_focus_stays_when_the_status_comes_late(self):
+        """Opening the tab reads the status again and draws the panel a second time: the focus is on the tab before
+        and after it, or on the switch the user went on to while waiting."""
+        self.desktop()
+        for on in ("tab-desktop", "desk-start_at_sign_in"):
+            with self.subTest(on=on):
+                self.page.goto("about:blank")
+                self.open()
+                self.open_settings("about")
+                self.page.focus("#settings #tab-about")
+                held = []
+                self.page.route("**/api/status", lambda route: held.append(route))
+                self.page.keyboard.press("ArrowUp")
+                for _ in range(100):
+                    if held:
+                        break
+                    self.page.wait_for_timeout(50)
+                self.assertTrue(held, "the tab asked for the status")
+                self.assertEqual(self.focused(), "tab-desktop", "at once, without the answer")
+                if on != "tab-desktop":
+                    self.page.keyboard.press("Tab")
+                self.assertEqual(self.focused(), on)
+                self.page.evaluate("() => { window.first = document.querySelector('#set-panel'); }")
+                for route in held:
+                    route.continue_()
+                self.page.unroute("**/api/status")
+                self.page.wait_for_function("() => document.querySelector('#set-panel') !== window.first")
+                self.assertEqual(self.focused(), on, "after the second drawing")
 
     def test_in_a_browser_one_line_and_no_switches(self):
         self.open_desktop_tab()
@@ -157,11 +191,11 @@ class Saving(DesktopCase):
         self.page.keyboard.press("Tab")  # from the tab to the panel's first switch
         for key, was in KEYS.items():
             with self.subTest(key=key):
-                self.assertTrue(self.switch(key).evaluate("e => e === document.activeElement"), f"focus on {key}")
+                self.assertEqual(self.focused(), f"desk-{key}")
                 self.page.keyboard.press("Space")
                 self.page.wait_for_function(f"() => S.status.settings.{key} === {str(not was).lower()}")
                 self.assertIs(self.app.cfg.setting(key), not was)
-                self.assertTrue(self.switch(key).evaluate("e => e === document.activeElement"), "the focus stays")
+                self.assertEqual(self.focused(), f"desk-{key}", "the focus stays")
                 self.page.keyboard.press("Tab")
         self.assertEqual(entry.calls, [True])
 
