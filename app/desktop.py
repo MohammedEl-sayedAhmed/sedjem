@@ -317,6 +317,13 @@ def show_error(text):
         ctypes.windll.user32.MessageBoxW(None, text, "Sedjem", 0x10)  # MB_ICONERROR
 
 
+def native_address(url):
+    """The app's address for a native window: its page allows eval, which pywebview's bridge needs (app/server.py,
+    NATIVE_POLICY). A browser gets the page without it."""
+    page, hash_, route = url.partition("#")
+    return f"{page}?window=native{hash_}{route}"
+
+
 def native_window(url, app, title="Sedjem", secret=None, made=None):
     """Show the app in a pywebview window until it is closed. False if no GUI backend is available. Without app (a
     copy that is already running), secret is that copy's, so the window's page can still be let in. made(window) is
@@ -329,7 +336,7 @@ def native_window(url, app, title="Sedjem", secret=None, made=None):
         print("no WebView2 runtime; using a browser window", file=sys.stderr)
         return False
     api = Api(app) if app else SessionApi(secret) if secret else None
-    window = webview.create_window(title, url, js_api=api, width=1280, height=860, min_size=(820, 560),
+    window = webview.create_window(title, native_address(url), js_api=api, width=1280, height=860, min_size=(820, 560),
                                    text_select=True)
     if api:
         api._window = window
