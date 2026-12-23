@@ -219,6 +219,19 @@ class FocusWhileDownloading(DownloadingCase):
         now = self.focused()
         self.assertEqual((now["on"], now["row"]), ("BUTTON", title))
 
+    def test_the_focus_stays_on_a_list_after_a_choice(self):
+        """Drawn in the app's style, an open list has the focus on one of its options."""
+        self.open()
+        self.open_settings("add")
+        files = self.page.locator("#set-panel [data-catalog-file]").first
+        key, was = files.get_attribute("data-catalog-file"), files.input_value()
+        files.focus()
+        for k in ("Space", "ArrowDown", "Enter"):
+            self.page.keyboard.press(k)
+        self.page.wait_for_function("([key, was]) => HUB.pick[key] && HUB.pick[key] !== was", arg=[key, was])
+        now = self.focused()
+        self.assertEqual((now["on"], now["data"]), ("SELECT", {"catalogFile": key}))
+
     def test_a_control_that_is_gone_with_its_row_leaves_the_focus_in_the_panel(self):
         self.open()
         self.open_settings("models")
@@ -226,6 +239,76 @@ class FocusWhileDownloading(DownloadingCase):
         self.page.evaluate("""() => { const id = document.activeElement.dataset.details;
             S.status.models = S.status.models.filter((m) => m.id !== id); renderSettings(); }""")
         self.assertEqual(self.page.evaluate("() => document.activeElement.id"), "set-panel")
+
+
+class LateAnswers(UiTestCase):
+    """An answer that comes when another tab is open doesn't draw it: a key being typed there would be emptied, and
+    the rest of it would land in the empty field (#230)."""
+    KEY = "dg-key-being-typed"
+    FOUND = {"repo": "org/asr-gguf", "file": "asr.gguf", "label": "GGUF for transcribe.cpp", "kind": "gguf", "size": 372,
+             "licence": "MIT", "revision": "1234567890", "choices": []}
+
+    def answer_late(self, path, ask, answer=None):
+        """Ask the server for something, open Hosted services, and type a key while the answer comes."""
+        held = []
+        self.page.route(path, lambda route: held.append(route))
+        ask()
+        for _ in range(100):
+            if held:
+                break
+            self.page.wait_for_timeout(20)
+        self.assertTrue(held, "the server was asked")
+        self.page.click("#settings #tab-hosted")
+        self.page.click("#key-deepgram [data-key-toggle]")
+        field = self.page.locator("#key-deepgram input[data-key]")
+        self.page.keyboard.type(self.KEY[:6])
+        with self.page.expect_response(path):
+            held[0].continue_() if answer is None else held[0].fulfill(json=answer)
+        self.page.wait_for_timeout(500)  # what the page does with the answer, with a status check where it asks for one
+        self.page.keyboard.type(self.KEY[6:])
+        self.assertEqual(field.input_value(), self.KEY)
+        self.page.unroute(path)
+
+    def test_a_check_of_a_link(self):
+        self.open()
+        self.open_settings("add")
+        self.page.click("[data-set-add='hub']")
+        self.page.fill("#hubUrl", "org/asr-gguf")
+        self.answer_late("**/api/hub/inspect", lambda: self.page.press("#hubUrl", "Enter"), self.FOUND)
+        self.page.click("#settings #tab-add")
+        self.assertIn("GGUF for transcribe.cpp", self.page.inner_text(".hub-found"), "it shows on its own tab")
+
+    def test_a_switch(self):
+        self.open()
+        self.open_settings("speed")
+        self.answer_late("**/api/settings", lambda: self.page.click("#settings label:has([data-setting='device']) b"))
+        self.page.click("#settings #tab-speed")
+        self.assertFalse(self.page.is_checked("#settings [data-setting='device']"))
+
+    def test_the_power_mode(self):
+        self.open()
+        self.page.evaluate("() => { S.status.power = 'balanced'; }")
+        self.open_settings("speed")
+        self.answer_late("**/api/power", lambda: self.page.click("#settings [data-power='performance']"), {})
+
+    def test_a_folder_for_assistants(self):
+        self.addCleanup(self.app.cfg.save_settings, mcp_folders=[])
+        self.open()
+        self.open_settings("assistants")
+        self.page.wait_for_selector("#aiClear")
+        self.page.fill("#aiFolderPath", str(self.home))
+        self.answer_late("**/api/settings", lambda: self.page.press("#aiFolderPath", "Enter"))
+        self.page.click("#settings #tab-assistants")
+        self.page.wait_for_selector("#set-panel [data-ai-folder-remove]")
+        self.assertEqual(self.page.input_value("#aiFolderPath"), "")
+
+    def test_the_list_of_what_assistants_asked(self):
+        self.open()
+        self.open_settings("assistants")
+        self.page.wait_for_selector("#aiClear")
+        self.page.on("dialog", lambda d: d.accept())
+        data = self.api("GET", "/api/assistants")["json"]
+        self.answer_late("**/api/assistants/log/clear", lambda: self.page.evaluate("() => { aiClearLog(); }"), data)
 
 
 if __name__ == "__main__":

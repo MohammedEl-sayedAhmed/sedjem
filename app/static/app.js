@@ -2219,7 +2219,7 @@ function setKey(el) {
 }
 // Called before a drawing; returns what gives the focus back after it
 function keepSetFocus() {
-  const was = document.activeElement;
+  const now = document.activeElement, was = now?.closest("select") || now;  // an open list has it on one of its options
   if (!was?.closest("#settingsBody")) return () => {};
   const places = [was, was.closest(SET_ROW)].filter(Boolean).map((el) => {
     const key = setKey(el), same = () => $$(`#settingsBody ${el.tagName}`).filter((x) => setKey(x) === key), at = same().indexOf(el);
@@ -2251,6 +2251,10 @@ function pressEnd(e) {
 }
 ["pointerdown", "keydown"].forEach((t) => $("#settingsBody").addEventListener(t, pressStart));
 ["pointerup", "pointercancel", "contextmenu", "keyup", "blur"].forEach((t) => window.addEventListener(t, pressEnd));
+
+// For an answer from the server, which can come when another tab is open: only the tab it belongs to is drawn. It is
+// drawn fresh when it is opened again, and a key being typed on the other tab isn't emptied.
+const redrawTab = (tab) => $("#settings").open && SET.tab === tab && renderSettings();
 
 function renderSettings(focus) {
   PRESS.late = PRESS.down && $("#settings").open;
@@ -2580,18 +2584,18 @@ function bindSettings(focus) {
   $$("[data-key-form]").forEach((form) => (form.onsubmit = (e) => { e.preventDefault(); saveKey(form.dataset.keyForm, $("[data-key]", form).value, $("[data-region]", form)?.value); }));
   $$("[data-clear-key]").forEach((b) => (b.onclick = () => { if (confirm("Remove the saved key?")) saveKey(b.dataset.clearKey, ""); }));
   $$("[data-power]").forEach((b) => (b.onclick = async () => {
-    try { await api.post("/api/power", { profile: b.dataset.power }); await refreshStatus(); renderSettings(); toast(`Power mode: ${b.dataset.power}`); } catch (e) { toast(e.message, "error"); }
+    try { await api.post("/api/power", { profile: b.dataset.power }); await refreshStatus(); redrawTab("speed"); toast(`Power mode: ${b.dataset.power}`); } catch (e) { toast(e.message, "error"); }
   }));
   $$("input[data-setting], select[data-setting]").forEach((el) => (el.onchange = async () => {
-    const key = el.dataset.setting;
+    const key = el.dataset.setting, tab = SET.tab;
     const value = el.type === "radio" || el.tagName === "SELECT" ? el.value  // the speaker model, the default model (Settings → Models)
       : key === "device" ? (el.checked ? "auto" : "cpu") : key === "threads" ? parseInt(el.value, 10) : el.checked;
     if (key === "threads" && !(value >= 1 && value <= cores)) { el.value = threads; return; }
-    try { S.status = await api.post("/api/settings", { [key]: value }); renderTop(); renderSettings(); if (S.route.name === "new") renderModelGrid(); toast("Saved"); }
+    try { S.status = await api.post("/api/settings", { [key]: value }); renderTop(); redrawTab(tab); if (S.route.name === "new") renderModelGrid(); toast("Saved"); }
     catch (e) {
       toast(e.message, "error");
       // not saved (start at sign-in can fail to write its entry, #155): the switch goes back to what is saved
-      if (el.type === "checkbox") { await refreshStatus(); if ($("#settings").open) renderSettings(); }
+      if (el.type === "checkbox") { await refreshStatus(); redrawTab(tab); }
     }
     if (key === "remote_serve") loadRemote();  // listening or not, its addresses and code (remote.js)
   }));
@@ -2701,7 +2705,7 @@ function bindHub() {
   if (add) add.onclick = hubAdd;
 }
 
-const rerenderHub = () => $("#settings").open && renderSettings();
+const rerenderHub = () => redrawTab("add");
 
 async function hubCheck(file) {
   const url = HUB.url.trim();
@@ -2722,6 +2726,7 @@ async function addModel(body, name) {
     S.status = await api.post("/api/hub/add", body);
     toast(`Added ${name}. The download has started.`);
     renderTop(); scheduleStatus();
+    if (SET.tab === "models") refreshDownloadViews();  // opened meanwhile: a download that is done already changes no status
     if (S.route.name === "new") renderNew();
     return null;
   } catch (e) { return e.message; }
