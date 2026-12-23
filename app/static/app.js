@@ -2243,6 +2243,21 @@ function keepSetFocus() {
   };
 }
 
+// What was typed in the open key form, over a drawing: the key and the region aren't stored until they are saved (#235).
+// Called before a drawing; returns what puts the text and the cursor back in the form of the same service after it.
+function keepTypedKey() {
+  const form = $("#settingsBody [data-key-form]"), inputs = form ? $$("input", form) : [];
+  return () => {
+    const now = form && $(`#settingsBody [data-key-form="${CSS.escape(form.dataset.keyForm)}"]`);
+    if (now) $$("input", now).forEach((el, i) => {
+      const was = inputs[i];
+      if (!was || was.value === was.defaultValue) return;
+      el.value = was.value;
+      el.setSelectionRange(was.selectionStart, was.selectionEnd);
+    });
+  };
+}
+
 // While Space or the pointer is down on a control or a row, a drawing would take it away before the release, and the
 // press would do nothing: Settings waits, and is drawn right after it. Enter acts at once, so it needs no waiting. A
 // list isn't waited for: the system can take the release of the pointer that opened it.
@@ -2254,14 +2269,23 @@ function pressStart(e) {
 function pressEnd(e) {
   if (!PRESS.down || (e.type === "keyup" && e.key !== " ")) return;
   PRESS.down = false;
-  setTimeout(() => { if (PRESS.late && $("#settings").open) renderSettings(); });  // after the click that the release makes
+  drawLate();
 }
+// The drawing that waited, after the click that a release makes, or once the focus has moved on
+const drawLate = () => setTimeout(() => PRESS.late && redrawTab(SET.tab));
+$("#settingsBody").addEventListener("focusout", drawLate);
 ["pointerdown", "keydown"].forEach((t) => $("#settingsBody").addEventListener(t, pressStart));
 ["pointerup", "pointercancel", "contextmenu", "keyup", "blur"].forEach((t) => window.addEventListener(t, pressEnd));
 
 // For an answer from the server, which can come when another tab is open: only the tab it belongs to is drawn. It is
-// drawn fresh when it is opened again, and a key being typed on the other tab isn't emptied.
-const redrawTab = (tab) => $("#settings").open && SET.tab === tab && renderSettings();
+// drawn fresh when it is opened again, and what is typed on the other tab stays. On the same tab the drawing waits
+// while a number is typed or a list is open (it has the focus on one of its options), until the focus leaves it (#235).
+function redrawTab(tab) {
+  if (!$("#settings").open || SET.tab !== tab) return;
+  const el = document.activeElement;
+  if (el?.matches("#settingsBody select *") || (el?.matches("#settingsBody input[type=number]") && el.value !== el.defaultValue)) PRESS.late = true;
+  else renderSettings();
+}
 
 function renderSettings(focus) {
   PRESS.late = PRESS.down && $("#settings").open;
@@ -2286,11 +2310,12 @@ function renderSettings(focus) {
   // Redrawing the same tab (download progress every 1.5 s, a row opened) keeps the panel where it was scrolled,
   // the row of tabs on a narrow screen too, and the focus on the same control
   const old = $("#set-panel"), top = old?.getAttribute("aria-labelledby") === `tab-${SET.tab}` ? old.scrollTop : 0;
-  const left = $("#settings .set-nav")?.scrollLeft || 0, focusAgain = keepSetFocus();
+  const left = $("#settings .set-nav")?.scrollLeft || 0, focusAgain = keepSetFocus(), typeAgain = keepTypedKey();
   $("#settingsBody").innerHTML = `<div class="set-layout">${nav}
     <div class="set-panel" id="set-panel" role="tabpanel" aria-labelledby="tab-${SET.tab}">${panel}</div></div>`;
   if (top) $("#set-panel").scrollTop = top;
   if (left) $("#settings .set-nav").scrollLeft = left;
+  typeAgain();
   focusAgain();
   bindSettings(focus);
 }
@@ -2584,12 +2609,18 @@ function bindSettings(focus) {
     row.querySelector("[data-details]")?.click();
   }));
   $$("[data-key-toggle]").forEach((b) => (b.onclick = () => {
-    SET.openKey = SET.openKey === b.dataset.keyToggle ? null : b.dataset.keyToggle;
+    SET.openKey = b.getAttribute("aria-expanded") === "true" ? null : b.dataset.keyToggle;  // as shown: a save can end while Cancel is held
     if (SET.openKey) SET.details.hosted = null;  // the key form takes the place of the details
     renderSettings();
     if (SET.openKey) $(`[data-key="${SET.openKey}"]`)?.focus();
   }));
-  $$("[data-key-form]").forEach((form) => (form.onsubmit = (e) => { e.preventDefault(); saveKey(form.dataset.keyForm, $("[data-key]", form).value, $("[data-region]", form)?.value); }));
+  $$("[data-key-form]").forEach((form) => (form.onsubmit = (e) => {
+    e.preventDefault();
+    const key = $("[data-key]", form), region = $("[data-region]", form);
+    // an empty key removes the saved one, which only Remove does; with a region field, the region is saved alone
+    if (!region && !key.value.trim()) { toast("Type the API key first", "error"); key.focus(); return; }
+    saveKey(form.dataset.keyForm, key.value, region?.value);
+  }));
   $$("[data-clear-key]").forEach((b) => (b.onclick = () => { if (confirm("Remove the saved key?")) saveKey(b.dataset.clearKey, ""); }));
   $$("[data-power]").forEach((b) => (b.onclick = async () => {
     try { await api.post("/api/power", { profile: b.dataset.power }); await refreshStatus(); redrawTab("speed"); toast(`Power mode: ${b.dataset.power}`); } catch (e) { toast(e.message, "error"); }
@@ -2598,12 +2629,14 @@ function bindSettings(focus) {
     const key = el.dataset.setting, tab = SET.tab;
     const value = el.type === "radio" || el.tagName === "SELECT" ? el.value  // the speaker model, the default model (Settings → Models)
       : key === "device" ? (el.checked ? "auto" : "cpu") : key === "threads" ? parseInt(el.value, 10) : el.checked;
-    if (key === "threads" && !(value >= 1 && value <= cores)) { el.value = threads; return; }
+    if (key === "threads" && !(value >= 1 && value <= cores)) { el.defaultValue = el.value = S.status.settings?.threads || 10; return; }
+    if (key === "threads") el.defaultValue = el.value;  // sent: from here on, another value is one being typed
     try { S.status = await api.post("/api/settings", { [key]: value }); renderTop(); redrawTab(tab); if (S.route.name === "new") renderModelGrid(); toast("Saved"); }
     catch (e) {
       toast(e.message, "error");
-      // not saved (start at sign-in can fail to write its entry, #155): the switch goes back to what is saved
-      if (el.type === "checkbox") { await refreshStatus(); redrawTab(tab); }
+      // not saved (start at sign-in can fail to write its entry, #155): the control goes back to what is saved
+      await refreshStatus();
+      redrawTab(tab);
     }
     if (key === "remote_serve") loadRemote();  // listening or not, its addresses and code (remote.js)
   }));
@@ -2781,11 +2814,15 @@ async function saveKey(id, key, region) {
   const body = { model: id };
   if (region !== undefined) body.region = region.trim();
   if (key || region === undefined) body.key = key;  // with a region field, an empty key box keeps the saved key
+  // its form closes when it is saved, unless something else was typed there meanwhile; another service's stays (#235)
+  const inputs = () => $$(`#settingsBody [data-key-form="${CSS.escape(id)}"] input`);
+  const typed = () => inputs().map((el) => el.value).join("\n"), sent = typed();
   try {
     await api.post("/api/keys", body);
     await refreshStatus();
-    SET.openKey = null;
-    renderSettings();
+    if (SET.openKey === id && (typed() === sent || inputs().every((el) => el.value === el.defaultValue))) SET.openKey = null;
+    redrawTab("hosted");
+    redrawTab("models");  // the default model's list says which services have no key
     toast(key ? "Key saved" : region !== undefined ? "Region saved" : "Key removed");
     if (S.route.name === "new") renderNew();
   } catch (e) { toast(e.message, "error"); }
@@ -2795,6 +2832,7 @@ $$("#settings [data-close]").forEach((b) => (b.onclick = () => $("#settings").cl
 // What was changed in Settings (a model added or downloaded, a key saved) shows on the page behind at once,
 // without waiting for the next status check.
 $("#settings").addEventListener("close", async () => {
+  $("#settingsBody [data-key-form]")?.reset();  // a key that was typed and not saved isn't kept
   await refreshStatus();
   if (S.route.name === "new") renderNew();
   aiFollow(S.status?.settings, S.status?.settings?.mcp_hidden);  // a switch changed, or something shown again
