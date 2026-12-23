@@ -159,7 +159,7 @@ unpack = { "nvidia/cuda_nvrtc/lib/libnvrtc.so.12" = 106244480, "nvidia/cuda_nvrt
 
 # Deno, the JavaScript runtime yt-dlp uses to answer YouTube's challenge for YouTube links (app/youtube.py),
 # taken from the deno package on PyPI for this system and processor. The new transcription page offers the
-# download when no Deno, Node.js or QuickJS is found on the computer.
+# download when no Deno or Node.js is found on the computer.
 [[local.deno_files]]
 platform = "win32"
 arch = "x86_64"
