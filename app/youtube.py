@@ -14,7 +14,7 @@ English), they are saved as captions.vtt and the job uses them as its transcript
 
 YouTube hides the addresses of its streams behind a JavaScript challenge. yt-dlp solves it with the
 yt-dlp-ejs scripts in a JavaScript runtime: the Deno that Settings can download (pinned like the models),
-else Deno, Node.js or QuickJS found on this computer. Without one, yt-dlp falls back to what YouTube serves
+else Deno or Node.js found on this computer. Without one, yt-dlp falls back to what YouTube serves
 without the challenge, which works for many videos for now but may miss formats; the app says so.
 """
 import contextlib
@@ -177,10 +177,10 @@ def deno_path(cfg):
 
 
 def js_runtimes(cfg):
-    """yt-dlp's js_runtimes: every runtime it can use safely (Bun runs code without a sandbox, so it is left
-    out); yt-dlp picks the best one it finds."""
+    """yt-dlp's js_runtimes: the runtimes that run YouTube's script in a sandbox. Bun and QuickJS have none, so
+    they are left out, and yt-dlp uses no runtime that isn't named here; it picks the best one it finds."""
     deno = deno_path(cfg)
-    return {"deno": {"path": str(deno)} if deno else {}, "node": {}, "quickjs": {}}
+    return {"deno": {"path": str(deno)} if deno else {}, "node": {}}
 
 
 _runtime = {}
@@ -201,11 +201,10 @@ def runtime(cfg):
 
 def _find_runtime(deno):
     try:
-        from yt_dlp.utils._jsruntime import DenoJsRuntime, NodeJsRuntime, QuickJsRuntime
+        from yt_dlp.utils._jsruntime import DenoJsRuntime, NodeJsRuntime
     except ImportError:
         return None
-    for name, cls, path in (("Deno", DenoJsRuntime, deno), ("Node.js", NodeJsRuntime, None),
-                            ("QuickJS", QuickJsRuntime, None)):
+    for name, cls, path in (("Deno", DenoJsRuntime, deno), ("Node.js", NodeJsRuntime, None)):
         try:
             info = cls(path=str(path) if path else None).info
         except Exception:  # noqa: BLE001 — a runtime that can't be started counts as missing

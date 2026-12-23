@@ -65,20 +65,37 @@ def speaker_timeline(argv):
     return 0
 
 
+def only_safetensors(src):
+    """Whether a checkpoint folder has only safetensors weights. A .bin file is a pickle, which can run code when
+    it is loaded, and Transformers loads a file named in the index as one unless its name ends in .safetensors."""
+    import json
+    if any(src.glob("*.bin")):
+        return False
+    if (src / "model.safetensors").is_file():
+        return True
+    index = src / "model.safetensors.index.json"
+    shards = json.loads(index.read_text(encoding="utf-8")).get("weight_map", {}).values() if index.is_file() else ()
+    return bool(shards) and all(str(name).endswith(".safetensors") for name in shards)
+
+
 def convert_whisper(src, dst):
     """Convert a Whisper checkpoint in Transformers format (a downloaded folder) to a float16 CTranslate2
     model in dst, which appears only once complete. Needs transformers and torch (not in the desktop build)."""
     import importlib.util
+    import shutil
+    from pathlib import Path
+    src, dst = Path(src), Path(dst)
+    if not only_safetensors(src):  # checked here too: the model may have been added before app/hub.py refused these
+        print("its weights are not only in safetensors files, and pytorch_model.bin can run code when it is loaded. "
+              "Remove this model and add a version with safetensors weights, or a faster-whisper one")
+        return 1
     missing = [m for m in ("transformers", "torch", "ctranslate2") if importlib.util.find_spec(m) is None]
     if missing:
         print(f"converting needs {' and '.join(missing)}, which this installation doesn't have")
         return 1
-    import shutil
-    from pathlib import Path
 
     import ctranslate2.converters
     import transformers
-    src, dst = Path(src), Path(dst)
     if not (src / "tokenizer.json").exists():  # faster-whisper reads tokenizer.json; made from vocab.json and merges.txt
         transformers.AutoTokenizer.from_pretrained(str(src)).backend_tokenizer.save(str(src / "tokenizer.json"))
     if not (src / "preprocessor_config.json").exists():  # the number of mel bins (128 for large-v3)
