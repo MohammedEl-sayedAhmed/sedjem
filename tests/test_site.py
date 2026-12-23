@@ -46,6 +46,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_support as fixture  # noqa: E402
+import test_public_text as public  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("site_build", ROOT / "site" / "build.py")
 build = importlib.util.module_from_spec(_spec)
@@ -353,12 +354,38 @@ class SiteTest(unittest.TestCase):
             for script in root.find(lambda n: n.tag == "script" and "src" not in n.attrs):
                 self.assertNotRegex(script.text(), r"//|fetch\(|XMLHttpRequest|sendBeacon", page)
 
+    def test_the_site_is_at_its_own_domain(self):
+        """The site is at the top of sedjem.app: the 404 page finds its files and the two pages from the root, and no
+        page names a github.io address."""
+        self.assertEqual((build.URL, build.BASE, build.COUNTS_HOST), ("https://sedjem.app/", "/", "sedjem.app"))
+        root, _ = self.pages["404.html"]
+        urls = [n.attrs[a] for n in root.iter() for a in ("href", "src") if a in n.attrs]
+        urls += [url for where, css in self.styles if where == "404.html"
+                 for url in re.findall(r'url\(\s*["\']?([^"\')]+)', css)]
+        local = [url for url in urls if not urlsplit(url).netloc]
+        self.assertLessEqual({"/", "/ar/", "/icon.svg", "/" + build.COUNTER}, set(local))
+        self.assertTrue(any(url.startswith("/fonts/") for url in local))
+        for url in local:
+            self.assertRegex(url, r"^/(?!sedjem/)")
+        for page in build.PAGES:
+            self.assertNotIn("github.io", (self.out / page).read_text(encoding="utf-8"), page)
+
+    def test_the_old_address_is_only_in_old_release_notes(self):
+        """The site's address before sedjem.app stays only in the notes of the releases from that time."""
+        files = public.tracked()
+        if files is None:
+            self.skipTest("not a git checkout")
+        old = "mohammedel-sayedahmed." + "github.io"  # in two parts, so that this file doesn't have it
+        # release/ is where site/build.py's docstring saves the releases, with their old notes
+        self.assertEqual([f for f in files if not f.startswith((".github/release-notes/", "release/"))
+                          and old in (public.text(f) or "").lower()], [])
+
     def test_each_page_counts_once_with_the_websites_key(self):
         """Each page, the 404 page too, has one counting script, deferred, from the site itself, with the website's own
         Aptabase key, the EU address, the published host, the page and the version on its element. Every script is
         the site's own."""
         self.assertRegex(build.COUNTS_KEY, r"^A-EU-\d{10}$")
-        self.assertEqual(build.COUNTS_HOST, "mohammedel-sayedahmed.github.io")
+        self.assertEqual(build.COUNTS_HOST, "sedjem.app")
         self.assertEqual(build.COUNTS_ENDPOINT, ENDPOINT)
         for page, (root, _) in self.pages.items():
             scripts = root.find(lambda n: n.tag == "script")

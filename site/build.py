@@ -1,5 +1,5 @@
-"""Build Sedjem's website, which GitHub Pages serves at https://mohammedel-sayedahmed.github.io/sedjem/: the English
-page at the top and the Arabic page at ar/.
+"""Build Sedjem's website, which GitHub Pages serves at https://sedjem.app/: the English page at the top and the Arabic
+page at ar/.
 
 Both pages come from the one template, site/index.html, filled in with the words of copy/en.toml or copy/ar.toml.
 The transcript in the hero, its first lines as SRT and the speakers' shares come from the made-up sprint planning
@@ -58,9 +58,9 @@ counts as a clone) and without downloading a release's files (a download adds to
     gh api repos/MohammedEl-sayedAhmed/sedjem/releases/latest > release/release.json
     gh api --paginate --slurp "repos/MohammedEl-sayedAhmed/sedjem/releases?per_page=100" > release/releases.json
 
-The 404 page links its files from the site's path (/sedjem/), as GitHub Pages serves it at any address, so it
-shows unstyled in a local preview. site/DESIGN.md has the design notes, and tests/test_site.py checks the result;
-.github/workflows/pages.yml builds and publishes it.
+The 404 page links its files from the site's root (/), as GitHub Pages serves it for a missing address at any
+depth. site/DESIGN.md has the design notes, and tests/test_site.py checks the result; .github/workflows/pages.yml
+builds and publishes it.
 """
 import argparse
 import ast
@@ -90,8 +90,8 @@ DENSITY = {"wide": 2, "narrow": 3}
 # the column holds it at its own size, a scroll bar included
 NARROW = "(max-width: 749px)"
 ICON = ROOT / "docs" / "brand" / "sedjem-icon-colour.svg"  # the hero's ear, and the logo tile in the 404 page
-URL = "https://mohammedel-sayedahmed.github.io/sedjem/"
-BASE = urlsplit(URL).path  # /sedjem/, where the 404 page finds the site's files
+URL = "https://sedjem.app/"
+BASE = urlsplit(URL).path  # /, where the 404 page finds the site's files
 
 # The anonymous counts (counts.js; docs/privacy.md, "The website"): the website's own Aptabase app, whose key is public
 # as it is in the page, and the one host the pages send from. An empty key leaves the counting out of the build.

@@ -107,11 +107,12 @@ Once they are off, nothing is counted, and the counts not sent yet are deleted.
 
 ## The website
 
-Sedjem's website, [mohammedel-sayedahmed.github.io/sedjem](https://mohammedel-sayedahmed.github.io/sedjem/), counts
-its visits anonymously, so that the project knows how people find it and what they download. GitHub Pages serves it,
-and sees each visit as any web host does, under GitHub's
+Sedjem's website, [sedjem.app](https://sedjem.app/), counts its visits anonymously, so that the project knows how
+people find it and what they download. GitHub Pages serves it, and sees each visit as any web host does, under
+GitHub's
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). The
-pages load nothing from other sites; the counts are the one thing they send elsewhere.
+name sedjem.app is looked up at Cloudflare, the domain's DNS service; the pages do not pass through it. The pages load
+nothing from other sites; the counts are the one thing they send elsewhere.
 
 What is counted:
 
