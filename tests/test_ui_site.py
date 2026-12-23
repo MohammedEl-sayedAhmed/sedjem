@@ -750,7 +750,7 @@ class SiteInBrowserTest(unittest.TestCase):
             });
             const tops = Array.from(sec.querySelectorAll('.card')).map(c => [c.id, Math.round(c.getBoundingClientRect().top), Math.round(c.getBoundingClientRect().width)]);
             return {out, figures: sec.querySelectorAll('.card data').length, soon: sec.querySelectorAll('.soon').length, tops}; }"""
-        for base, figures, soon in ((self.base, 13, 0), (self.plain_base, 0, 1)):
+        for base, figures, soon in ((self.base, 16, 0), (self.plain_base, 0, 1)):
             for path in PAGES:
                 for width in (320, 390, 768, 1024, 1280, 1440):
                     for scripts in (True, False) if width in (390, 1440) else (True,):
@@ -780,6 +780,55 @@ class SiteInBrowserTest(unittest.TestCase):
                                 else:
                                     self.assertEqual(len(rows), 6)
                             self.assertEqual(page.errors, [])
+
+    def test_the_list_of_countries_under_the_map_has_three_columns_from_1000_px(self):
+        """Under the map the list of countries is one column on a phone, two from 700 px and three from 1000 px, on
+        both pages, and no row reaches past the card."""
+        columns = """() => { const list = document.querySelector('#numbers-counts .crowd-map .quiet');
+            const box = list.getBoundingClientRect(), rows = [...list.children].map(li => li.getBoundingClientRect());
+            return {set: getComputedStyle(list).columnCount, rows: rows.length,
+                    starts: new Set(rows.map(r => Math.round(r.left))).size,
+                    inside: rows.every(r => r.left >= box.left - 0.5 && r.right <= box.right + 0.5)}; }"""
+        for path in PAGES:
+            for width, want in ((390, 1), (699, 1), (700, 2), (999, 2), (1000, 3), (1280, 3), (1440, 3)):
+                with self.subTest(path, width=width):
+                    page = self.open(path, width)
+                    page.locator("#numbers-counts").scroll_into_view_if_needed()
+                    page.evaluate("document.fonts.ready.then(() => true)")
+                    at = page.evaluate(columns)
+                    self.assertGreaterEqual(at["rows"], 3)
+                    self.assertEqual((at["starts"], at["inside"]), (want, True), at)
+                    self.assertEqual(page.errors, [])
+
+    def test_the_websites_numbers_of_all_time_take_their_places(self):
+        """In the counts' card the website's line of all time runs across the card under the periods, over a hairline.
+        In the block of visits the map with its list runs across the card too, and under it "Visits each month" and
+        "Visits each day" stand side by side from 700 px, the months on the start side (the right on the Arabic page),
+        and one under the other on a phone."""
+        places = """() => { const card = document.querySelector('#numbers-counts');
+            const box = s => { const b = card.querySelector(s).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+            return {periods: box('.periods'), period: box('.period'), all: box('.all-time'), group: box('.group-visits'),
+                    map: box('.crowd-map'), months: box('.crowd-months'), days: box('.chart-box'),
+                    line: getComputedStyle(card.querySelector('.all-time')).borderTopWidth}; }"""
+        for path in PAGES:
+            for width in (390, 768, 1280):
+                with self.subTest(path, width=width):
+                    page = self.open(path, width)
+                    page.locator("#numbers-counts").scroll_into_view_if_needed()
+                    page.evaluate("document.fonts.ready.then(() => true)")
+                    at = page.evaluate(places)
+                    self.assertEqual((at["all"][0], at["all"][2], at["line"]), (at["periods"][0], at["periods"][2], "1px"))
+                    self.assertGreaterEqual(at["all"][1], at["period"][3], "under the periods")
+                    self.assertEqual((at["map"][0], at["map"][2]), (at["group"][0], at["group"][2]), "the map across the card")
+                    self.assertGreaterEqual(at["months"][1], at["map"][3])
+                    if width >= 700:
+                        self.assertEqual(at["months"][1], at["days"][1], "side by side")
+                        first, second = (at["days"], at["months"]) if path == "/ar/" else (at["months"], at["days"])
+                        self.assertLessEqual(first[2], second[0], "the months on the start side")
+                    else:
+                        self.assertGreaterEqual(at["days"][1], at["months"][3], "one under the other")
+                        self.assertEqual((at["months"][0], at["months"][2]), (at["group"][0], at["group"][2]))
+                    self.assertEqual(page.errors, [])
 
     def test_the_benchmarks_fit_and_their_bars_start_at_zero(self):
         """The benchmarks from 320 to 1440 px on both pages, light and dark: nothing reaches past its card or the column
@@ -839,6 +888,41 @@ class SiteInBrowserTest(unittest.TestCase):
                         for row in rows.values():
                             self.assertEqual(len({card["beside"] for card in row}), 1)
                         self.assertEqual(page.errors, [])
+
+    def test_a_share_under_1_per_cent_reads_left_to_right(self):
+        """A share under 1% reads "<1%" on screen on both pages, as drawn: its characters from left to right are "<",
+        "1" and "%", in the lists, the bar's legend and the tooltip of a list's row. On the Arabic page, without a
+        direction of its own, it was drawn as "1%>" (issue #193)."""
+        order = """(el) => { const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+              const at = node.data.indexOf("<");
+              if (at < 0) continue;
+              const range = document.createRange(), seen = [];
+              for (let i = at; i < at + 3; i++) {
+                range.setStart(node, i); range.setEnd(node, i + 1);
+                const b = range.getBoundingClientRect();
+                seen.push([b.left + b.width / 2, node.data[i]]);
+              }
+              return seen.sort((a, b) => a[0] - b[0]).map((x) => x[1]).join("");
+            }
+            return null; }"""
+        for path in PAGES:
+            with self.subTest(path):
+                page = self.open(path, 1440)
+                shares = page.locator("section[aria-labelledby='numbers'] :is(.quiet-share, .glyph-share, .legend .share)",
+                                      has_text="<1%")
+                self.assertGreaterEqual(shares.count(), 2, "the made-up memory over 32 GB and the previews")
+                for i in range(shares.count()):
+                    share = shares.nth(i)
+                    share.scroll_into_view_if_needed()
+                    self.assertEqual(share.evaluate(order), "<1%", share.evaluate("e => e.closest('[data-tip-a], li').outerHTML"))
+                row = page.locator(".quiet-row", has=page.locator(".quiet-share", has_text="<1%")).first
+                row.scroll_into_view_if_needed()
+                row.hover()
+                tip = page.locator(".tipbox span")
+                self.assertIn("<1%", tip.text_content())
+                self.assertEqual(tip.evaluate(order), "<1%", tip.text_content())
+                self.assertEqual(page.errors, [])
 
     def test_a_chart_tells_its_points_on_hover_and_from_the_keyboard(self):
         """With scripts, a pointer over a small line shows the nearest day's value and date, the same as its table's

@@ -182,7 +182,10 @@ caption_github = 'أرقام GitHub لحد {{day}}، وبتتقري كل يوم 
 caption_counts = 'الأرقام المجهولة بتتجمع مرة كل شهر، وللشهر الجاري كل أسبوع (<a href="{{method}}">طريقة الحساب</a>).'  # new
 so_far = "{{month}}، لحد دلوقتي، لحد {{day}}"  # new
 census = "مين بيشغّل Sedjem: {{period}}"  # new
-visits_title = "زيارات الموقع: {{period}}"  # new
+visits_title = "زيارات الموقع: من {{day}}"  # new
+website_all = "على الموقع ده: من الأول، من {{month}}"  # new
+monthly = "الزيارات كل شهر"  # new
+month = "الشهر"  # new
 value = "القيمة"  # new
 unit_installs = "النسخ"  # new
 unit_transcriptions = "النصوص"  # new
@@ -201,16 +204,17 @@ min = "{{v}} دقيقة"  # new
 daily = "الزيارات كل يوم"  # new
 unit_visits = "الزيارات"  # new
 weekdays = "ن ث ر خ ج س ح"  # new
-ear_each = "كل ودن = {{n}} نسخة"  # new
+ear_each = "كل ودن = {{n}} نسخ"  # new
+ear_each_two = "كل ودن = نسختين"  # new
+ear_each_many = "كل ودن = {{n}} نسخة"  # new
 visit_count = "{{n}} زيارات"  # new
 visit_count_one = "1 زيارة"  # new
+visit_count_two = "زيارتين"  # new
+visit_count_many = "{{n}} زيارة"  # new
 transcriptions_weeks = "نصوص اتعملت في الأسابيع اللي اتبلّغ عنها لحد دلوقتي"  # new
 hours_weeks = "ساعات صوت في الأسابيع اللي اتبلّغ عنها لحد دلوقتي"  # new
 weeks_last = "التشغيل بيتعدّ بالأسبوع، لحد أسبوع {{week}}"  # new
 legend_visits = "الزيارات"  # new
-legend_views = "مشاهدات الصفحات"  # new
-view_count = "{{n}} مشاهدات"  # new
-view_count_one = "1 مشاهدة"  # new
 legend_fewer = "أقل"  # new
 legend_more = "أكتر"  # new
 g_where = "فين"  # new
@@ -229,8 +233,9 @@ t_hosted = "على الجهاز ولا أونلاين"  # new
 t_languages = "اللغة"  # new
 t_lengths = "مدة التسجيل"  # new
 t_wcountries = "زوار الموقع حسب الدولة"  # new
+t_visit_countries = "زيارات الموقع حسب الدولة"  # new
 t_devices = "الجهاز"  # new
-t_wsystems = "النظام"  # new
+t_wsystems = "نظام الزوار"  # new
 t_referrers = "المواقع اللي جم منها"  # new
 t_sources = "وسوم اللينكات"  # new
 v_kind_installer = "برنامج التثبيت"  # new
@@ -293,6 +298,8 @@ NL = "هولندا"  # new
 CA = "كندا"  # new
 TR = "تركيا"  # new
 IN = "الهند"  # new
+SG = "سنغافورة"  # new
+CN = "الصين"  # new
 PK = "باكستان"  # new
 
 [get]

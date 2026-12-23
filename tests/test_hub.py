@@ -525,7 +525,8 @@ class CatalogTests(unittest.TestCase):
             for field in ("name", "good_for", "evidence", "licence"):
                 self.assertTrue(c.get(field), (c, field))
                 self.assertNotIn("—", c[field], "plain sentences, no em dashes")
-            self.assertTrue(c["evidence"].startswith("In the project's tests" if c.get("builtin") else "Not tested by the project"), c)
+            tested = c["evidence"].startswith("In the project's tests")
+            self.assertTrue(tested or not c.get("builtin") and c["evidence"].startswith("Not tested by the project"), c)
             self.assertIn(c["gpu"], ("any", "nvidia"))
             if c.get("builtin"):
                 self.assertIn(c["builtin"], self.cfg.models)

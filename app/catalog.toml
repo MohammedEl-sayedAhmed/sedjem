@@ -55,8 +55,8 @@ files = [{ file = "cohere-transcribe-2.0-nano-Q8_0.gguf", size = 527797280 },
          { file = "cohere-transcribe-2.0-nano-Q6_K.gguf", size = 420820000 },
          { file = "cohere-transcribe-2.0-nano-Q4_K_M.gguf", size = 334728224 }]
 name = "Cohere Transcribe 2 Nano"
-good_for = "A small, fast Cohere model for Arabic and 13 other languages. Suits a laptop without a graphics card."
-evidence = "Not tested by the project on the Egyptian clips. The model card gives 10.4% WER on FLEURS Arabic (read speech) for Q8_0, and Cohere reports that Transcribe 2 Nano does better on Arabic than Cohere Transcribe Arabic."
+good_for = "Recordings that are mostly Arabic, on a laptop without a graphics card: small and fast. Not for meetings full of English terms: it writes most of them in Arabic letters."
+evidence = "In the project's tests on the Perle clips, with Q8_0: 34.6% WER and only 27% of English terms kept in English, against 13.4% and 77% for Cohere Transcribe Arabic. On the Arabic words alone the two are close: 5.6% and 5.1% errors."
 gpu = "any"
 licence = "Apache-2.0"
 

@@ -368,6 +368,8 @@ class StreamedVideo(UiTestCase):
             time.sleep(0.2)
         self.assertEqual((job.get("status"), job.get("stream"), job.get("video")), ("done", True, None), job)
         self.assertEqual(self.fake.downloads, [("vidnewstrm1", "140")], "only the sound was downloaded")
+        # the video's panel is there as soon as the sound is, but the lines only when the page asks for the job again
+        self.page.wait_for_selector("#transcript .line .text")
         self.page.wait_for_selector("#view #videoPanel.yt #ytStart")
         self.assertEqual(self.texts("#transcript .line .text"), ["Welcome to the course.", "Today we stream it."])
 
