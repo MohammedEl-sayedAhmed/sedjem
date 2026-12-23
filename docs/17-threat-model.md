@@ -82,9 +82,9 @@ were checked when they were downloaded, or models already in the Hugging Face ca
 - Too many requests: 32 connections at a time, 4 from one address, time-outs, and 10 jobs and 6 GB for each paired
   computer.
 - What comes back from the other computer is treated as data and checked before it is shown.
-- Left: the list of paired computers, with their pinned certificates, and the settings file are written with the
-  default file permissions; [#127](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/127) makes them private
-  like the keys.
+- The list of paired computers, with their pinned certificates, and the settings file are written like the API keys,
+  so on Linux and macOS only their owner can read them. A file from an older version becomes private the next time
+  Sedjem writes it.
 
 ## Assistants over MCP
 

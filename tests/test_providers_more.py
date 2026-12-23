@@ -20,13 +20,14 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import soundfile as sf
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from app import engines, hosted_more as H  # noqa: E402
+from app import engines, hosted_more as H, hosted_openai  # noqa: E402
 from app.config import Config  # noqa: E402
 from app.server import make_server  # noqa: E402
 
@@ -344,6 +345,37 @@ class Parsers(unittest.TestCase):
         lines = H.parts_lines([(0.0, azure_reply(True))], H.azure_tokens)
         self.assertEqual([(x["speaker"], x["text"], x["end"]) for x in lines], [("1", "تمام deploy.", 1.0), ("2", "Yes.", 1.7)])
 
+    def test_every_service_refuses_a_time_that_is_not_a_finite_number(self):
+        """Each hosted service's parser, with the bad value as the start and then as the end of a word or segment."""
+        def gemini_words(a, b):
+            words = [{"type": "word_info", "text": "x", "start_offset": a, "end_offset": b}]
+            return {"steps": [{"type": "model_output", "content": [{"type": "text", "text": "x", "annotations": words}]}]}
+
+        def gemini_segments(a, b):
+            text = json.dumps({"segments": [{"start": a, "end": b, "speaker": "A", "text": "x"}]})
+            return {"steps": [{"type": "model_output", "content": [{"type": "text", "text": text}]}]}
+
+        word = lambda a, b: {"word": "x", "text": "x", "start": a, "end": b}
+        parsers = {
+            "elevenlabs": lambda a, b: engines.elevenlabs_lines({"words": [word(a, b)]}),
+            "speechmatics": lambda a, b: engines.speechmatics_lines({"results": [
+                {"type": "word", "start_time": a, "end_time": b, "alternatives": [{"content": "x"}]}]}),
+            "openai, groq and mistral": lambda a, b: hosted_openai.segment_lines({"segments": [word(a, b)]}, 0, 0.0, 60.0),
+            "gemini, words": lambda a, b: H.gemini_tokens(gemini_words(a, b)),
+            "gemini, segments": lambda a, b: H.gemini_tokens(gemini_segments(a, b)),
+            "deepgram": lambda a, b: H.deepgram_lines({"results": {"utterances": [{"words": [word(a, b)]}]}}),
+            "assemblyai": lambda a, b: H.assemblyai_lines({"words": [word(a, b)]}),
+            "azure": lambda a, b: H.azure_tokens({"phrases": [
+                {"text": "x", "offsetMilliseconds": a, "durationMilliseconds": b}]}),
+        }
+        for service, parse in parsers.items():
+            self.assertEqual(len(parse(1, 2)), 1, service)
+            for bad in ("nan", "inf", "-inf", float("nan"), float("inf"), float("-inf"), 10 ** 400):
+                for times in ((bad, 2), (1, bad)):
+                    with self.subTest(service=service, start=str(times[0])[:9], end=str(times[1])[:9]), \
+                            self.assertRaisesRegex(engines.EngineError, "a time that isn't a finite number"):
+                        parse(*times)
+
 
 class Clients(Base):
     def test_gemini_parts_through_the_files_api(self):
@@ -619,6 +651,19 @@ class ThroughTheApp(Base):
         self.assertEqual(r["job"]["status"], "done", r)
         self.assertEqual([x["speaker"] for x in r["lines"]], ["1", "2"])
         self.assertEqual(self.calls("dg")[-1][3], b"fLaC", "the 16 kHz FLAC is uploaded")
+
+    def test_a_time_that_is_not_a_number_fails_the_job_and_its_page_still_opens(self):
+        self.call("POST", "/api/keys", {"model": "deepgram", "key": "dg-key"})
+        reply = deepgram_reply(True)
+        reply["results"]["utterances"][0]["words"][0]["start"] = float("nan")  # sent as NaN, which isn't JSON
+        with mock.patch(f"{__name__}.deepgram_reply", return_value=reply):
+            status, job = self.call("POST", "/api/jobs", {"path": str(self.wav), "model": "deepgram", "speakers": "auto",
+                                                          "confirm_upload": True})
+            self.assertEqual(status, 201, job)
+            r = self.wait_job(job["id"])
+        self.assertEqual(r["job"]["status"], "failed", r)
+        self.assertIn("a time that isn't a finite number (nan)", r["job"]["error"])
+        json.dumps(r, allow_nan=False)  # what the page gets is JSON a browser can read
 
     def test_cancel_removes_the_remote_transcript(self):
         self.call("POST", "/api/keys", {"model": "assemblyai", "key": "aai-key"})

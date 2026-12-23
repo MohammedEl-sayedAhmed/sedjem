@@ -369,6 +369,12 @@ class TwoComputers(unittest.TestCase):
             self.assertEqual((self.b.home / "app_data" / "remote" / "clients.json").stat().st_mode & 0o777, 0o600)
             self.assertEqual((self.b.home / "app_data" / "remote" / "key.pem").stat().st_mode & 0o777, 0o600)
             self.assertEqual((self.a.home / "app_data" / "secrets.json").stat().st_mode & 0o777, 0o600)
+            computers = self.a.home / "app_data" / "remote" / "computers.json"
+            self.assertEqual(computers.stat().st_mode & 0o777, 0o600)
+            computers.chmod(0o644)  # as older versions left it: private again at the next write
+            self.a.app.remote.save_computers(self.a.app.remote.computers())
+            self.assertEqual(computers.stat().st_mode & 0o777, 0o600)
+            self.assertEqual([c["name"] for c in self.a.app.remote.computers()], ["GPU laptop"])
 
     # ---- pairing --------------------------------------------------------------------------------------
     def test_pairing_codes(self):

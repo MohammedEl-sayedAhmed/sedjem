@@ -191,10 +191,8 @@ class Config:
                     continue
             raise ValueError(f"bad value for {key}: {value!r}")
         saved = {**self.saved_settings(), **values}
-        self.storage.mkdir(parents=True, exist_ok=True)
-        tmp = self.settings_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(saved, indent=1), encoding="utf-8")
-        replace_file(tmp, self.settings_path)
+        from .session import write_private  # (it imports this module)
+        write_private(self.settings_path, json.dumps(saved, indent=1))  # as the keys: it has the switches
         return self.settings()
 
     def apply_installer_choice(self, path=None):
@@ -245,12 +243,8 @@ class Config:
             secrets[model_id] = key
         else:
             secrets.pop(model_id, None)
-        self.storage.mkdir(parents=True, exist_ok=True)
-        tmp = self.secrets_path.with_suffix(".tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # mode is ignored on Windows,
-        with os.fdopen(fd, "w", encoding="utf-8") as f:                    # where the folder is per-user
-            json.dump(secrets, f)
-        replace_file(tmp, self.secrets_path)
+        from .session import write_private  # (it imports this module)
+        write_private(self.secrets_path, json.dumps(secrets))  # mode is ignored on Windows, where the folder is per-user
 
     def whisper_source(self, model):
         """What to pass as --whisper-model: the model folder if downloaded, else a faster-whisper
