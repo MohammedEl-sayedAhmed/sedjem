@@ -161,20 +161,27 @@ def system_owners(paths):
                                   env={**os.environ, "LC_ALL": "C"}).stdout
         except (OSError, subprocess.SubprocessError):
             return ""  # another system
-    spellings = {}  # dpkg knows a file by the path it was installed at: /lib/… for what is also /usr/lib/…
+    # dpkg knows a file by the path it was installed at: /lib/… for what is also /usr/lib/…. The file that a link points
+    # to comes first, because that is the file in the build. The order is fixed: the same build, the same answer.
+    spellings = {}  # {path: what dpkg may call it}
     for path in paths:
-        for p in {path, os.path.realpath(path)}:
-            spellings[p] = path
-            spellings[p.removeprefix("/usr") if p.startswith("/usr/") else "/usr" + p] = path
-    owners = {}
-    for line in ask("-S", *spellings).splitlines() if spellings else []:
+        spellings[path] = [s for p in dict.fromkeys((os.path.realpath(path), path))
+                           for s in (p, p.removeprefix("/usr") if p.startswith("/usr/") else "/usr" + p)]
+    question = dict.fromkeys(s for each in spellings.values() for s in each)
+    known = {}  # {a spelling: its package}
+    for line in ask("-S", *question).splitlines() if question else []:
+        # "a:amd64, b: /path" names packages. "diversion by a from: /path" and "local diversion to: /path" don't: they
+        # tell of a file that was moved out of the way. A package's name has no space.
         names, _, path = line.partition(": ")
-        if path in spellings:
-            owners[spellings[path]] = names.split(",")[0]
-    if not owners:
+        packages = sorted(names.split(", "))  # dpkg promises no order for them
+        if not any(" " in name for name in packages):
+            known[path] = packages[0]
+    owners = {path: next((known[s] for s in each if s in known), "") for path, each in spellings.items()}
+    asked = sorted(set(owners.values()) - {""})
+    if not asked:
         return {}
     facts = dict(line.split("\t", 1) for line in ask(
-        "-W", "-f", "${binary:Package}\t${source:Package} ${source:Version}\n", *set(owners.values())).splitlines())
+        "-W", "-f", "${binary:Package}\t${source:Package} ${source:Version}\n", *asked).splitlines())
     facts.update({name.split(":")[0]: value for name, value in facts.items()})
     return {path: (name.split(":")[0], *facts[name].split(" ", 1)) for path, name in owners.items() if name in facts}
 

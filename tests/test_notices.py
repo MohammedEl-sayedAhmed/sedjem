@@ -6,6 +6,7 @@ PyInstaller is not run: small made-up builds stand in, with the records it would
 Run: .venv/bin/python -m unittest discover -s tests -v
 """
 import importlib.util
+import itertools
 import re
 import sys
 import tempfile
@@ -296,6 +297,54 @@ class System(unittest.TestCase):
                              {"/usr/lib/x86_64-linux-gnu/libdemo.so.1": ("libdemo1", "demo", "1.2-3")})
         with mock.patch.object(notices.subprocess, "run", side_effect=FileNotFoundError):
             self.assertEqual(notices.system_owners(["/usr/lib/libdemo.so.1"]), {}, "a system without dpkg")
+
+    def owners(self, paths, answers, links=None):
+        """What system_owners says for each order of dpkg's lines, as a list without repeats."""
+        def run(args, **_):
+            if args[1] == "-S":
+                self.question = args[2:]
+                return types.SimpleNamespace(stdout="".join(line + "\n" for line in lines))
+            facts = [f"{name}\tdemo 1.2-3\n" for name in args[4:] if " " not in name]
+            return types.SimpleNamespace(stdout="".join(facts))
+        found = []
+        with mock.patch.object(notices.subprocess, "run", run), \
+                mock.patch.object(notices.os.path, "realpath", lambda p, **_: (links or {}).get(p, p)):
+            for lines in itertools.permutations(answers):
+                got = {path: package for path, (package, _, _) in notices.system_owners(paths).items()}
+                if got not in found:
+                    found.append(got)
+        return found
+
+    def test_a_diversion_is_not_a_package(self):
+        # Ubuntu 24.04's answer for libreadline8t64, which moved its file from /lib to /usr/lib
+        lib = "/lib/x86_64-linux-gnu/libreadline.so.8"
+        links = {lib: "/usr" + lib + ".2"}
+        self.assertEqual(self.owners([lib], [
+            f"libreadline8t64:amd64: /usr{lib}",
+            f"libreadline8t64:amd64: /usr{lib}.2",
+            f"diversion by libreadline8t64 from: {lib}",
+            f"diversion by libreadline8t64 to: {lib}.usr-is-merged",
+            f"diversion by libreadline8t64 from: {lib}.2",
+            f"diversion by libreadline8t64 to: {lib}.2.usr-is-merged"], links), [{lib: "libreadline8t64"}])
+        # made by the system's owner, and one whose new place is the bundled file's
+        self.assertEqual(self.owners(["/usr/lib/libdemo.so.1"], [
+            "libdemo1: /usr/lib/libdemo.so.1",
+            "local diversion from: /usr/lib/libdemo.so.1",
+            "local diversion to: /usr/lib/libdemo.so.1.distrib",
+            "diversion by other to: /lib/libdemo.so.1"]), [{"/usr/lib/libdemo.so.1": "libdemo1"}])
+        self.assertEqual(self.owners(["/usr/lib/libdemo.so.1"], ["local diversion from: /usr/lib/libdemo.so.1"]), [{}])
+
+    def test_a_file_of_several_packages_has_the_same_owner_every_time(self):
+        for names in itertools.permutations(["liba1:amd64", "liba1:i386", "libb1"]):
+            self.assertEqual(self.owners(["/usr/lib/libdemo.so.1"], [", ".join(names) + ": /usr/lib/libdemo.so.1"]),
+                             [{"/usr/lib/libdemo.so.1": "liba1"}])
+
+    def test_the_file_that_a_link_points_to_decides(self):
+        # the link and the file can be of two packages, and both can be in the build
+        link, file = "/usr/lib/libdemo.so", "/usr/lib/libdemo.so.1.2"
+        self.assertEqual(self.owners([link, file], [f"libdemo-dev: {link}", f"libdemo1: {file}"], {link: file}),
+                         [{link: "libdemo1", file: "libdemo1"}])
+        self.assertEqual(self.question, [file, "/lib/libdemo.so.1.2", link, "/lib/libdemo.so"])
 
     def test_the_copyright_file_comes_with_the_licences_it_refers_to(self):
         with tempfile.TemporaryDirectory() as d:
