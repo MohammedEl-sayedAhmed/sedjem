@@ -21,7 +21,11 @@ from then on is an uploaded file. A finished YouTube job writes its files to the
 A job sent to a paired computer (app/remote.py) has "remote": {"id", "name"} and kind "remote": it is prepared here,
 then a queue of its own sends audio.flac there and brings the transcript back. Jobs that other computers send here are
 kept apart from the library, in a store of their own (Joined), and run through the same local queue as the app's own.
+
+A crash in a library that reads recordings ends the whole app. The try is in job.json before such work starts
+(Runner.reading), so a job that the app died on is tried once more after a restart, and then given up (Runner.recover).
 """
+import contextlib
 import json
 import os
 import queue
@@ -43,6 +47,7 @@ from .config import power_profile, replace_file, set_power_profile
 
 ACTIVE = ("preparing", "queued", "running")
 ID_RE = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{4}$")
+TRIES = 2  # how often the app may die on a recording before it stops reading it by itself
 
 
 def now():
@@ -281,6 +286,9 @@ class Runner:
         self.videos = set()  # jobs whose video.mp4 is waiting or being made
         self.making = None  # the one being made
         self.unwanted = set()  # jobs whose video should stop (the job is being deleted)
+        self.turn = threading.Condition()  # guards the next two (reading)
+        self.busy = {}  # (job id, field) being read now -> how often the app died on it before
+        self.closing = False
         self.saved_profile = None
         for name, fn in (("download", self.download), ("prepare", self.prepare), ("video", self.make_video),
                          ("local", self.work), ("hosted", self.work), ("remote", self.send)):
@@ -299,9 +307,18 @@ class Runner:
 
     def recover(self):
         """After a restart: requeue jobs that were waiting (a playlist's in playlist order); mark the ones that
-        were running."""
+        were running. A job that the app died on TRIES times (reading) isn't read again, so that the app can stay
+        open: it fails, or only its video is given up when it was the video's turn."""
         order = lambda j: (j["created"], (j.get("course") or {}).get("index") or 0, j["id"])
         for job in sorted(self.store.list(), key=order):
+            if job["status"] in ("preparing", "queued") and (job.get("prepare_tries") or 0) >= TRIES:
+                self.store.update(job["id"], status="failed", stage=None, done=None, total=None, finished=now(),
+                                  video_prep=None, error="Sedjem closed twice while it read this file, so it stopped "
+                                                         "trying. You can try again, or delete it.")
+                self.ended(job["id"], stage="read")
+                continue
+            if (job.get("video_tries") or 0) >= TRIES:
+                job = self.skip_video(job)
             if job["status"] in ("preparing", "queued"):
                 self.submit(job["id"])  # and prepare queues its video again if it wasn't finished
                 continue
@@ -320,8 +337,34 @@ class Runner:
         if first and job and job["status"] in ACTIVE:  # cancelled by the user (once, however often it is asked)
             self.ended(jid, stage="cancelled")
 
+    @contextlib.contextmanager
+    def reading(self, jid, field):
+        """Around the work that reads a recording in this process, where a crash in a native library ends the app and
+        nothing runs after it. The try is counted in job.json (field) before the work starts, and the count is taken out
+        however the work ends, so a count that a restart finds is of the times the app died in it. A job with a count is
+        read alone: if the app dies again, it was this job and not the one next to it. Without the count on disk, the
+        work doesn't start."""
+        tries = (self.store.get(jid) or {}).get(field) or 0
+        with self.turn:
+            self.turn.wait_for(lambda: not self.closing and not (self.busy if tries else any(self.busy.values())))
+            if self.store.update(jid, **{field: tries + 1}) is None:
+                raise engines.EngineError("the job could not be read")
+            self.busy[jid, field] = tries
+        try:
+            yield
+        finally:
+            with self.turn:
+                del self.busy[jid, field]
+                self.turn.notify_all()
+                self.store.update(jid, **{field: None})
+
     def shutdown(self):
-        """Stop running local models (they run in their own process group)."""
+        """A proper exit: the recordings being read now don't count as tries that the app died in, and no other is
+        started. Stop running local models (they run in their own process group)."""
+        with self.turn:
+            self.closing = True
+            for (jid, field), tries in self.busy.items():
+                self.store.update(jid, **{field: tries or None})
         for jid, proc in list(self.procs.items()):
             self.cancelled.add(jid)
             engines.stop(proc)
@@ -360,6 +403,7 @@ class Runner:
         if source and not job.get("source_path") and source.name != video.NAME \
                 and (not self.cfg.keep_original or job.get("served")):
             source.unlink(missing_ok=True)
+
     def download(self, jid, _):
         """Download a YouTube job's video (app/youtube.py), or a Drive job's file (app/drive.py), then hand it to
         prepare."""
@@ -375,8 +419,10 @@ class Runner:
                 self.store.update(jid, done=done, total=total)
 
         site, name = (drive, "Google Drive") if job.get("drive_id") else (youtube, "YouTube")
+        # YouTube's video and sound are joined in this process (a Drive file is only saved)
+        joining = {} if job.get("drive_id") else {"joining": lambda: self.reading(jid, "prepare_tries")}
         try:
-            got = site.download(self.cfg, job, self.store.dir(jid), progress, lambda: jid in self.cancelled)
+            got = site.download(self.cfg, job, self.store.dir(jid), progress, lambda: jid in self.cancelled, **joining)
         except engines.Cancelled:
             return
         except (youtube.YouTubeError, drive.DriveError) as e:
@@ -390,6 +436,10 @@ class Runner:
         self.queues["prepare"].put(jid)
 
     def prepare(self, jid, _):
+        with self.reading(jid, "prepare_tries"):  # (it may wait here, so a cancel is looked for inside)
+            self.read(jid)
+
+    def read(self, jid):
         """Convert the recording to 16 kHz mono FLAC (used by every model and for playback), and queue the
         making of video.mp4 when it has a picture."""
         job = self.store.get(jid)
@@ -577,7 +627,23 @@ class Runner:
             self.store.update(jid, video_prep={"done": None, "total": seconds})
             self.queues["video"].put(jid)
 
+    def skip_video(self, job):
+        """Give up the video of a job that the app died on while making it: the job goes on without. Returns the job."""
+        folder, why = self.store.dir(job["id"]), "Sedjem closed twice while it made the video"
+        note(folder, f"No video on the job page: {why}.")
+        if (folder / "audio.flac").exists():  # else the recording is still to be read
+            self.drop_upload(job, self.source(job, folder))
+        return self.store.update(job["id"], video_skipped=why, video_prep=None, video_tries=None) or job
+
     def make_video(self, jid, _):
+        try:
+            with self.reading(jid, "video_tries"):
+                self.write_video(jid)
+        finally:
+            self.videos.discard(jid)
+            self.unwanted.discard(jid)
+
+    def write_video(self, jid):
         """Make video.mp4 while the transcription goes on (at a lower priority, so it isn't slowed much).
         The job never fails over it: without a video, video_skipped says why."""
         lower_priority()
@@ -611,8 +677,6 @@ class Runner:
             job = None if jid in self.unwanted else self.store.get(jid)
             if job:
                 self.drop_upload(job, source)
-            self.videos.discard(jid)
-            self.unwanted.discard(jid)
             self.making = None
 
     def share_video(self, jid):
