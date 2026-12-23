@@ -1198,7 +1198,7 @@ class Listener(socketserver.ThreadingMixIn, socketserver.TCPServer):
             return
         try:
             conn.settimeout(IDLE_SECONDS)
-            self.RequestHandlerClass(conn, client_address, self)
+            self.RequestHandlerClass(conn, client_address, self)  # type: ignore[arg-type]  # as socketserver's own does
         finally:
             try:
                 conn.close()
@@ -1288,7 +1288,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, remote.unpair(client))
             if m and method == "GET" and not m.group(2):
                 after = params.get("after")
-                after = int(after) if after and after.isdigit() and len(after) < 9 else None
+                after = int(after) if after and after.isdigit() and len(after) < 9 else None  # type: ignore[assignment]  # a number from here on
                 return self.reply(200, remote.state(client, m.group(1), after))
             if m and method == "GET" and m.group(2) == "/result":
                 return self.reply(200, remote.result(client, m.group(1)))

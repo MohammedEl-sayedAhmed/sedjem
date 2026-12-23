@@ -163,7 +163,7 @@ def main():
         "--hidden-import", "yt_dlp", "--collect-data", "yt_dlp_ejs",
         # not used; keeps the build smaller
         "--exclude-module", "tkinter", "--exclude-module", "matplotlib", "--exclude-module", "IPython",
-        "--exclude-module", "pytest", "--exclude-module", "hf_xet",
+        "--exclude-module", "pytest", "--exclude-module", "mypy", "--exclude-module", "hf_xet",
     ]
     opts += tray_options(sys.platform, sep)
     icon = ROOT / "desktop" / "sedjem.ico"

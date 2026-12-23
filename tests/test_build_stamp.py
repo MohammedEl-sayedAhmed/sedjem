@@ -109,6 +109,8 @@ class Bundle(unittest.TestCase):
             notices.write.assert_called_once_with(root / "build" / "Sedjem", root / "dist" / "Sedjem" / "_internal", root)
         opts = seen["opts"]
         self.assertIn(f"{stamp_file}{build.os.pathsep}app", [opts[i + 1] for i, o in enumerate(opts) if o == "--add-data"])
+        # mypy is in the build's lock and pydantic, which the tests' MCP SDK brings, imports it: 4 MB nobody uses
+        self.assertIn(("--exclude-module", "mypy"), list(zip(opts, opts[1:])))
         self.assertEqual(seen["stamp"]["version"], "0.2.1-preview.20261021")
         self.assertEqual(set(seen["stamp"]), {"version", "commit", "date", "channel", "built"})
 

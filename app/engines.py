@@ -46,7 +46,7 @@ def gpu_info(cfg, timeout=90):
     """What transcribe.py finds on this computer ({"devices": [...], "cuda_devices", "cuda_libs"}), from a
     short run of the model process, so the heavy GPU libraries never load into the app itself."""
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONPATH": str(ROOT)}
-    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0  # type: ignore[attr-defined]  # Windows only
     try:
         r = subprocess.run(worker_command(cfg) + ["--gpu-info", "--cuda-libs", str(cfg.cuda_dir())], cwd=ROOT, env=env,
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
@@ -98,7 +98,7 @@ def partial_lines(job_dir):
 def spawn(cmd, log, env):
     """Start a model run in its own process group, without a console window on Windows."""
     if os.name == "nt":
-        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW  # type: ignore[attr-defined]  # Windows only
         return subprocess.Popen(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env=env, creationflags=flags)
     return subprocess.Popen(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
 
@@ -214,7 +214,7 @@ def check(r, service):
     """Raise EngineError with a readable message for an error response."""
     if r.status_code < 400:
         return
-    detail = ""
+    detail: object = ""
     if "json" in r.headers.get("Content-Type", ""):
         try:
             body = r.json()

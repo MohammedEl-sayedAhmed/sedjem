@@ -167,7 +167,7 @@ SPEAKER_SYSTEMS = {"titanet": "TitaNet-small", "nemotron": "Nemotron, as the app
 BENCHMARKS = ("wer", "english", "nemotron", "meetings", "speed", "speakers")
 
 # Each language's page: its folder in the site, and the fonts its first view needs first
-LANGS = {
+LANGS: dict[str, dict] = {
     "en": {"folder": "", "preload": ("ibm-plex-sans-latin-600", "ibm-plex-sans-latin-400", "ibm-plex-sans-arabic-arabic-400")},
     "ar": {"folder": "ar/", "preload": ("ibm-plex-sans-arabic-arabic-600", "ibm-plex-sans-arabic-arabic-400", "ibm-plex-sans-latin-400")},
 }
@@ -224,7 +224,7 @@ def version():
     """__version__ from app/__init__.py, read without importing the app."""
     for node in ast.parse((ROOT / "app" / "__init__.py").read_text(encoding="utf-8")).body:
         if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "__version__" for t in node.targets):
-            return node.value.value
+            return node.value.value  # type: ignore[attr-defined]  # a plain string
     raise SystemExit("app/__init__.py has no __version__")
 
 
@@ -841,7 +841,7 @@ def monthly(path):
                         periods.setdefault(month_, (through, raw["website"]))  # a finished month is never counted twice
         except (KeyError, TypeError, ValueError) as e:
             note(f"the month so far in {path} can't be read ({e!r}); it is left out")
-    periods = [(month_, through, w) for month_, (through, w) in sorted(periods.items())]
+    periods = [(month_, through, w) for month_, (through, w) in sorted(periods.items())]  # type: ignore[assignment]  # from here on a list
     try:
         whole = website_whole(periods)
     except (AttributeError, KeyError, TypeError, ValueError) as e:
@@ -1481,7 +1481,7 @@ def bench_sources():
     and the text the docs give it."""
     names = {"__name__": "sedjem_charts", "__file__": str(BENCH)}
     exec(compile(BENCH.read_text(encoding="utf-8"), str(BENCH), "exec"), names)
-    return names["Sources"]()
+    return names["Sources"]()  # type: ignore[operator]  # the class of that name
 
 
 def measured(src):

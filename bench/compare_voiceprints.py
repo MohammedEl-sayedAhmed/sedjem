@@ -67,7 +67,7 @@ def main():
             prints = speakers.voiceprints(audio, 4, DIAR / file)
             took = time.time() - t0
             for mode, n in (("given", item["n_speakers"]), ("estimated", None)):
-                tl = speakers.timeline(*prints, n)
+                tl = speakers.timeline(*prints, n)  # type: ignore[call-arg]  # prints is four values
                 hyp = [(t, f"spk{tl.speaker_at((s + e) / 2)}") for s, e, w, _ in words for t in normalize(w).split()]
                 r = evaluate(turns, hyp, prefix=True)
                 rows.append({"meeting": item["id"], "model": name, "mode": mode, "wder": r["wder"],

@@ -29,7 +29,8 @@ The name and the logo are the author's trademarks; [their page](TRADEMARKS.md) s
 [AGENTS.md](AGENTS.md) has the commands. It is written for coding agents and for anyone new to the code:
 
 - [Set up](AGENTS.md#set-up): a Python 3.12 environment made with uv, and the requirements.
-- [Test and check](AGENTS.md#test-and-check): the tests, ruff, the locks check and the other checks that CI requires.
+- [Test and check](AGENTS.md#test-and-check): the tests, ruff, mypy, the locks check and the other checks that CI
+  requires.
 - [Layout](AGENTS.md#layout): where each part of the app is.
 
 [How Sedjem fits together](docs/16-architecture.md) has diagrams of the parts.

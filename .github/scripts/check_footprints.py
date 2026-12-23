@@ -110,7 +110,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if len(argv) != 2:
         sys.exit(f"usage: {sys.argv[0]} BASE_SHA HEAD_SHA")
-    done = check(*argv, title=os.environ.get("PR_TITLE", ""), body=os.environ.get("PR_BODY", ""),
+    done = check(*argv, title=os.environ.get("PR_TITLE", ""), body=os.environ.get("PR_BODY", ""),  # type: ignore[misc]  # argv is two values
                  bot=os.environ.get("PR_AUTHOR_TYPE") == "Bot")
     if done is None:
         return 2

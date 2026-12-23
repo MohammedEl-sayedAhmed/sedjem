@@ -6,6 +6,7 @@ rest is offline, standard library only (packaging, when it is there, checks the 
 Run: .venv/bin/python -m unittest discover -s tests -v
 """
 import ast
+import configparser
 import fnmatch
 import importlib.util
 import io
@@ -113,6 +114,17 @@ def lock_markers(name):
     """A lock's conditions: {canonical name: the systems the package is for, or None for every system}."""
     text = (ROOT / LOCKS / name).read_text(encoding="utf-8")
     return {locks.canonical(n): m for n, _, m, _ in locks.packages(text)}
+
+
+def python_files():
+    """The Python files in git. Skips the test outside a checkout."""
+    try:
+        listed = subprocess.run(["git", "ls-files", "-z", "*.py"], cwd=ROOT, capture_output=True, timeout=30)
+        if listed.returncode == 0 and listed.stdout:
+            return [path for path in listed.stdout.decode("utf-8").split("\0") if path and (ROOT / path).is_file()]
+    except OSError:
+        pass
+    raise unittest.SkipTest("not a git checkout")
 
 
 def squeezed(marker):
@@ -334,6 +346,8 @@ class Tests(unittest.TestCase):
         self.assertLess(script.index("locks.py check"), script.index("pip install"), "the locks before anything else")
         self.assertIn("python -m pip install --require-hashes -r .github/locks/tools.txt\nruff check", script)
         self.assertIn("ruff check --output-format=github .", script)
+        self.assertEqual(steps(job)["Types (mypy, as pinned in requirements-dev.txt; mypy.ini)"]["run"], "mypy")
+        self.assertLess(script.index("tools.txt"), script.index("\nmypy\n"), "mypy comes from the lock")
         self.assertIn("git ls-files -z '*.js' | xargs -0 -n 1 node --check", script)
         self.assertIn("git ls-files -z '*.sh' | xargs -0 shellcheck", script)
         self.assertIn('echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -', script)
@@ -353,6 +367,35 @@ class Tests(unittest.TestCase):
         config = tomllib.loads((ROOT / "ruff.toml").read_text(encoding="utf-8"))
         self.assertEqual(config["lint"]["select"], ["E9", "F"])
         self.assertEqual(config["target-version"], "py312")
+
+    def test_mypy_is_pinned_and_gives_the_same_findings_everywhere(self):
+        pins = re.findall(r"^mypy==(\d+\.\d+\.\d+)$", (ROOT / "requirements-dev.txt").read_text(encoding="utf-8"), re.M)
+        self.assertEqual(len(pins), 1)
+        config = configparser.ConfigParser()
+        config.read(ROOT / "mypy.ini", encoding="utf-8")
+        settings = config["mypy"]
+        self.assertEqual((settings["python_version"], settings["platform"]), ("3.12", "linux"))
+        for on in ("no_site_packages", "check_untyped_defs", "warn_unused_ignores", "warn_unused_configs"):
+            self.assertIs(settings.getboolean(on), True, on)
+        self.assertNotIn("exclude", settings)
+        self.assertNotIn("ignore_errors", (ROOT / "mypy.ini").read_text(encoding="utf-8"), "no file is let off")
+
+    def test_mypy_checks_every_python_file_but_the_tests(self):
+        config = configparser.ConfigParser()
+        config.read(ROOT / "mypy.ini", encoding="utf-8")
+        checked = [entry.strip() for entry in config["mypy"]["files"].split(",")]
+        for path in python_files():
+            top = "/" not in path and "*.py" in checked
+            with self.subTest(path):
+                self.assertEqual(top or any(path.startswith(f"{entry}/") for entry in checked),
+                                 not path.startswith("tests/"), "in the files of mypy.ini, unless it is a test")
+
+    def test_every_type_ignore_names_its_error(self):
+        # without a code it would hide every error of its line, and at the top of a file every error of the file
+        for path in python_files():
+            for number, line in enumerate((ROOT / path).read_text(encoding="utf-8").splitlines(), 1):
+                if re.search(r"#\s*type:\s*ignore(?!\[[a-z-]+(?:, ?[a-z-]+)*\])|^\s*#\s*(?:type:\s*ignore|mypy:)", line):
+                    self.fail(f"{path}:{number}: name the error, as in type: ignore[attr-defined]")
 
     def test_the_suite_writes_a_summary_and_keeps_failed_browser_tests(self):
         job = self.jobs["test"]
@@ -728,15 +771,16 @@ class Locks(unittest.TestCase):
                             self.assertEqual(pinned[package], versions[2:])
                         elif versions and SpecifierSet:
                             self.assertIn(pinned[package], SpecifierSet(versions))
-        # the other locks have ci.txt's versions, and the tools' ruff is requirements-dev.txt's
+        # the other locks have ci.txt's versions, and the tools' ruff and mypy are requirements-dev.txt's
         ci = lock_packages("ci.txt")
         for name in ("source.txt", "setuptools.txt"):
             for package, version in lock_packages(name).items():
                 self.assertEqual(ci.get(package), version, f"{name}: {package}")
-        ruff = re.search(r"^ruff==(\S+)$", (ROOT / "requirements-dev.txt").read_text(encoding="utf-8"), re.M).group(1)
-        self.assertEqual(lock_packages("tools.txt")["ruff"], ruff)
+        for tool in ("ruff", "mypy"):
+            pin = re.search(rf"^{tool}==(\S+)$", (ROOT / "requirements-dev.txt").read_text(encoding="utf-8"), re.M).group(1)
+            self.assertEqual(lock_packages("tools.txt")[tool], pin)
         self.assertEqual(set(lock_packages("setuptools.txt")), {"setuptools"})
-        self.assertLessEqual({"ruff", "uv", "pip-audit"}, set(lock_packages("tools.txt")))
+        self.assertLessEqual({"ruff", "mypy", "uv", "pip-audit"}, set(lock_packages("tools.txt")))
 
     def test_both_systems_and_their_packages(self):
         markers = {m for _, _, m, _ in locks.packages((ROOT / LOCKS / "ci.txt").read_text(encoding="utf-8")) if m}

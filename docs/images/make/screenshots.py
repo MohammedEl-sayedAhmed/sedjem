@@ -178,7 +178,7 @@ with sync_playwright() as pw:
         page = ctx.new_page()
         page.set_default_timeout(15000)
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+        page.on("console", lambda m: m.type == "error" and errors.append(m.text))  # type: ignore[func-returns-value]  # append after `and`
         return page
 
     def go(page, route):

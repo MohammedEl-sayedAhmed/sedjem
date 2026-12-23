@@ -265,8 +265,8 @@ def fold_visitors(rows, key, least=LEAST, most=None):
     for r in rows:
         views[key(r)] += 1
         visitors.setdefault(key(r), set()).add(r["visitor"])
-    shown = [k for k in sorted(views, key=lambda k: (-views[k], k)) if len(visitors[k]) >= least and k != "other"]
-    shown = {k: views[k] for k in shown[:most]}
+    listed = [k for k in sorted(views, key=lambda k: (-views[k], k)) if len(visitors[k]) >= least and k != "other"]
+    shown = {k: views[k] for k in listed[:most]}
     rest = sum(views.values()) - sum(shown.values())
     return {**shown, **({"other": rest} if rest else {})}
 
@@ -634,7 +634,7 @@ def main(argv=None):
             why = (f"{plural(more, unit)} came after it, fewer than {LEAST}" if more >= 0 else
                    f"the exports have fewer {unit}s than it ({copy + more} against {copy}): check that they are complete")
             print(f"{month_name(month)}, the {part}: headline numbers only. Git history holds a copy of the month to "
-                  f"{int(through[8:])} {MONTHS[int(through[5:7]) - 1]} with every breakdown, and {why}.")
+                  f"{int(through[8:])} {MONTHS[int(through[5:7]) - 1]} with every breakdown, and {why}.")  # type: ignore[index]  # a date
     print(f"Wrote {OUT.as_posix()}" + (", README.md and docs/13-usage-counts.md" if t and not args.so_far else "") + ". Keep the exports in aptabase/ (git ignores it); they never go into the repository.")
 
 

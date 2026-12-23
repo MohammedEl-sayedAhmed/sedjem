@@ -322,7 +322,7 @@ def align(tracks, edge=EDGE):
     cuts = sorted(round(_quietest(segs, starts, runs[r][1], runs[r + 1][0]), 2) for r in range(len(runs) - 1))
     last = round(max(e for _, e, _, _ in items) + 1, 2)
     bounds = [0.0, *cuts, last]
-    rows = [{"from": bounds[r], "to": bounds[r + 1], "lines": [[] for _ in tracks]} for r in range(len(cuts) + 1)]
+    rows: list[dict] = [{"from": bounds[r], "to": bounds[r + 1], "lines": [[] for _ in tracks]} for r in range(len(cuts) + 1)]
     for s, e, k, i in items:
         rows[bisect.bisect_right(cuts, (s + e) / 2)]["lines"][k].append(i)
     rows = [r for r in rows if any(r["lines"])]
