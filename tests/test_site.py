@@ -375,8 +375,9 @@ class SiteTest(unittest.TestCase):
         files = public.tracked()
         if files is None:
             self.skipTest("not a git checkout")
-        old = "mohammedel-sayedahmed.github.io" + "/sedjem"  # in two parts, so that this file doesn't have it
-        self.assertEqual([f for f in files if not f.startswith(".github/release-notes/")
+        old = "mohammedel-sayedahmed." + "github.io"  # in two parts, so that this file doesn't have it
+        # release/ is where site/build.py's docstring saves the releases, with their old notes
+        self.assertEqual([f for f in files if not f.startswith((".github/release-notes/", "release/"))
                           and old in (public.text(f) or "").lower()], [])
 
     def test_each_page_counts_once_with_the_websites_key(self):

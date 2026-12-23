@@ -35,7 +35,7 @@ status: executed
 ## Decision
 
 Chosen: GitHub Pages with DNS only at Cloudflare, the bare domain, and one host for the counts, because the move then
-changes one constant, no other service sees the visits, and the gap in the counts is expected to last minutes.
+changes one constant, no other service sees the visits, and the gap in the counts ends when it is published.
 
 - The custom domain is set in the repository's Pages settings. There is no `CNAME` file, since GitHub ignores it for
   a site that a workflow publishes.
@@ -45,6 +45,8 @@ changes one constant, no other service sees the visits, and the gap in the count
 
 - This change is merged only once `https://sedjem.app/` answers. Before that, the pages would name an address that
   doesn't work.
+- After the setting changes, GitHub makes the certificate, which can take up to an hour. Until then browsers can't
+  open the site, from the old address either, since it redirects. So the setting changes late in the evening.
 - From the change of the setting until this change is published, no visit is counted, and the home links on the 404
   page lead to a missing address.
 - Every DNS record stays "DNS only". With the proxy on, the sentence about Cloudflare in
