@@ -654,6 +654,8 @@ class SiteTest(unittest.TestCase):
         numbers |= {f"numbers.{system}" for system in ("windows", "linux", "other")}
         # the census names its groups, breakdowns and values by the keys of its table in build.py
         numbers |= {f"numbers.{key}" for key in ("under", "over", "gb", "min", "visit_count", "visit_count_one")}
+        # a count's forms, which form_of() picks by the number
+        numbers |= {f"numbers.{key}_{form}" for key in ("visit_count", "ear_each") for form in ("two", "many")} | {"numbers.ear_each"}
         numbers |= {f"numbers.g_{group}" for group, _ in build.CENSUS}
         numbers |= {f"numbers.t_{key}" for _, bs in build.CENSUS for key, *_ in bs}
         numbers |= {f"numbers.unit_{unit}" for _, bs in build.CENSUS for *_, unit in bs}
@@ -1779,6 +1781,79 @@ class NumbersTest(unittest.TestCase):
         self.assertEqual((whole["total"], whole["since"], whole["months"], whole["newest"]["month"], len(whole["newest"]["days"])),
                          (17, date(2026, 11, 1), [("2026-11", None, 14), ("2026-12", "2026-12-02", 3)], "2026-12", 2))
 
+    def test_no_two_lists_of_the_counts_have_the_same_title(self):
+        """The list of countries of all time counts visits, and each month's list counts page views, so each has a
+        title of its own. No two lists in the counts' card share a title, nor do their tables for screen readers."""
+        own = {"en": "Website visits by country", "ar": "زيارات الموقع حسب الدولة"}
+        for sections in (self.full, self.sofar):
+            for lang, section in sections.items():
+                (card,) = section.find(lambda n: n.attrs.get("id") == "numbers-counts")
+                (crowd,) = card.find(lambda n: "crowd-map" in n.classes())
+                self.assertEqual(squash(crowd.find(lambda n: "crowd-title" in n.classes())[0].text()), own[lang])
+                self.assertEqual(squash(crowd.find(lambda n: n.tag == "caption")[0].text()), own[lang])
+                for name, found in (("titles", card.find(lambda n: "crowd-title" in n.classes())),
+                                    ("captions", card.find(lambda n: n.tag == "caption"))):
+                    said = [squash(n.text()) for n in found]
+                    self.assertGreater(len(said), 3)
+                    self.assertEqual(len(said), len(set(said)), f"{lang} {name}: {said}")
+        self.assertIn("Website visitors by country", self.census(self.full["en"])["Where"], "a month's list keeps its title")
+
+    def test_a_month_whose_visits_cant_be_read_is_left_out_with_a_line_in_the_log(self):
+        """All time is short by a month whose visits can't be read, so the log says which month. A month from before
+        the visits were counted has none, and nothing is said about it."""
+        def added(periods):
+            log = io.StringIO()
+            with contextlib.redirect_stderr(log):
+                return build.all_visits(periods), log.getvalue()
+
+        october, november = fixture.USAGE["website"]["2026-10"], {"visits": fixture.VISITS}
+        whole, log = added([("2026-10", None, october), ("2026-11", None, november)])
+        self.assertEqual((whole["total"], log), (14, ""), "no visits yet: silent")
+        self.assertEqual(added([("2026-11", None, {"visits": {"total": 0, "countries": {}, "days": {}}})]), (None, ""))
+        for bad in ({"total": "14", "countries": {"EG": 14}, "days": {}}, {"total": 14, "countries": {"EG": -1}, "days": {}},
+                    {"total": 14, "countries": {}, "days": {"1 November": 14}}, {"total": 14}, None, []):
+            with self.subTest(bad=bad):
+                whole, log = added([("2026-10", None, october), ("2026-11", None, november), ("2026-12", "2026-12-02", {"visits": bad})])
+                self.assertEqual((whole["total"], [m[0] for m in whole["months"]]), (14, ["2026-11"]))
+                self.assertEqual(log.count("\n"), 1, log)
+                self.assertRegex(log, r"^(::warning::)?numbers: the website's visits for 2026-12 can't be read \(.+\); the visits of all time are without them\n$")
+        # and the build goes on, with the line in its log
+        data = json.loads(json.dumps(fixture.USAGE_SO_FAR))
+        data["so_far"]["website"]["visits"]["total"] = "3"
+        sections, log = self.build("visits-unread", stats=self.stats, usage=fixture.write_usage(self.dir / "visits-unread.json", data))
+        self.assertEqual([m[:2] for m in self.visits(sections["en"])["months"]], [("November 2026", "14")])
+        self.assertIn("numbers: the website's visits for 2026-12 can't be read", log)
+
+    def test_an_arabic_count_takes_the_form_of_its_number(self):
+        """Arabic says 1 and 2 without a number's plural (the dual for 2), 3 to 10 with the plural and 11 and more with
+        the singular; past 100 the last two digits decide. English has one plural."""
+        words = {lang: build.copy(lang) for lang in HOMES}
+        said = lambda lang, key, n: squash(re.sub(r"<[^>]+>", "", build.fill(words[lang][f"numbers.{build.form_of(key, n)}"], {"n": f"{n:,}"})))  # noqa: E731
+        visits = {0: "0 زيارات", 1: "1 زيارة", 2: "زيارتين", 3: "3 زيارات", 10: "10 زيارات", 11: "11 زيارة", 12: "12 زيارة",
+                  99: "99 زيارة", 100: "100 زيارة", 101: "101 زيارة", 102: "102 زيارة", 103: "103 زيارات", 110: "110 زيارات",
+                  111: "111 زيارة", 196: "196 زيارة", 1005: "1,005 زيارات", 2000: "2,000 زيارة"}
+        for n, text in visits.items():
+            self.assertEqual(said("ar", "visit_count", n), text)
+            self.assertEqual(said("en", "visit_count", n), "1 visit" if n == 1 else f"{n:,} visits")
+        ears = {2: "كل ودن = نسختين", 5: "كل ودن = 5 نسخ", 10: "كل ودن = 10 نسخ", 20: "كل ودن = 20 نسخة", 100: "كل ودن = 100 نسخة"}
+        self.assertLessEqual(set(ears), set(build.EACH))
+        for n, text in ears.items():
+            self.assertEqual(said("ar", "ear_each", n), text)
+            self.assertEqual(said("en", "ear_each", n), f"one ear is {n} installs")
+        # on the page: the map's tooltips, the months' rows and the calendar's days
+        data = json.loads(json.dumps(fixture.USAGE))
+        data["website"]["2026-11"]["visits"] = {"total": 209, "countries": {"EG": 196, "SA": 11, "US": 2},
+                                                "days": {"2026-11-01": 2, "2026-11-02": 11, "2026-11-03": 196}}
+        sections, _ = self.build("visits-forms", stats=self.stats, usage=fixture.write_usage(self.dir / "visits-forms.json", data))
+        (block,) = sections["ar"].find(lambda n: "census-visits" in n.classes())
+        tips = lambda nodes: [n.attrs["data-tip-b"] for n in nodes]  # noqa: E731
+        self.assertEqual(tips(block.find(lambda n: n.tag == "path" and "data-tip-b" in n.attrs)),
+                         ["196 زيارة · 94%", "11 زيارة · 5%", "زيارتين · 1%"])
+        self.assertEqual(tips(block.find(lambda n: n.tag == "li" and "quiet-row" in n.classes() and n.inside(lambda m: "crowd-months" in m.classes()))),
+                         ["209 زيارات"], "the last two digits decide")
+        self.assertEqual(tips(block.find(lambda n: "cell" in n.classes() and "data-tip-b" in n.attrs)),
+                         ["زيارتين", "11 زيارة", "196 زيارة"])
+
     def test_the_periods_end_with_the_websites_numbers_of_all_time(self):
         """Under the periods, across the card, one line for the website alone: its page views, visitors and download
         clicks added up over every month of the website's totals, the month so far included, under a title that names
@@ -1865,7 +1940,7 @@ class NumbersTest(unittest.TestCase):
             "Length of a recording": rows(("5–30 min", 2000), ("under 5 min", 900), ("Other", 2))})
         self.assertEqual(got["Website visitors"], {
             "Device": rows(("Phone", 7000), ("Desktop", 5000), ("Tablet", 345)),
-            "System": rows(("Windows", 6000), ("Android", 4000), ("iOS", 1000), ("Other", 1345)),
+            "Visitors' system": rows(("Windows", 6000), ("Android", 4000), ("iOS", 1000), ("Other", 1345)),
             "Sites they came from": rows(("No link", 8000), ("linkedin.com", 3000), ("Other", 1345)),
             "Link tags": rows(("No tag", 10000), ("linkedin", 2000), ("Other", 345))})
         self.assertEqual(self.census(self.full["en"])["Computers"]["Memory"][-1], ("over 32 GB", "<1%"))
@@ -2149,7 +2224,7 @@ class NumbersTest(unittest.TestCase):
             self.assertEqual([p.classes() for p in lit_paths], [[f"s{steps[c]}"] for c in sorted(visits)])
             names = {"en": {"EG": "Egypt", "FR": "France", "SA": "Saudi Arabia", "US": "United States"},
                      "ar": {"EG": "مصر", "FR": "فرنسا", "SA": "السعودية", "US": "أمريكا"}}[lang]
-            said = lambda n: (f"{n} visits" if n > 1 else "1 visit") if lang == "en" else (f"{n} زيارات" if n > 1 else "1 زيارة")  # noqa: E731
+            said = lambda n: (f"{n} visits" if n > 1 else "1 visit") if lang == "en" else {1: "1 زيارة", 2: "زيارتين"}.get(n, f"{n} زيارات")  # noqa: E731
             self.assertEqual([(p.attrs["data-tip-a"], p.attrs["data-tip-b"]) for p in lit_paths],
                              [(names[c], f"{said(visits[c])} · {round(visits[c] / 14 * 100)}%") for c in sorted(visits)])
             self.assertTrue(all("data-tip-key" in p.attrs for p in lit_paths))
@@ -2284,7 +2359,9 @@ class NumbersTest(unittest.TestCase):
                 title = squash(crowd.find(lambda n: "crowd-title" in n.classes())[0].text())
                 if "chart-box" in crowd.classes():
                     cells = crowd.find(lambda n: "cell" in n.classes() and "data-tip-a" in n.attrs)
-                    self.assertEqual([c.attrs["data-tip-b"].split()[0] for c in cells], [r[1] for r in rows], (lang, title))
+                    # Arabic says two visits in one word, without the number
+                    self.assertEqual([{"زيارتين": "2"}.get(c.attrs["data-tip-b"], c.attrs["data-tip-b"].split()[0]) for c in cells],
+                                     [r[1] for r in rows], (lang, title))
                     continue
                 if "crowd-months" in crowd.classes():  # a month's row says its visits, as a day of the calendar does
                     self.assertEqual([(i.attrs["data-tip-a"], i.attrs["data-tip-b"].split()[0]) for i in items],

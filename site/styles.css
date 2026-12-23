@@ -736,14 +736,14 @@ html[dir="rtl"] .ring { transform: rotate(-90deg) scaleY(-1); }
 .map .lit .s4, .steps .s4 { --o: 0.82; }
 .map .lit .s5, .steps .s5 { --o: 1; }
 .map .lit path { fill-opacity: var(--o); }
-@media (min-width: 1000px) {
-  .crowd-map .quiet { column-count: 3; }
-}
 @media (min-width: 700px) {
   .periods { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
   .group { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 48px; }
   .group > h4, .group > .crowd-map { grid-column: 1 / -1; }
-  .crowd-map .quiet { column-count: 2; column-gap: 48px; }
+  .crowd-map .quiet { display: block; column-count: 2; column-gap: 48px; }  /* a grid takes no columns */
+}
+@media (min-width: 1000px) {
+  .crowd-map .quiet { column-count: 3; }
 }
 #numbers-counts:has(.soon) {
   justify-content: center;

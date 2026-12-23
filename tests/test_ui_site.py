@@ -781,6 +781,25 @@ class SiteInBrowserTest(unittest.TestCase):
                                     self.assertEqual(len(rows), 6)
                             self.assertEqual(page.errors, [])
 
+    def test_the_list_of_countries_under_the_map_has_three_columns_from_1000_px(self):
+        """Under the map the list of countries is one column on a phone, two from 700 px and three from 1000 px, on
+        both pages, and no row reaches past the card."""
+        columns = """() => { const list = document.querySelector('#numbers-counts .crowd-map .quiet');
+            const box = list.getBoundingClientRect(), rows = [...list.children].map(li => li.getBoundingClientRect());
+            return {set: getComputedStyle(list).columnCount, rows: rows.length,
+                    starts: new Set(rows.map(r => Math.round(r.left))).size,
+                    inside: rows.every(r => r.left >= box.left - 0.5 && r.right <= box.right + 0.5)}; }"""
+        for path in PAGES:
+            for width, want in ((390, 1), (699, 1), (700, 2), (999, 2), (1000, 3), (1280, 3), (1440, 3)):
+                with self.subTest(path, width=width):
+                    page = self.open(path, width)
+                    page.locator("#numbers-counts").scroll_into_view_if_needed()
+                    page.evaluate("document.fonts.ready.then(() => true)")
+                    at = page.evaluate(columns)
+                    self.assertGreaterEqual(at["rows"], 3)
+                    self.assertEqual((at["starts"], at["inside"]), (want, True), at)
+                    self.assertEqual(page.errors, [])
+
     def test_the_websites_numbers_of_all_time_take_their_places(self):
         """In the counts' card the website's line of all time runs across the card under the periods, over a hairline.
         In the block of visits the map with its list runs across the card too, and under it "Visits each month" and
