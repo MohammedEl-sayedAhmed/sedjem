@@ -490,7 +490,10 @@ readers:
 
 The website's visits, over the census, are a choropleth world map, a quiet list of the months and a calendar. They
 are the published totals of every finished month and of the month so far, added up by country and by month; a month
-from before the visits were counted (October 2026) adds none.
+from before the visits were counted (October 2026) adds none. The list of countries is titled "Website visits by
+country", and a month's list in the census "Website visitors by country", which counts page views: no two lists
+share a title. A count in a tooltip takes the form of its number, which matters in Arabic: "زيارتين" for 2, "3 زيارات"
+for 3 to 10 and "196 زيارة" for 11 and more, the last two digits deciding past 100.
 
 The block's moment is a world map of the website's visits of all time, a choropleth across the whole card at its
 own aspect ratio (no Antarctic band, at most 460 px tall). The land is a quiet step of the palette's own line grey (light grey on

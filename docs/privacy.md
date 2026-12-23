@@ -158,8 +158,8 @@ of them have a value the finished month names, such as a country or a graphics c
 value they all share, such as their country, and to a value that goes with it, as CUDA goes with an NVIDIA card. So it
 can show much of one install's values, as the totals of one month with three installs can, since the hardware counts
 are not folded. A country, a system, a site that linked to the website or a tag is named only when at least three
-visitors came with it that month. One part has no such rule: the visits, which the website draws as a world map and a
-calendar. A visit is
+visitors came with it that month. One part has no such rule: the visits, which the website draws as a world map, a
+list of countries, a list of months and a calendar. A visit is
 one session of page views and download clicks, and the totals hold only how many visits there were, how many came from
 each country and how many on each day. The countries of the visits are not folded, so a country with one or two visits
 shows on the map. Nothing is kept for a single visit: no hour, system or device of one, no region, no language, no tag

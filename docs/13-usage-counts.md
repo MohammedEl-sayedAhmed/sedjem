@@ -211,8 +211,9 @@ The website draws the visits of all time, under a title that says their first da
 2026"). `site/build.py` adds up the `visits` of every finished month and of the month so far in `docs/usage.json`:
 by country, for a world map and the list of countries under it, and by month, for a list with one line for each
 month. A calendar shows each day of the newest period alone: the month so far, or else the newest finished month.
-A month without `visits` adds none. That is October 2026, which has page views only, because the visits were first
-counted on 1 November. Under its two periods the website also has one line for all time: the page views, the
+A month without `visits` adds none. That is October 2026, which has page views, visitors and download clicks but no
+visits, because the visits were first counted on 1 November. A month whose `visits` can't be read is left out, with
+a line in the build's log. Under its two periods the website also has one line for all time: the page views, the
 visitors and the download clicks of every month of the website's totals, the month so far included, added up
 ("All time, since October 2026"). The visitors are each day's, added up, so that line counts a person once for each
 day they came. The countries are not added up, because a month holds only how many there were. Only these published
