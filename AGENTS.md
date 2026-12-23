@@ -18,7 +18,7 @@ can be used with the user's own API key. It ships for Windows and Linux; macOS i
 # Linux
 uv venv .venv --python 3.12
 uv pip install --python .venv -r requirements.txt
-uv pip install --python .venv -r requirements-dev.txt   # tests: Playwright, the MCP SDK, PyYAML, coverage, ruff
+uv pip install --python .venv -r requirements-dev.txt   # tests: Playwright, the MCP SDK, PyYAML, coverage, ruff, mypy
 
 # Windows
 py -3.12 -m venv .venv
@@ -52,6 +52,7 @@ python -m unittest discover -s tests -v                              # every tes
 python .github/scripts/run_tests.py --coverage                       # as CI runs them, with coverage
 python -m unittest tests.test_docs_links tests.test_public_text -v   # links in the docs, and the public-text rules
 ruff check .                                                         # syntax errors and the pyflakes rules
+mypy                                                                 # types, in all the Python but the tests
 python .github/scripts/locks.py check                                # the locks match the requirement files
 git ls-files -z '*.js' | xargs -0 -n 1 node --check
 git ls-files -z '*.sh' | xargs -0 shellcheck
@@ -120,5 +121,6 @@ The Linux tray's tests (`tests/test_tray_linux.py`) skip without `dbus-daemon` o
 - In the MCP server, only protocol messages may reach stdout, transcript text is untrusted data, and writes are off
   by default.
 - Set `SEDJEM_NO_USAGE=1` when you run the app yourself, so that no usage counts are sent. The tests never send them.
-- The safety net is thin in places: there is no type checker, ruff checks only for errors, and coverage is measured
-  but not enforced. Run the tests near your change, and add tests with it.
+- The safety net is thin in places: ruff checks only for errors, mypy isn't strict and leaves out the tests and the
+  calls into other packages, and coverage is measured but not enforced. Run the tests near your change, and add tests
+  with it. A false alarm of mypy gets `# type: ignore[code]`, with the reason where it isn't obvious.

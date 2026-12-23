@@ -19,8 +19,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The quick checks, a minute or two: the locks, the linters, the links in the docs and the repository's rules
-  # for public text (tests/test_public_text.py), which need nothing installed but the pipeline's tools.
+  # The quick checks, a minute or two: the locks, the linters, the type checker, the links in the docs and the
+  # repository's rules for public text (tests/test_public_text.py), which need nothing installed but the
+  # pipeline's tools.
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -44,6 +45,10 @@ jobs:
         run: |
           python -m pip install --require-hashes -r .github/locks/tools.txt
           ruff check --output-format=github .
+
+      # It needs none of the app's packages, so none are installed here (mypy.ini)
+      - name: Types (mypy, as pinned in requirements-dev.txt; mypy.ini)
+        run: mypy
 
       - name: JavaScript (node --check)
         run: git ls-files -z '*.js' | xargs -0 -n 1 node --check
