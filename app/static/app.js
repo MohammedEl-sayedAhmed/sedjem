@@ -125,12 +125,19 @@ async function signIn() {
 let signingIn = null;  // one attempt at a time, shared by the requests that were refused meanwhile
 const signInOnce = () => (signingIn ??= signIn().catch(() => false).finally(() => { signingIn = null; }));
 
+// How to start this copy of Sedjem again, as the end of a sentence. The kind of copy comes with the page (app/server.py,
+// index), since some of these texts show when there is no status. plain: without markup, for confirm().
+function startAgain(plain = false) {
+  const file = { source: "./app.sh", "source-windows": "app.cmd" }[document.documentElement.dataset.copy];
+  return file ? `start it again with ${plain ? file : `<code>${file}</code>`} in the project folder` : "open Sedjem again";
+}
+
 function noAccess() {  // a tab that wasn't opened by the app: say how to open it
   if (document.getElementById("noAccess")) return;
   document.body.insertAdjacentHTML("beforeend", `<div id="noAccess" class="no-access" role="alert">
     <h1>Open Sedjem from its own window</h1>
-    <p>This page has no access to Sedjem, or Sedjem has restarted since it opened. Open Sedjem from its menu, or start
-    it with <code>./app.sh</code>: the page that opens is let in.</p></div>`);
+    <p>This page has no access to Sedjem, or Sedjem has restarted since it opened. To get in,
+    ${startAgain()} and use the page that opens.</p></div>`);
 }
 
 const api = {
@@ -2800,9 +2807,9 @@ async function askQuit() {
   const own = S.jobs.filter((j) => ACTIVE.has(j.status)).length, served = S.served || 0, active = own + served;
   const theirs = served > 1 ? "for other computers" : "for another computer";
   const what = `${active} transcription${active > 1 ? "s" : ""}${served && !own ? ` ${theirs}` : ""}`;
-  if (!confirm(active ? `${what} ${active > 1 ? "are" : "is"} still running and will be stopped${served && own ? `, ${served} of them ${theirs}` : ""}. Quit Sedjem?` : "Quit Sedjem? You can start it again with ./app.sh.")) return;
+  if (!confirm(active ? `${what} ${active > 1 ? "are" : "is"} still running and will be stopped${served && own ? `, ${served} of them ${theirs}` : ""}. Quit Sedjem?` : `Quit Sedjem? To come back, ${startAgain(true)}.`)) return;
   try { await api.post("/api/quit"); } catch (e) { /* the server is going away */ }
-  document.body.innerHTML = `<div class="welcome" style="padding-top:20vh"><h1>Sedjem has stopped</h1><p>Start it again with <code>./app.sh</code> in the project folder.</p></div>`;
+  document.body.innerHTML = `<div class="welcome" style="padding-top:20vh"><h1>Sedjem has stopped</h1><p>To come back, ${startAgain()}.</p></div>`;
 }
 
 // The tray's Quit can't reach the page, so the server keeps its question (GET /api/jobs says one waits). The first
@@ -2940,7 +2947,7 @@ function scheduleJobs() {
 (async function init() {
   await loadPrefs().catch(() => {});  // before anything reads them: the theme, the order, updates.js's notes
   await refreshStatus();
-  if (!S.status) { view.innerHTML = `<div class="welcome"><h1>Can't reach the app</h1><p>Start it with <code>./app.sh</code>.</p></div>`; return; }
+  if (!S.status) { view.innerHTML = `<div class="welcome"><h1>Can't reach the app</h1><p>If it has stopped, ${startAgain()}.</p></div>`; return; }
   await refreshJobs();
   window.addEventListener("hashchange", route);
   route();

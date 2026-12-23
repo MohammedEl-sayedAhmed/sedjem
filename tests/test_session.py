@@ -278,14 +278,27 @@ class Server(unittest.TestCase):
         self.assertEqual(saved["sedjem-theme"], "dark")
         status, _, raw = self.call("GET", "/api/prefs", headers={HEADER: self.app.session.secret})
         self.assertEqual(json.loads(raw)["sedjem-sort"], "oldest")
-        self.assertIn(b'<html lang="en" data-theme="dark">', self.call("GET", "/")[2])  # no flash of the other theme
+        self.assertIn(b'<html lang="en" data-theme="dark" ', self.call("GET", "/")[2])  # no flash of the other theme
         self.assertNotIn("sedjem-sort", patch({"sedjem-sort": None})[1])  # null forgets it
         for bad in ({"sedjem-token": "x"}, {"sedjem-theme": 1}, {"sedjem-theme": "x" * 1001}, ["sedjem-theme"],
                     {"sedjem-sort": "\ud800"}):  # (a lone surrogate: JSON has it, UTF-8 can't write it)
             with self.subTest(bad=bad):
                 self.assertEqual(patch(bad)[0], 400)
         patch({"sedjem-theme": '"><script>alert(1)</script>'})  # kept, as text, but never put into the page
-        self.assertIn(b'<html lang="en">', self.call("GET", "/")[2])
+        self.assertIn(f'<html lang="en" data-copy="{server.COPY}">'.encode(), self.call("GET", "/")[2])
+
+    def test_the_page_says_which_kind_of_copy_it_is(self):
+        """For how to start Sedjem again (app/static/app.js, startAgain). It needs no secret, so it is one of three
+        words and nothing else about the computer."""
+        for frozen, windows, kind in ((True, True, "installed"), (True, False, "installed"),
+                                      (False, False, "source"), (False, True, "source-windows")):
+            with self.subTest(frozen=frozen, windows=windows):
+                self.assertEqual(server.copy_kind(frozen, windows), kind)
+                with mock.patch.object(server, "COPY", kind):
+                    status, _, page = self.call("GET", "/")
+                self.assertEqual(status, 200)
+                self.assertEqual(re.search(rb"<html[^>]*>", page)[0], f'<html lang="en" data-copy="{kind}">'.encode())
+        self.assertEqual(server.COPY, "source-windows" if os.name == "nt" else "source", "the tests run from source")
 
     def test_the_port_is_the_apps_alone(self):
         """No other program, another account's included, can bind the port too and take some of its connections: on

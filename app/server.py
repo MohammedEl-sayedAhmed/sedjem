@@ -53,6 +53,14 @@ def _utf8(text):
         return False
 
 
+def copy_kind(frozen=FROZEN, windows=os.name == "nt"):
+    """The kind of copy this is, for how the page says to start it again (app/static/app.js, startAgain): "installed"
+    (a desktop build), "source" (the project folder, with app.sh) or "source-windows" (the same, with app.cmd)."""
+    return "installed" if frozen else "source-windows" if windows else "source"
+
+
+COPY = copy_kind()
+
 # The page's preferences (app/static/app.js, updates.js), kept in <storage>/page.json, not in the browser: the port,
 # and with it the page's origin and its localStorage, is new at each start (app/session.py)
 PREFS = ("sedjem-theme", "sedjem-sort", "sedjem-video-large", "sedjem-update-noticed", "sedjem-update-from",
@@ -654,12 +662,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def index(self, _params):
         """The page, in the theme the user chose (app/static/index.html would find it in localStorage, which is new
-        with each port), so it doesn't show the other theme while it loads its preferences. This is the one
-        preference the page shows before it has the secret: light or dark, nothing else."""
+        with each port), so it doesn't show the other theme while it loads its preferences, and with the kind of copy
+        (COPY), so it can say how to start Sedjem again when it has no status. A browser without the secret gets
+        this page too, so nothing else goes into it."""
         page = (STATIC / "index.html").read_text(encoding="utf-8")
         theme = self.app.prefs().get("sedjem-theme")
-        if theme in ("light", "dark"):
-            page = page.replace('<html lang="en">', f'<html lang="en" data-theme="{theme}">', 1)
+        shown = f' data-theme="{theme}"' if theme in ("light", "dark") else ""
+        page = page.replace('<html lang="en">', f'<html lang="en"{shown} data-copy="{COPY}">', 1)
         self.reply(200, page.encode(), TYPES[".html"], headers=PAGE_POLICY)
 
     # ---- API ----------------------------------------------------------------------------------------
