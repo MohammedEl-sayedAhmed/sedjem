@@ -569,7 +569,7 @@ from the app* deletes it and its files.
 
 *Settings → Add models → Recommended* lists the models worth trying for these meetings, from
 [`app/catalog.toml`](../app/catalog.toml): the three built-in ones, Cohere at higher precision,
-Cohere Transcribe 2 Nano for recordings that are mostly Arabic, the Egyptian code-switching
+Cohere Transcribe 2 Nano for recordings that are mostly Arabic, the larger Cohere Transcribe 2 2B, the Egyptian code-switching
 whisper-small, and Whisper large-v3 and large-v3-turbo, in GGUF for any graphics card and for
 faster-whisper. Each entry gives what it is good for, the evidence (the
 figures from the project's tests, or *Not tested by the project*), the download size, the licence

@@ -1,0 +1,9 @@
+{
+ "engine": "gguf",
+ "model": "cohere-transcribe-2.0-Q4_K_M",
+ "language": "ar",
+ "prompt": null,
+ "mode": "pipeline",
+ "threads": 10,
+ "code": "4dc858c"
+}
