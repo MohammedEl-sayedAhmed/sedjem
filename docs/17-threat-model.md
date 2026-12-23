@@ -55,7 +55,7 @@ The app's page and its API are served by a local server, which asks for no passw
   script in an injected text, an event handler or a `javascript:` link doesn't, and the page connects only to the app
   and loads nothing from another host but YouTube's player. No other page can show it in a frame. Inline `style`
   attributes are allowed, since the page uses them everywhere. Every browser test fails when a page goes against the
-  policy ([AgDR 29](agdr/AgDR-0029-a-strict-policy-and-eval-in-the-native-window-only.md)).
+  policy ([AgDR 28](agdr/AgDR-0028-a-strict-policy-and-eval-in-the-native-window-only.md)).
 - Left: the native window's page also allows `eval`, which pywebview's bridge needs; script has to run already to use
   it. Browsers count every port of 127.0.0.1 as one site, so a page from another server on this computer isn't
   marked `cross-site`; the secret, the signature and the Origin check still stop it. A browser too old to send

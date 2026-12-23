@@ -73,7 +73,7 @@ PREFS_FILE = "page.json"
 # What the page may load and run, a second layer behind the escaping: the app's own files and API, and nothing inline
 # but style attributes, which the page is full of. data: is the tick of a checkbox (app.css), blob: a recording picked
 # to upload, played before it is sent, and the one frame YouTube's player, which plays a video added with streaming
-# (app/static/youtube.js). See docs/agdr/AgDR-0029-a-strict-policy-and-eval-in-the-native-window-only.md.
+# (app/static/youtube.js). See docs/agdr/AgDR-0028-a-strict-policy-and-eval-in-the-native-window-only.md.
 PAGE_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; "
                "img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; "
                "frame-src https://www.youtube-nocookie.com; "
