@@ -4,6 +4,7 @@ field being typed in. Headless Chromium against a Sedjem server (see tests/ui_su
 is reported by rewriting the status replies, so nothing is downloaded.
 Run: .venv/bin/python -m unittest discover -s tests -p "test_ui*.py" -v
 """
+import json
 import unittest
 
 from ui_support import UiTestCase
@@ -241,30 +242,49 @@ class FocusWhileDownloading(DownloadingCase):
         self.assertEqual(self.page.evaluate("() => document.activeElement.id"), "set-panel")
 
 
-class LateAnswers(UiTestCase):
+class HeldCase(UiTestCase):
+    """Requests of the page that wait until the test answers them."""
+
+    def hold(self, path):
+        held = []
+        self.page.route(path, lambda route: held.append(route))
+        return held
+
+    def wait_held(self, held, n=1):
+        for _ in range(100):
+            if len(held) >= n:
+                return
+            self.page.wait_for_timeout(20)
+        self.fail("the server wasn't asked")
+
+    @staticmethod
+    def said(text):
+        """In JavaScript: a toast says it."""
+        return f"() => $('#toasts').textContent.includes({json.dumps(text)})"
+
+
+class LateAnswers(HeldCase):
     """An answer that comes when another tab is open doesn't draw it: a key being typed there would be emptied, and
     the rest of it would land in the empty field (#230)."""
     KEY = "dg-key-being-typed"
     FOUND = {"repo": "org/asr-gguf", "file": "asr.gguf", "label": "GGUF for transcribe.cpp", "kind": "gguf", "size": 372,
              "licence": "MIT", "revision": "1234567890", "choices": []}
 
-    def answer_late(self, path, ask, answer=None):
-        """Ask the server for something, open Hosted services, and type a key while the answer comes."""
-        held = []
-        self.page.route(path, lambda route: held.append(route))
+    def answer_late(self, path, ask, done, answer=None):
+        """Ask the server for something, open Hosted services, and type a key while the answer comes. done: what is true
+        of the page (in JavaScript) once it has done all it does with the answer, a new status included."""
+        held = self.hold(path)
         ask()
-        for _ in range(100):
-            if held:
-                break
-            self.page.wait_for_timeout(20)
-        self.assertTrue(held, "the server was asked")
+        self.wait_held(held)
         self.page.click("#settings #tab-hosted")
         self.page.click("#key-deepgram [data-key-toggle]")
         field = self.page.locator("#key-deepgram input[data-key]")
         self.page.keyboard.type(self.KEY[:6])
-        with self.page.expect_response(path):
-            held[0].continue_() if answer is None else held[0].fulfill(json=answer)
-        self.page.wait_for_timeout(500)  # what the page does with the answer, with a status check where it asks for one
+        self.assertFalse(self.page.evaluate(done), "not answered yet")
+        self.page.evaluate("() => { window.__panel = $('#set-panel'); }")
+        held[0].continue_() if answer is None else held[0].fulfill(json=answer)
+        self.page.wait_for_function(done)
+        self.assertTrue(self.page.evaluate("() => window.__panel === $('#set-panel')"), "the open tab isn't drawn")
         self.page.keyboard.type(self.KEY[6:])
         self.assertEqual(field.input_value(), self.KEY)
         self.page.unroute(path)
@@ -274,14 +294,15 @@ class LateAnswers(UiTestCase):
         self.open_settings("add")
         self.page.click("[data-set-add='hub']")
         self.page.fill("#hubUrl", "org/asr-gguf")
-        self.answer_late("**/api/hub/inspect", lambda: self.page.press("#hubUrl", "Enter"), self.FOUND)
+        self.answer_late("**/api/hub/inspect", lambda: self.page.press("#hubUrl", "Enter"), "() => !HUB.busy", self.FOUND)
         self.page.click("#settings #tab-add")
         self.assertIn("GGUF for transcribe.cpp", self.page.inner_text(".hub-found"), "it shows on its own tab")
 
     def test_a_switch(self):
         self.open()
         self.open_settings("speed")
-        self.answer_late("**/api/settings", lambda: self.page.click("#settings label:has([data-setting='device']) b"))
+        self.answer_late("**/api/settings", lambda: self.page.click("#settings label:has([data-setting='device']) b"),
+                         self.said("Saved"))
         self.page.click("#settings #tab-speed")
         self.assertFalse(self.page.is_checked("#settings [data-setting='device']"))
 
@@ -289,7 +310,8 @@ class LateAnswers(UiTestCase):
         self.open()
         self.page.evaluate("() => { S.status.power = 'balanced'; }")
         self.open_settings("speed")
-        self.answer_late("**/api/power", lambda: self.page.click("#settings [data-power='performance']"), {})
+        self.answer_late("**/api/power", lambda: self.page.click("#settings [data-power='performance']"),
+                         self.said("Power mode: performance"), {})  # said after the new status and the drawing
 
     def test_a_folder_for_assistants(self):
         self.addCleanup(self.app.cfg.save_settings, mcp_folders=[])
@@ -297,7 +319,8 @@ class LateAnswers(UiTestCase):
         self.open_settings("assistants")
         self.page.wait_for_selector("#aiClear")
         self.page.fill("#aiFolderPath", str(self.home))
-        self.answer_late("**/api/settings", lambda: self.page.press("#aiFolderPath", "Enter"))
+        self.answer_late("**/api/settings", lambda: self.page.press("#aiFolderPath", "Enter"),
+                         "() => AI.draft === ''")
         self.page.click("#settings #tab-assistants")
         self.page.wait_for_selector("#set-panel [data-ai-folder-remove]")
         self.assertEqual(self.page.input_value("#aiFolderPath"), "")
@@ -308,7 +331,209 @@ class LateAnswers(UiTestCase):
         self.page.wait_for_selector("#aiClear")
         self.page.on("dialog", lambda d: d.accept())
         data = self.api("GET", "/api/assistants")["json"]
-        self.answer_late("**/api/assistants/log/clear", lambda: self.page.evaluate("() => { aiClearLog(); }"), data)
+        self.answer_late("**/api/assistants/log/clear", lambda: self.page.evaluate("() => { aiClearLog(); }"),
+                         self.said("Cleared"), data)
+
+
+class KeySavedLate(HeldCase):
+    """The answer of a saved key comes while something else is typed (#235)."""
+
+    def setUp(self):
+        super().setUp()
+        for name in ("elevenlabs", "deepgram", "azure", "azure:region"):
+            self.addCleanup(self.app.cfg.save_key, name, "")
+        self.open()
+        self.open_settings("hosted")
+        self.held = self.hold("**/api/keys")
+
+    def form(self, service):
+        self.page.click(f"#key-{service} [data-key-toggle]")
+        return self.page.locator(f"#key-{service} input[data-key]")
+
+    def save(self, service, key):
+        before = len(self.held)
+        self.form(service).fill(key)
+        self.page.keyboard.press("Enter")
+        self.wait_held(self.held, before + 1)
+
+    def answer(self, nth=0, said="Key saved"):
+        self.held[nth].continue_()
+        self.page.wait_for_function(self.said(said))
+
+    def typing(self):
+        """The field that has the focus, its text and the place of the cursor, read in one step."""
+        return self.page.evaluate("""() => { const e = document.activeElement;
+            return [e.closest(".set-item")?.id, "key" in e.dataset ? "key" : "region" in e.dataset ? "region" : "", e.value, e.selectionStart]; }""")
+
+    def status(self, service):
+        return self.page.inner_text(f"#key-{service} .status").strip()
+
+    def test_another_services_field_stays(self):
+        self.save("elevenlabs", "el-key")
+        self.form("deepgram")
+        self.page.keyboard.type("dg-kXY")
+        self.page.keyboard.press("ArrowLeft")
+        self.page.keyboard.press("ArrowLeft")
+        self.answer()
+        self.assertEqual(self.typing(), ["key-deepgram", "key", "dg-kXY", 4])
+        self.assertEqual(self.status("elevenlabs"), "Key saved")
+        self.page.keyboard.type("ey-")
+        self.assertEqual(self.typing()[2], "dg-key-XY")
+
+    def test_another_services_region_stays(self):
+        self.save("elevenlabs", "el-key")
+        self.form("azure").fill("az-key")
+        self.page.focus("#key-azure [data-region]")
+        self.page.fill("#key-azure [data-region]", "northeu")
+        self.answer()
+        self.assertEqual(self.typing(), ["key-azure", "region", "northeu", 7])
+        self.assertEqual(self.page.input_value("#key-azure input[data-key]"), "az-key")
+
+    def test_another_tab_isnt_drawn(self):
+        self.save("elevenlabs", "el-key")
+        self.page.click("#settings #tab-speed")
+        self.page.evaluate("() => { window.__panel = $('#set-panel'); }")
+        self.answer()
+        self.assertTrue(self.page.evaluate("() => window.__panel === $('#set-panel')"))
+        self.page.click("#settings #tab-hosted")
+        self.assertEqual((self.status("elevenlabs"), self.page.locator("[data-key-form]").count()), ("Key saved", 0))
+
+    def test_what_is_typed_on_in_the_saved_field_stays(self):
+        self.save("elevenlabs", "el-key")
+        self.page.keyboard.type("-2")
+        self.answer()
+        self.assertEqual(self.typing()[:3], ["key-elevenlabs", "key", "el-key-2"])
+
+    def test_two_saves_that_overlap(self):
+        self.save("elevenlabs", "el-key")
+        self.save("deepgram", "dg-key")
+        self.answer(0)
+        self.assertEqual(self.typing()[:3], ["key-deepgram", "key", "dg-key"])
+        self.held[1].continue_()
+        self.page.wait_for_selector("[data-key-form]", state="detached")
+        self.assertEqual([self.status(s) for s in ("elevenlabs", "deepgram")], ["Key saved"] * 2)
+
+    def test_a_save_that_fails_closes_nothing(self):
+        self.save("elevenlabs", "el-key")
+        self.form("deepgram")
+        self.page.keyboard.type("dg-key")
+        self.held[0].fulfill(status=400, json={"error": "not a key"})
+        self.page.wait_for_function(self.said("not a key"))
+        self.assertEqual(self.typing()[:3], ["key-deepgram", "key", "dg-key"])
+        self.errors = [e for e in self.errors if "400" not in e]  # the refusal, as the browser logs it
+
+    def test_a_removed_key(self):
+        self.save("elevenlabs", "el-key")
+        self.answer()
+        self.page.once("dialog", lambda d: d.accept())
+        self.form("elevenlabs")
+        self.page.click("[data-clear-key]")
+        self.wait_held(self.held, 2)
+        self.form("deepgram")
+        self.page.keyboard.type("dg-key")
+        self.answer(1, "Key removed")
+        self.assertEqual(self.typing()[:3], ["key-deepgram", "key", "dg-key"])
+        self.assertEqual(self.status("elevenlabs"), "No key")
+
+    def test_a_typed_key_stays_when_its_save_button_has_the_focus(self):
+        """As when a download draws Settings between Tab and Enter: an empty field would remove the saved key."""
+        field = self.form("deepgram")
+        self.page.keyboard.type("dg-key")
+        self.page.keyboard.press("Tab")
+        self.page.evaluate("() => renderSettings()")
+        self.assertEqual(field.input_value(), "dg-key")
+        self.assertEqual(self.page.evaluate("() => document.activeElement.textContent"), "Save")
+
+
+class NotSaved(HeldCase):
+    """A setting that can't be saved goes back to the stored value (#235)."""
+
+    def setUp(self):
+        super().setUp()
+        self.open()
+        self.held = self.hold("**/api/settings")
+
+    def tearDown(self):
+        self.errors = [e for e in self.errors if "500" not in e]  # the failed request, as the browser logs it
+        super().tearDown()
+
+    def fail_save(self, nth=0):
+        self.wait_held(self.held, nth + 1)
+        self.page.evaluate("() => { window.__status = S.status; }")
+        self.held[nth].fulfill(status=500, json={"error": f"disk full {nth}"})
+        self.page.wait_for_function("() => S.status !== window.__status")  # read again; the drawing comes with it
+        self.page.wait_for_selector(f"#toasts .toast.error:has-text('disk full {nth}')")
+
+    def focused(self):
+        return self.page.evaluate("() => { const e = document.activeElement; return [e.dataset.setting, e.value]; }")
+
+    def threads(self):
+        self.open_settings("speed")
+        self.stored = self.page.input_value("[data-setting='threads']")
+        self.typed = "2" if self.stored != "2" else "1"
+        self.page.fill("[data-setting='threads']", self.typed)
+        self.page.keyboard.press("Enter")
+
+    def test_a_number(self):
+        self.threads()
+        self.fail_save()
+        self.assertEqual(self.focused(), ["threads", self.stored])
+
+    def test_a_number_typed_on_stays(self):
+        self.threads()
+        self.wait_held(self.held)
+        self.page.keyboard.press("End")
+        self.page.keyboard.type("0")
+        self.fail_save()
+        self.assertEqual(self.focused(), ["threads", f"{self.typed}0"])
+        self.page.keyboard.press("Backspace")  # back to the value that wasn't saved: there is nothing new to save
+        self.page.keyboard.press("Shift+Tab")
+        self.page.wait_for_function("(v) => $('[data-setting=\"threads\"]').value === v", arg=self.stored)
+
+    def test_a_list(self):
+        self.open_settings("models")
+        models = self.page.locator("#defModel")
+        stored = models.input_value()
+        models.focus()
+        models.select_option(index=1 if models.evaluate("e => e.selectedIndex") != 1 else 0)
+        self.assertNotEqual(models.input_value(), stored)
+        self.fail_save()
+        self.assertEqual(self.focused(), ["default_model", stored])
+
+    def test_a_list_opened_again_stays_open(self):
+        self.open_settings("models")
+        stored = self.page.input_value("#defModel")
+        self.page.focus("#defModel")
+        for k in ("Space", "ArrowDown", "Enter"):
+            self.page.keyboard.press(k)
+        self.wait_held(self.held)
+        self.page.keyboard.press("Space")
+        if not self.page.evaluate("() => document.activeElement.matches('select *')"):
+            self.skipTest("this browser draws its own list")
+        self.fail_save()
+        self.assertTrue(self.page.evaluate("() => document.activeElement.matches('select *')"), "still open")
+        self.page.keyboard.press("Escape")
+        self.page.wait_for_function("(v) => $('#defModel').value === v", arg=stored)
+        self.assertEqual(self.focused(), ["default_model", stored])
+
+    def test_a_radio_button(self):
+        self.open_settings("models")
+        stored = self.page.input_value("input[name='speaker-model']:checked")
+        self.page.locator("input[name='speaker-model']:not(:checked)").first.check()
+        self.fail_save()
+        self.assertEqual(self.page.input_value("input[name='speaker-model']:checked"), stored)
+        self.assertEqual(self.focused()[0], "speaker_model")
+
+    def test_another_tab_isnt_drawn(self):
+        self.threads()
+        self.wait_held(self.held)
+        self.page.click("#settings #tab-hosted")
+        self.page.click("#key-deepgram [data-key-toggle]")
+        self.page.evaluate("() => { window.__panel = $('#set-panel'); }")
+        self.fail_save()
+        self.assertTrue(self.page.evaluate("() => window.__panel === $('#set-panel')"))
+        self.page.click("#settings #tab-speed")
+        self.assertEqual(self.page.input_value("[data-setting='threads']"), self.stored)
 
 
 if __name__ == "__main__":
