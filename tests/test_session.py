@@ -354,10 +354,26 @@ class Server(unittest.TestCase):
                     with self.subTest(path=path, method=method, dest=dest):
                         sent = {"Sec-Fetch-Site": "cross-site", **secret, **({"Sec-Fetch-Dest": dest} if dest else {})}
                         self.assertEqual(self.call(method, path, headers=sent)[0], 403)
+            # none: an address typed, or the browser's own Save video as; no header: a script, an old browser
             for site in ("same-origin", "same-site", "none", None):
                 with self.subTest(path=path, site=site):
                     sent = {**secret, **({"Sec-Fetch-Site": site} if site else {})}
-                    self.assertEqual(self.call("GET", path, headers=sent)[0], 404 if path in media else 200)
+                    refused = site == "same-site" and path.startswith("/api/")  # a page on another port of 127.0.0.1
+                    self.assertEqual(self.call("GET", path, headers=sent)[0],
+                                     403 if refused else 404 if path in media else 200)
+
+    def test_data_is_never_given_ahead(self):
+        """A page on any site can have the browser ask for an address before it goes there, and Chromium marks that
+        request "none", as one of the user's own. The page itself, which holds no data, may be asked for so."""
+        jid = "20260101-000000-abcd"
+        media = f"/api/jobs/{jid}/audio?sig={self.app.session.sign(jid)}"
+        for purpose in ("prefetch", "prefetch;prerender"):
+            for site in ("none", "same-origin", None):
+                sent = {"Sec-Purpose": purpose, "Sec-Fetch-Dest": "document", HEADER: self.app.session.secret,
+                        **({"Sec-Fetch-Site": site} if site else {})}
+                for path, status in ((media, 403), ("/api/status", 403), ("/", 200)):
+                    with self.subTest(purpose=purpose, site=site, path=path):
+                        self.assertEqual(self.call("GET", path, headers=sent)[0], status)
 
     def test_a_link_on_another_site_opens_the_page_and_nothing_else(self):
         link = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
@@ -375,7 +391,14 @@ class Server(unittest.TestCase):
         self.assertEqual((rules["default-src"], rules["script-src"], rules["connect-src"], rules["frame-ancestors"]),
                          ("'none'", "'self'", "'self'", "'none'"))
         native = self.call("GET", desktop.native_address("/"))[1]["Content-Security-Policy"]
+        self.assertEqual(native, server.NATIVE_POLICY)
         self.assertEqual(native, server.PAGE_POLICY.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"))
+        for site, policy in (("none", server.NATIVE_POLICY), ("same-origin", server.NATIVE_POLICY),
+                             ("same-site", server.NATIVE_POLICY), ("cross-site", server.PAGE_POLICY)):
+            with self.subTest(site=site):  # a link on another site can't open the page with eval
+                sent = {"Sec-Fetch-Site": site, "Sec-Fetch-Dest": "document"}
+                status, headers, _ = self.call("GET", desktop.native_address("/"), headers=sent)
+                self.assertEqual((status, headers["Content-Security-Policy"]), (200, policy))
         self.assertEqual(desktop.native_address("http://127.0.0.1:1/#/job/x"), "http://127.0.0.1:1/?window=native#/job/x")
 
     def test_login_from_the_page_the_app_opens(self):

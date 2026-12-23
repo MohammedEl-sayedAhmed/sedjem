@@ -6,8 +6,10 @@ Headless Chromium against a Sedjem server with demo transcripts (see tests/ui_su
 of its own on this computer, opened as localhost, which is another site than 127.0.0.1.
 Run: .venv/bin/python -m unittest discover -s tests -p "test_ui_policy.py" -v
 """
+import contextlib
 import json
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
@@ -75,25 +77,30 @@ class Policy(UiTestCase):
         self.assertEqual(page.locator("#noAccess").count(), 0)
 
     # ---- another site ---------------------------------------------------------------------------------
-    def test_another_site_cant_play_a_recording_and_the_page_can(self):
-        """Even with the address the page itself uses, signature included. The answers are noted by the server: the
-        browser keeps a refused one from the tests."""
+    @contextlib.contextmanager
+    def noted(self, header):
+        """The server's answers to requests for a job, as (path, header, status): the browser keeps a refused media
+        element's, and those it asked for ahead, from the tests."""
         answers, send = [], server.Handler.send_response
 
-        def noted(handler, status, *rest):
+        def note(handler, status, *rest):
             if "/api/jobs/" in handler.path:
-                answers.append((handler.path, handler.headers.get("Sec-Fetch-Site"), status))
+                answers.append((handler.path, handler.headers.get(header), status))
             return send(handler, status, *rest)
 
+        with mock.patch.object(server.Handler, "send_response", note):
+            yield answers
+
+    def test_another_site_cant_play_a_recording_and_the_page_can(self):
+        """Even with the address the page itself uses, signature included."""
         for jid, kind in ((JOB, "audio"), (VIDEO, "video")):
             with self.subTest(kind=kind):
                 address = f"/api/jobs/{jid}/{kind}?sig={self.app.session.sign(jid)}"
                 page, _ = self.fresh_page()
-                with mock.patch.object(server.Handler, "send_response", noted):
+                with self.noted("Sec-Fetch-Site") as answers:
                     page.goto(self.other_site(f'<{kind} id="m" preload="auto" src="{self.base}{address}"></{kind}>'))
                     page.wait_for_function("() => document.getElementById('m').error")
                 self.assertEqual(set(answers), {(address, "cross-site", 403)})
-                answers.clear()
         for jid, element in ((JOB, "audio"), (VIDEO, "video")):
             with self.subTest(element=element):
                 self.open(f"#/job/{jid}")
@@ -104,6 +111,30 @@ class Policy(UiTestCase):
                 self.page.wait_for_function(f"() => {element}.readyState >= 1")
                 self.page.click("#playBtn")
                 self.page.wait_for_function(f"() => !{element}.paused && {element}.currentTime > 0")
+
+    def test_another_site_cant_open_a_recording_it_had_the_browser_ask_for_ahead(self):
+        """A speculation rule: Chromium asks for the address before the page goes there, as if the user had, and then
+        opens the tab with the answer it has. The other site is once localhost and once another port of 127.0.0.1."""
+        port = self.other.server_address[1]
+        for host in ("localhost", "127.0.0.1"):
+            for ahead in ("prefetch", "prerender"):
+                for jid, kind in ((JOB, "audio"), (VIDEO, "video")):
+                    with self.subTest(host=host, ahead=ahead, kind=kind), self.noted("Sec-Purpose") as answers:
+                        address = f"/api/jobs/{jid}/{kind}?sig={self.app.session.sign(jid)}"
+                        rule = json.dumps({ahead: [{"urls": [self.base + address], "eagerness": "immediate"}]})
+                        page, _ = self.fresh_page()
+                        self.other_site(f'<script type="speculationrules">{rule}</script>')
+                        page.goto(f"http://{host}:{port}/")
+                        deadline = time.monotonic() + 10
+                        while not answers and time.monotonic() < deadline:
+                            page.wait_for_timeout(50)
+                        self.assertTrue(answers, "the browser asked ahead")
+                        self.assertTrue(answers[0][1].startswith("prefetch"), answers)
+                        page.evaluate("(address) => { location.href = address; }", self.base + address)
+                        page.wait_for_url(self.base + address)
+                        self.assertEqual(page.locator("audio, video").count(), 0, "no player for the recording")
+                        self.assertIn("cross-site request refused", page.inner_text("body"))
+                        self.assertEqual({status for _, _, status in answers}, {403})
 
     def test_another_site_cant_frame_the_page(self):
         page, answers = self.fresh_page()

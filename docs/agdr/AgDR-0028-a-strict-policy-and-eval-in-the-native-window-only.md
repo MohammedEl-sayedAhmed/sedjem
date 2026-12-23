@@ -54,8 +54,13 @@ stale when a script changes.
 - The page that answers `/api/login` gets a policy of its own that allows nothing but its one script, by a hash that
   the server computes from the page it sends.
 - `native_address()` in `app/desktop.py` makes the native window's address, and the self-test's window uses it too.
-- The server refuses every request that the browser marks `Sec-Fetch-Site: cross-site`, whatever its path, except
-  a top-level opening of the page at `/`. That page holds no data, and a link on another site may open it.
+- Outside `/api/` the server refuses every request that the browser marks `Sec-Fetch-Site: cross-site`, except a
+  top-level opening of the page at `/`. That page holds no data, and a link on another site may open it. Opened so, it
+  gets the policy without eval, also at `/?window=native`.
+- Under `/api/`, except the login, it refuses `cross-site`, `same-site` and every request with a `Sec-Purpose` header.
+  Chromium sends that header when a page has it ask for an address ahead (a speculation rule), and marks the request
+  `none`. To allow only `same-origin` would be simpler, but a trial in Chromium 153 showed that the browser's own
+  *Save video as* sends `none`. *Open video in new tab*, seeking and a reload send `same-origin`.
 
 ## Consequences
 
@@ -65,8 +70,8 @@ stale when a script changes.
   too.
 - A new thing in the page, such as a font, a worker or a picture from another host, needs a change of the policy.
   Every browser test fails when a page goes against it.
-- `Sec-Fetch-Site` treats every port of 127.0.0.1 as the same site, so a page from another local server isn't refused
-  by it. The secret, the signature and the Origin check still are in its way.
+- `Sec-Fetch-Site` treats every port of 127.0.0.1 as the same site. So a page from another local server can load the
+  app's own files, such as the logo, but no data.
 - A browser that doesn't know `style-src-attr` (Firefox before 108, Safari before 15.4) shows the page without its
   `style` attributes: it works, with some widths and colours missing.
 - A browser without `Sec-Fetch-Site`, a script, the MCP server and a paired computer send no such header, and nothing

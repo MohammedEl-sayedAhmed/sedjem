@@ -604,10 +604,16 @@ class Handler(BaseHTTPRequestHandler):
             return  # login() checks the secret itself
         if origin and origin.removeprefix("http://") not in allowed:
             raise ApiError(403, "cross-site request refused")
-        # Browsers say where a request comes from, also for a media element or an image, which send no Origin. The
-        # page itself holds no data, so a link on another site may open it, but nothing may load or frame it
-        opened = path == "/" and self.headers.get("Sec-Fetch-Dest") == "document"
-        if self.headers.get("Sec-Fetch-Site") == "cross-site" and not opened:
+        # Browsers say where a request comes from, also for a media element or an image, which send no Origin
+        site = self.headers.get("Sec-Fetch-Site")
+        if path.startswith("/api/"):
+            # Data is for the page alone: a page on another port of this computer is "same-site". "none" is the user's
+            # own doing, such as the browser's Save video as; but a speculation rule on another site makes the browser
+            # ask ahead with "none" too, for a tab that site then opens, and Sec-Purpose tells the two apart
+            refused = site in ("cross-site", "same-site") or self.headers.get("Sec-Purpose") is not None
+        else:  # the page holds no data, so a link on another site may open it, but nothing may load or frame it
+            refused = site == "cross-site" and not (path == "/" and self.headers.get("Sec-Fetch-Dest") == "document")
+        if refused:
             raise ApiError(403, "cross-site request refused")
         if method not in ("GET", "HEAD") and self.headers.get("X-Sedjem") != "1":
             raise ApiError(403, "missing X-Sedjem header")
@@ -687,7 +693,9 @@ class Handler(BaseHTTPRequestHandler):
         theme = self.app.prefs().get("sedjem-theme")
         shown = f' data-theme="{theme}"' if theme in ("light", "dark") else ""
         page = page.replace('<html lang="en">', f'<html lang="en"{shown} data-copy="{COPY}">', 1)
-        policy = NATIVE_POLICY if params.get("window") == "native" else PAGE_POLICY
+        # (the native window's own start is never cross-site: a link on another site gets the page without eval)
+        native = params.get("window") == "native" and self.headers.get("Sec-Fetch-Site") != "cross-site"
+        policy = NATIVE_POLICY if native else PAGE_POLICY
         self.reply(200, page.encode(), TYPES[".html"], headers={"Content-Security-Policy": policy})
 
     # ---- API ----------------------------------------------------------------------------------------

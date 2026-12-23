@@ -18,11 +18,14 @@ The app's page and its API are served by a local server, which asks for no passw
   server listens on this computer only and doesn't start on another host. It answers only requests addressed to
   127.0.0.1, `localhost` or `[::1]`, refuses another site's Origin, and needs the `X-Sedjem: 1` header, which another
   site can't send, on every request that changes something.
-- A media element or an image on another website sends no Origin, but the browser marks its request
-  `Sec-Fetch-Site: cross-site`. The server refuses every request marked so, before it looks at the secret or the
-  signature, so another site can't play a recording even with its full address. Two requests may come from elsewhere:
-  opening the page itself, which holds no data, from a link; and the login page's form, a local file, which carries
-  the secret.
+- A media element, an image or a link on another website sends no Origin, but the browser marks its request in
+  `Sec-Fetch-Site`. For data the server refuses `cross-site` and `same-site`, which is a page on another port of this
+  computer, before it looks at the secret or the signature. So another site can't play a recording or open it in the
+  tab, even with its full address. Such a site can also have the browser ask for an address ahead (a speculation
+  rule), and Chromium marks that request `none`, like one of the user's own; the server refuses it by its
+  `Sec-Purpose` header. A plain `none` is allowed, since the browser's *Save video as* sends it. Two requests may come
+  from another site: opening the page itself, which holds no data, from a link; and the login page's form, a local
+  file, which carries the secret.
 - Another program on the computer, including one that another user account runs, could connect to the server. Every
   request for data needs a secret that only the user's own window has. It is kept in a file only the user can read,
   and it never appears in a command line or an address the app opens. Before a second start trusts a copy that is
@@ -57,9 +60,8 @@ The app's page and its API are served by a local server, which asks for no passw
   attributes are allowed, since the page uses them everywhere. Every browser test fails when a page goes against the
   policy ([AgDR 28](agdr/AgDR-0028-a-strict-policy-and-eval-in-the-native-window-only.md)).
 - Left: the native window's page also allows `eval`, which pywebview's bridge needs; script has to run already to use
-  it. Browsers count every port of 127.0.0.1 as one site, so a page from another server on this computer isn't
-  marked `cross-site`; the secret, the signature and the Origin check still stop it. A browser too old to send
-  `Sec-Fetch-Site` is held back by the signature in the recording's address alone.
+  it. A browser too old to send `Sec-Fetch-Site` is held back by the signature in the recording's address alone, and
+  so is one that asks ahead for another site without marking it.
 
 ## The tray, the start at sign-in and the installer
 

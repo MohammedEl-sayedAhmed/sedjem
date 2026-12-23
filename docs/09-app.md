@@ -993,8 +993,8 @@ Run the tests with `.venv/bin/python -m unittest discover -s tests -v`.
 Every request needs the header `X-Sedjem-Token` with the secret in `session.key` in the data folder, and every change
 also needs the header `X-Sedjem: 1`. The app's port is in `port` in the data folder. The secret is new each time the
 app starts, and so is the port, unless `--port` or `[server] port` names one. `GET /api/ping` needs neither header: it
-says only whether Sedjem answers. A request with the header `Sec-Fetch-Site: cross-site`, which browsers send for
-another website, is refused; a script sends no such header.
+says only whether Sedjem answers. A request that a browser marks as another website's (`Sec-Fetch-Site: cross-site` or
+`same-site`) or as asked ahead (`Sec-Purpose`) is refused; a script sends no such headers.
 
 | Call | What |
 |---|---|
