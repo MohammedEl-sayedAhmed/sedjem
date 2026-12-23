@@ -6,8 +6,8 @@ belongs to a Python package (by the package's own file list), to Python, or to a
 build ran on, and that owner's licence files go in, word for word.
 
 A new package that brings its licence needs no work here. What packages don't say themselves is in
-licences/bundled.toml, with the texts beside it: which other projects' libraries are inside a wheel, and the
-licences some wheels leave out. The build stops, with a list, when something it bundles has no entry: a package
+licences/bundled.toml, with the texts beside it: which other projects' code is inside a wheel, and the licences
+some wheels leave out or state wrongly. The build stops, with a list, when something it bundles has no entry: a package
 without a licence text, a native library nobody has named, a file nobody owns, or a new version of a package whose
 libraries were checked at another. tests/test_notices.py asks the same of the installed packages, before any build.
 """
@@ -92,10 +92,12 @@ def records(work):
 
 
 def licence_name(meta):
-    """The licence a package's metadata states, in a few words."""
-    stated = meta.get("License-Expression") or meta.get("License") or ""
-    if stated and "\n" not in stated and len(stated) <= 80 and stated.upper() != "UNKNOWN":
-        return stated
+    """The licence a package's metadata states, in a few words. The classifiers count only when it states none: they
+    are broader, and don't say "or later" or name an exception. For a statement too long to show here, see the text,
+    or give the package a licence in the table."""
+    stated = (meta.get("License-Expression") or meta.get("License") or "").strip()
+    if stated and stated.upper() != "UNKNOWN":
+        return stated if "\n" not in stated and len(stated) <= 80 else "see the text"
     classes = [c.split(" :: ")[-1] for c in meta.get_all("Classifier") or [] if c.startswith("License ::")]
     return ", ".join(c for c in classes if c != "OSI Approved") or "see the text"
 
@@ -137,7 +139,8 @@ def package(dist, files, known, problems):
     texts = [(n, t) for n, t in texts if t] + from_table(known.get("texts", []))
     if not texts:
         problems.append(f"{name} {version}: no licence text, in the package or in licences/bundled.toml")
-    return with_libraries(Entry(name, version, licence_name(dist.metadata), texts=texts), files, known, problems)
+    licence = known.get("licence") or licence_name(dist.metadata)
+    return with_libraries(Entry(name, version, licence, texts=texts), files, known, problems)
 
 
 def python(files, known, problems):

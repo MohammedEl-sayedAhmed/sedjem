@@ -1,15 +1,17 @@
 # What the packages Sedjem bundles don't say about themselves, for THIRD-PARTY-NOTICES (desktop/notices.py, which
-# describes how it is used; docs/10-desktop.md, Third-party notices). A package whose wheel has its licence, and no
-# native library of another project, needs nothing here.
+# describes how it is used; docs/10-desktop.md, Third-party notices, has what is listed, what is left out, and how to
+# look into a new version). A package whose wheel has its licence, and no other project's code, needs nothing here.
 #
 # [packages.NAME], NAME as on PyPI, in lower case with hyphens:
 #   version    the version all of this was checked at. The build and tests/test_notices.py stop at any other, so
 #              that somebody looks again: at the libraries in the new wheel, at their versions and at their licences
-#   texts      the licence, for a wheel that has none
+#   licence    the package's licence, where its metadata is wrong or too long for a line
+#   texts      the licence's text, for a wheel that has none
 #   own        the names of the native libraries that are the package's own code
 #   libraries  other projects' code in the package: name; version, when it is known better than "as in the package";
-#              licence; files, the names of its libraries (without files, it is compiled into the package's own, or is
-#              data); texts, or none when the package's own licence files have it; note
+#              licence; files, the names of its libraries, or of those it is compiled into (without files, it is
+#              compiled into the package's own); texts, or none when the package's own licence files have it; note,
+#              which also names the smaller projects inside a library, whose texts are among its texts
 # [[libraries]]  the same, for files that come from anywhere
 # [texts]        each text in this folder, word for word, and where it is from
 
@@ -33,6 +35,18 @@ licence = "public domain"
 files = ["sqlite3.dll"]
 texts = ["sqlite/LICENSE.txt"]
 
+[[packages.python.libraries]]
+name = "expat, libmpdec, HACL*, BLAKE2 and other code in Python itself"
+licence = "MIT, BSD-2-Clause, CC0-1.0 and others, each in the texts"
+texts = ["python/license.rst.txt", "python/Hacl_Hash_SHA2.c.txt", "python/blake2b.c.txt", "python/cc0-1.0.txt"]
+note = "The first text is Python's own list. bzip2 is in Python's licence, above, on Windows."
+
+[[packages.python.libraries]]
+name = "XZ Utils (liblzma)"
+licence = "public domain"
+files = ["_lzma.pyd"]
+texts = ["python/xz-COPYING.txt"]
+
 [packages.av]
 version = "18.1.1"
 # The versions are those of the recipe that built the libraries, github.com/PyAV-Org/pyav-ffmpeg at 8.1.3-1
@@ -44,12 +58,14 @@ name = "FFmpeg"
 version = "8.1.3"
 licence = "LGPL-3.0-or-later, as its libraries report"
 files = ["libav[cdfu]*", "libsw[rs]*", "av[cdfu]*.dll", "sw[rs]*.dll"]
-texts = ["ffmpeg/LICENSE.txt", "ffmpeg/COPYING.LGPLv3.txt", "ffmpeg/COPYING.GPLv3.txt"]
+texts = [
+    "ffmpeg/LICENSE.txt", "ffmpeg/COPYING.LGPLv3.txt", "ffmpeg/COPYING.GPLv3.txt", "libvpx/x86inc-LICENSE.txt",
+]
 note = """\
 Configured with --enable-version3, --enable-libx264 and --enable-libx265, without --enable-gpl and \
 --enable-nonfree. FFmpeg's own configure refuses libx264 and libx265 without --enable-gpl; PyAV's build changes \
 it (patches/ffmpeg.patch in github.com/PyAV-Org/pyav-ffmpeg, 8.1.3-1). libavcodec loads the libx264 and libx265 \
-listed below, which are GPL-2.0-or-later."""
+listed below, which are GPL-2.0-or-later. FFmpeg also has x264's x86inc.asm (ISC)."""
 
 [[packages.av.libraries]]
 name = "x264"
@@ -63,7 +79,8 @@ name = "x265"
 version = "4.3"
 licence = "GPL-2.0-or-later"
 files = ["libx265-*"]
-texts = ["x265/COPYING.txt"]
+texts = ["x265/COPYING.txt", "libvpx/x86inc-LICENSE.txt"]
+note = "With x264's x86inc.asm (ISC)."
 
 [[packages.av.libraries]]
 name = "LAME (bwlame)"
@@ -83,7 +100,8 @@ name = "dav1d"
 version = "1.5.4"
 licence = "BSD-2-Clause"
 files = ["libdav1d-*"]
-texts = ["dav1d/COPYING.txt"]
+texts = ["dav1d/COPYING.txt", "libvpx/x86inc-LICENSE.txt"]
+note = "With x264's x86inc.asm (ISC)."
 
 [[packages.av.libraries]]
 name = "SVT-AV1"
@@ -92,8 +110,11 @@ licence = "BSD-3-Clause-Clear, with the Alliance for Open Media Patent License 1
 files = ["libsvtav1enc-*"]
 texts = [
     "svt-av1/LICENSE.txt", "svt-av1/LICENSE-BSD2.txt", "svt-av1/PATENTS.txt", "svt-av1/fastfeat-LICENSE.txt",
-    "svt-av1/safestringlib-LICENSE.txt",
+    "svt-av1/safestringlib-LICENSE.txt", "svt-av1/vector.c.txt", "dav1d/COPYING.txt", "libvpx/x86inc-LICENSE.txt",
 ]
+note = """\
+With code of libaom (BSD-2-Clause) and dav1d (BSD-2-Clause), fastfeat (BSD-3-Clause), safestringlib (MIT), \
+Peter Goldsborough's vector.c (MIT) and x264's x86inc.asm (ISC)."""
 
 [[packages.av.libraries]]
 name = "libvpx"
@@ -101,6 +122,7 @@ version = "1.17.0"
 licence = "BSD-3-Clause"
 files = ["libvpx-*"]
 texts = ["libvpx/LICENSE.txt", "libvpx/PATENTS.txt", "libvpx/x86inc-LICENSE.txt"]
+note = "With x264's x86inc.asm (ISC)."
 
 [[packages.av.libraries]]
 name = "libwebp"
@@ -114,7 +136,13 @@ name = "VMAF"
 version = "3.2.1"
 licence = "BSD-2-Clause-Patent"
 files = ["libvmaf-*"]
-texts = ["vmaf/LICENSE.txt"]
+texts = [
+    "vmaf/LICENSE.txt", "vmaf/svm.h.txt", "vmaf/iqa-convolve.c.txt", "vmaf/psnr_hvs.c.txt", "vmaf/pdjson-UNLICENSE.txt",
+    "vmaf/mkdirp-Readme.txt", "libvpx/x86inc-LICENSE.txt",
+]
+note = """\
+With LIBSVM 3.24 (BSD-3-Clause), Tom Distler's IQA (BSD-3-Clause), Xiph.Org's psnr_hvs.c (BSD-2-Clause), pdjson \
+(Unlicense), mkdirp.c (MIT) and x264's x86inc.asm (ISC)."""
 
 [[packages.av.libraries]]
 name = "Intel VPL"
@@ -122,6 +150,22 @@ version = "2.17.0"
 licence = "MIT"
 files = ["libvpl-*"]
 texts = ["libvpl/LICENSE.txt"]
+
+[[packages.av.libraries]]
+name = "nv-codec-headers"
+version = "13.0.19.1"
+licence = "MIT"
+files = ["libavcodec-*", "libavutil-*", "avcodec-*.dll", "avutil-*.dll"]
+texts = ["nv-codec-headers/nvEncodeAPI.h.txt", "nv-codec-headers/dynlink_loader.h.txt"]
+note = "Headers, compiled into FFmpeg's libraries."
+
+[[packages.av.libraries]]
+name = "AMD Advanced Media Framework headers"
+version = "1.5.3"
+licence = "MIT"
+files = ["libavcodec-*", "libavutil-*", "avcodec-*.dll", "avutil-*.dll"]
+texts = ["amf-headers/Factory.h.txt"]
+note = "Headers, compiled into FFmpeg's libraries."
 
 [[packages.av.libraries]]
 name = "ALSA library"
@@ -135,8 +179,13 @@ name = "GnuTLS"
 version = "3.8.13"
 licence = "LGPL-2.1-or-later"
 files = ["libgnutls-*"]
-texts = ["gnutls/COPYING.LESSERv2.txt", "gnutls/crau-LICENSE.txt", "gnutls/inih-LICENSE.txt"]
-note = "With its own copy of libtasn1, under the same licence."
+texts = [
+    "gnutls/COPYING.LESSERv2.txt", "gnutls/crau-LICENSE.txt", "gnutls/inih-LICENSE.txt",
+    "gnutls/cryptogams-license.txt", "gnutls/randomart.c.txt",
+]
+note = """\
+With its own copy of libtasn1, under the same licence, and with crau, inih, CRYPTOGAMS (BSD-3-Clause, or the GPL) and \
+OpenBSD's randomart (BSD-2-Clause)."""
 
 [[packages.av.libraries]]
 name = "Nettle"
@@ -226,7 +275,7 @@ own = ["libctranslate2-*", "ctranslate2.dll"]
 name = "Intel oneAPI Math Kernel Library"
 version = "2025.3.0"
 licence = "Intel Simplified Software License"
-texts = ["mkl/LICENSE.txt"]
+texts = ["mkl/LICENSE.txt", "mkl/third-party-programs.txt"]
 
 [[packages.ctranslate2.libraries]]
 name = "oneDNN"
@@ -288,6 +337,40 @@ name = "avx_mathfun"
 licence = "MIT AND Zlib"
 texts = ["avx_mathfun/avx_mathfun.h.txt"]
 
+[[packages.ctranslate2.libraries]]
+name = "avx512_mathfun (SIMD_Utils)"
+version = "0.2.5"
+licence = "BSD-2-Clause"
+texts = ["ctranslate2/simd_utils-LICENSE.txt"]
+
+[[packages.ctranslate2.libraries]]
+name = "JSON for Modern C++"
+version = "3.11.2"
+licence = "MIT, with CC0-1.0 and Apache-2.0 for parts"
+texts = ["json/README-3.11.2.txt", "python/cc0-1.0.txt", "sherpa-onnx/LICENSE.txt"]
+
+[[packages.ctranslate2.libraries]]
+name = "half"
+version = "2.2.0"
+licence = "MIT"
+texts = ["ctranslate2/half.hpp.txt"]
+
+[[packages.ctranslate2.libraries]]
+name = "pybind11"
+version = "2.13.6"
+licence = "BSD-3-Clause"
+texts = ["pybind11/LICENSE.txt"]
+
+[[packages.ctranslate2.libraries]]
+name = "PyTorch and Caffe2, their softmax and layer norm kernels"
+licence = "BSD-3-Clause"
+texts = ["ctranslate2/layer_norm_gpu.cu.txt"]
+
+[[packages.ctranslate2.libraries]]
+name = "FasterTransformer and Marian, their top-k kernels"
+licence = "Apache-2.0 AND MIT"
+texts = ["ctranslate2/topk_gpu.cu.txt", "sherpa-onnx/LICENSE.txt"]
+
 [packages.faster-whisper]
 version = "1.2.1"
 
@@ -315,7 +398,43 @@ own = ["libonnxruntime*", "onnxruntime*.dll"]
 
 [packages.proxy-tools]
 version = "0.1.0"
+# By its text; its metadata says MIT
+licence = "BSD-2-Clause"
 texts = ["proxy-tools/LICENSE.txt"]
+
+[packages.cffi]
+version = "2.1.1"
+
+[[packages.cffi.libraries]]
+name = "libffi"
+licence = "MIT"
+texts = ["libffi/LICENSE.txt", "libffi/cffi-LICENSE.txt"]
+note = "Version 3.4.6 on Linux, with the first text. On Windows, cffi's own older copy, with the second."
+
+[packages.pyyaml]
+version = "6.0.5"
+
+[[packages.pyyaml.libraries]]
+name = "libyaml"
+version = "0.2.6"
+licence = "MIT"
+texts = ["libyaml/License.txt"]
+
+[packages.pyinstaller]
+version = "6.22.3"
+# Its License field is longer than a line, and its classifier has neither "or later" nor the exception
+licence = "GPL-2.0-or-later WITH Bootloader-exception, and Apache-2.0 for the run-time hooks and modules"
+
+[[packages.pyinstaller.libraries]]
+name = "zlib"
+version = "1.3.2"
+licence = "Zlib"
+texts = ["zlib/LICENSE.txt"]
+note = "In the start-up program, on Windows. On Linux that program uses the system's zlib."
+
+[packages.pyinstaller-hooks-contrib]
+version = "2026.9"
+licence = "GPL-2.0-or-later for the standard hooks, Apache-2.0 for the run-time hooks, the ones in a build"
 
 [packages.clr-loader]
 own = ["clrloader.dll"]
@@ -325,6 +444,7 @@ own = ["python.runtime.dll"]
 
 [packages.pywebview]
 version = "6.2.1"
+licence = "BSD-3-Clause"
 own = ["webbrowserinterop.*.dll"]
 
 [[packages.pywebview.libraries]]
@@ -334,7 +454,31 @@ licence = "BSD-3-Clause"
 files = ["microsoft.web.webview2.*.dll", "webview2loader.dll"]
 texts = ["webview2/LICENSE.txt"]
 
+[[packages.pywebview.libraries]]
+name = "domJSON"
+version = "0.1.2"
+licence = "MIT"
+files = ["dom_json.js"]
+texts = ["pywebview/domJSON-LICENSE.txt"]
+
+[[packages.pywebview.libraries]]
+name = "Native Promise Only"
+version = "0.8.1"
+licence = "MIT"
+files = ["polyfill.js"]
+texts = ["pywebview/native-promise-only-LICENSE.txt"]
+
+[[packages.pywebview.libraries]]
+name = "Symbol-ES6"
+version = "0.1.2"
+licence = "MIT"
+files = ["polyfill.js"]
+texts = ["pywebview/symbol-es6-LICENSE.txt"]
+
 [packages.pywin32]
+version = "312"
+# By its texts; its metadata says only PSF
+licence = "BSD-3-Clause, with others for parts, each in the texts"
 own = ["pywintypes3*.dll", "pythoncom3*.dll", "perfmondata.dll", "pyisapi_loader.dll"]
 
 [[packages.pywin32.libraries]]
@@ -344,6 +488,7 @@ files = ["scintilla.dll"]
 
 [packages.sherpa-onnx]
 version = "2.0.4"
+licence = "Apache-2.0"
 
 [[packages.sherpa-onnx.libraries]]
 name = "ALSA library"
@@ -428,8 +573,8 @@ texts = ["simple-sentencepiece/LICENSE.txt"]
 [[packages.sherpa-onnx-core.libraries]]
 name = "JSON for Modern C++"
 version = "3.12.0"
-licence = "MIT"
-texts = ["json/LICENSE.MIT.txt"]
+licence = "MIT, with CC0-1.0 and Apache-2.0 for parts"
+texts = ["json/README-3.12.0.txt", "python/cc0-1.0.txt", "sherpa-onnx/LICENSE.txt"]
 
 [[packages.sherpa-onnx-core.libraries]]
 name = "hclust-cpp"
@@ -443,6 +588,13 @@ version = "5.0.1"
 licence = "MPL-2.0, and BSD-3-Clause for parts"
 texts = ["eigen/COPYING.MPL2.txt", "eigen/COPYING.BSD.txt"]
 
+[[packages.sherpa-onnx-core.libraries]]
+name = "Darts-clone"
+version = "0.32"
+licence = "BSD-2-Clause"
+texts = ["simple-sentencepiece/darts.h.txt"]
+note = "Part of simple-sentencepiece."
+
 [packages.soundfile]
 version = "0.14.0"
 # With FLAC, LAME, mpg123, Ogg, Opus and Vorbis compiled in, which the wheel's license_notes.md lists
@@ -452,16 +604,64 @@ name = "libsndfile"
 version = "1.2.2"
 licence = "LGPL-2.1-or-later"
 files = ["libsndfile_*"]
+texts = [
+    "gnutls/COPYING.LESSERv2.txt", "libsndfile/ALAC-LICENSE.txt", "libsndfile/GSM610-COPYRIGHT.txt",
+    "libsndfile/g72x.c.txt",
+]
 note = """\
-FLAC, LAME, mpg123, Ogg, Opus and Vorbis are compiled in; the package's license_notes.md, with its licence, \
-lists them."""
+With Apple's ALAC (Apache-2.0), GSM 06.10 and Sun's G.72x, whose texts are here. FLAC, LAME, mpg123, Ogg, Opus and \
+Vorbis are compiled in too; the package's license_notes.md, above, lists them."""
 
 [packages.tokenizers]
 version = "0.23.3"
+licence = "Apache-2.0"
 texts = ["tokenizers/LICENSE.txt"]
 
 [packages.transcribe-cpp-native]
-own = ["libtranscribe.so", "libggml*", "transcribe.dll", "ggml*.dll"]
+version = "0.6.0"
+own = ["libtranscribe.so", "transcribe.dll"]
+
+[[packages.transcribe-cpp-native.libraries]]
+name = "ggml"
+version = "2ca32666e16586ff4e8008b8c92f2e534b8e4f51"
+licence = "MIT"
+files = ["libggml*", "ggml*.dll"]
+note = "With changes of transcribe.cpp's own."
+
+[[packages.transcribe-cpp-native.libraries]]
+name = "tinyBLAS (llamafile)"
+licence = "MIT"
+files = ["libggml-cpu*", "ggml-cpu*.dll"]
+texts = ["transcribe-cpp/sgemm.cpp.txt"]
+note = "Compiled into ggml's libraries."
+
+[[packages.transcribe-cpp-native.libraries]]
+name = "miniz"
+version = "3.1.1"
+licence = "MIT"
+
+[[packages.transcribe-cpp-native.libraries]]
+name = "Silero VAD"
+version = "6.2.3"
+licence = "MIT"
+note = "The part that turns the model's output into times, translated to C++."
+
+[packages.yt-dlp-ejs]
+version = "0.9.0"
+
+[[packages.yt-dlp-ejs.libraries]]
+name = "astring"
+version = "1.9.0"
+licence = "MIT"
+files = ["lib.min.js"]
+texts = ["astring/LICENSE.txt"]
+
+[[packages.yt-dlp-ejs.libraries]]
+name = "meriyah"
+version = "7.4.2"
+licence = "ISC"
+files = ["lib.min.js"]
+texts = ["meriyah/LICENSE.txt"]
 
 [[libraries]]
 name = "Microsoft Visual C++ and Universal C runtimes"
@@ -472,12 +672,18 @@ note = "The text is the one Python for Windows gives for the same files."
 
 [texts]
 "alsa-lib/COPYING.txt" = "https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.16.1.tar.bz2, COPYING (the same file in 1.2.12)"
+"amf-headers/Factory.h.txt" = "https://github.com/GPUOpen-LibrariesAndSDKs/AMF/releases/download/v1.5.3/AMF-headers-v1.5.3.tar.gz, AMF/core/Factory.h, the licence at its top"
+"astring/LICENSE.txt" = "https://raw.githubusercontent.com/davidbonnet/astring/v1.9.0/LICENSE"
 "avx_mathfun/avx_mathfun.h.txt" = "https://raw.githubusercontent.com/OpenNMT/CTranslate2/v4.8.4/third_party/avx_mathfun.h, the licence at its top"
 "bs-thread-pool/LICENSE.txt" = "https://raw.githubusercontent.com/bshoshany/thread-pool/v5.1.0/LICENSE.txt"
 "bwlame/LICENSE.txt" = "https://github.com/basswood-io/bwlame/archive/refs/tags/v4.1.0.tar.gz, LICENSE"
 "cccl/LICENSE.txt" = "https://raw.githubusercontent.com/NVIDIA/cccl/b5fe509fd11a925f90d6495176707cc1184eed9d/LICENSE, the commit CTranslate2 4.8.4 names in third_party"
 "cpu_features/LICENSE.txt" = "https://raw.githubusercontent.com/google/cpu_features/8a494eb1e158ec2050e5f699a504fbc9b896a43b/LICENSE, the commit CTranslate2 4.8.4 names in third_party"
 "ctranslate2/LICENSE.txt" = "https://raw.githubusercontent.com/OpenNMT/CTranslate2/v4.8.4/LICENSE"
+"ctranslate2/half.hpp.txt" = "https://raw.githubusercontent.com/OpenNMT/CTranslate2/v4.8.4/include/half_float/half.hpp, the licence at its top"
+"ctranslate2/layer_norm_gpu.cu.txt" = "https://raw.githubusercontent.com/OpenNMT/CTranslate2/v4.8.4/src/ops/layer_norm_gpu.cu, the notice above its kernels (the same in softmax_gpu.cu)"
+"ctranslate2/simd_utils-LICENSE.txt" = "https://raw.githubusercontent.com/JishinMaster/simd_utils/993f6522c7358e2de6a3bc2b628f3f902e2dbe81/LICENSE (third_party/avx512_mathfun.h in CTranslate2 names the project, and says only BSD-2)"
+"ctranslate2/topk_gpu.cu.txt" = "https://raw.githubusercontent.com/OpenNMT/CTranslate2/v4.8.4/src/ops/topk_gpu.cu, the notices above its kernels"
 "cuda/License.txt" = "PyPI's nvidia-cuda-runtime-cu12 12.8.90 (win_amd64), dist-info/License.txt"
 "cudnn/License.txt" = "PyPI's nvidia-cudnn-cu12 9.10.2.21 (win_amd64), whose cudnn64_9.dll is the bundled file, dist-info/licenses/License.txt"
 "dav1d/COPYING.txt" = "https://code.videolan.org/videolan/dav1d/-/archive/1.5.4/dav1d-1.5.4.tar.bz2, COPYING"
@@ -493,27 +699,40 @@ note = "The text is the one Python for Windows gives for the same files."
 "gmp/COPYINGv3.txt" = "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz, COPYINGv3 (the same file in Nettle 4.0)"
 "gnutls/COPYING.LESSERv2.txt" = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz, COPYING.LESSERv2 (the same file as COPYING.LIB in GNU libiconv 1.19)"
 "gnutls/crau-LICENSE.txt" = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz, lib/crau/LICENSE"
+"gnutls/cryptogams-license.txt" = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz, lib/accelerated/x86/license.txt"
 "gnutls/inih-LICENSE.txt" = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz, lib/inih/LICENSE.txt"
+"gnutls/randomart.c.txt" = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz, lib/extras/randomart.c, the licence at its top"
 "hclust-cpp/LICENSE.txt" = "https://raw.githubusercontent.com/csukuangfj/hclust-cpp/2026-02-25/LICENSE"
 "intel-openmp/LICENSE.txt" = "PyPI's intel-openmp 2025.3.0 (win_amd64), whose libiomp5md.dll is the bundled file, dist-info/LICENSE.txt (from Windows-1252 to UTF-8)"
 "intel-openmp/third-party-programs.txt" = "PyPI's intel-openmp 2025.3.0 (win_amd64), share/doc/compiler/licensing/openmp/third-party-programs.txt"
-"json/LICENSE.MIT.txt" = "https://raw.githubusercontent.com/nlohmann/json/v3.12.0/LICENSE.MIT"
+"json/README-3.11.2.txt" = "https://raw.githubusercontent.com/nlohmann/json/v3.11.2/README.md, its License part"
+"json/README-3.12.0.txt" = "https://raw.githubusercontent.com/nlohmann/json/v3.12.0/README.md, its License part"
 "kaldi/LICENSE.txt" = "https://raw.githubusercontent.com/csukuangfj/kaldi_native_io/v1.23.2/LICENSE (the same file in kaldifst v1.9.2 and kaldi-hmm-gmm v1.4.0)"
 "kissfft/BSD-3-Clause.txt" = "https://raw.githubusercontent.com/mborgerding/kissfft/febd4caeed32e33ad8b2e0bb5ea77542c40f18ec/LICENSES/BSD-3-Clause"
 "kissfft/COPYING.txt" = "https://raw.githubusercontent.com/mborgerding/kissfft/febd4caeed32e33ad8b2e0bb5ea77542c40f18ec/COPYING"
 "libdrm/xf86drm.c.txt" = "https://gitlab.freedesktop.org/mesa/libdrm/-/raw/libdrm-2.4.115/xf86drm.c, the licence at its top"
+"libffi/LICENSE.txt" = "https://raw.githubusercontent.com/libffi/libffi/v3.4.6/LICENSE"
+"libffi/cffi-LICENSE.txt" = "https://raw.githubusercontent.com/python-cffi/cffi/v2.1.1/src/c/libffi_x86_x64/LICENSE"
+"libsndfile/ALAC-LICENSE.txt" = "https://raw.githubusercontent.com/libsndfile/libsndfile/1.2.2/src/ALAC/LICENSE"
+"libsndfile/GSM610-COPYRIGHT.txt" = "https://raw.githubusercontent.com/libsndfile/libsndfile/1.2.2/src/GSM610/COPYRIGHT"
+"libsndfile/g72x.c.txt" = "https://raw.githubusercontent.com/libsndfile/libsndfile/1.2.2/src/G72x/g72x.c, the notice at its top"
 "libunistring/COPYING.txt" = "https://ftp.gnu.org/gnu/libunistring/libunistring-1.5.tar.gz, COPYING (GPL version 3, to which COPYING.LIB refers)"
 "libvpl/LICENSE.txt" = "https://github.com/intel/libvpl/archive/refs/tags/v2.17.0.tar.gz, LICENSE"
 "libvpx/LICENSE.txt" = "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz, LICENSE"
 "libvpx/PATENTS.txt" = "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz, PATENTS"
-"libvpx/x86inc-LICENSE.txt" = "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz, third_party/x86inc/LICENSE"
+"libvpx/x86inc-LICENSE.txt" = "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz, third_party/x86inc/LICENSE (the licence at the top of x86inc.asm in FFmpeg 8.1.3, x265 4.3, dav1d 1.5.4, SVT-AV1 4.3.0 and VMAF 3.2.1 differs from it only in the years and the authors)"
 "libwebp/COPYING.txt" = "https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz, COPYING"
 "libwebp/PATENTS.txt" = "https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz, PATENTS"
 "libxau/COPYING.txt" = "https://www.x.org/releases/individual/lib/libXau-1.0.9.tar.gz, COPYING"
 "libxcb/COPYING.txt" = "https://xcb.freedesktop.org/dist/libxcb-1.13.1.tar.gz, COPYING"
+"libyaml/License.txt" = "https://raw.githubusercontent.com/yaml/libyaml/0.2.6/License"
+"meriyah/LICENSE.txt" = "https://raw.githubusercontent.com/meriyah/meriyah/v7.4.2/LICENSE.md"
 "microsoft-runtime/crtlicense.txt" = "https://raw.githubusercontent.com/python/cpython/v3.12.10/PC/crtlicense.txt"
 "mkl/LICENSE.txt" = "PyPI's mkl 2025.3.0, mkl-2025.3.0.dist-info/LICENSE.txt"
+"mkl/third-party-programs.txt" = "PyPI's onemkl-license 2025.3.0, share/doc/mkl/licensing/third-party-programs.txt"
 "nettle/COPYING.LESSERv3.txt" = "https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz, COPYING.LESSERv3"
+"nv-codec-headers/dynlink_loader.h.txt" = "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/n13.0.19.1.tar.gz, include/ffnvcodec/dynlink_loader.h, the licence at its top"
+"nv-codec-headers/nvEncodeAPI.h.txt" = "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/n13.0.19.1.tar.gz, include/ffnvcodec/nvEncodeAPI.h, the licence at its top"
 "onednn/LICENSE.txt" = "https://raw.githubusercontent.com/oneapi-src/oneDNN/v3.1.1/LICENSE"
 "onednn/THIRD-PARTY-PROGRAMS.txt" = "https://raw.githubusercontent.com/oneapi-src/oneDNN/v3.1.1/THIRD-PARTY-PROGRAMS"
 "onnxruntime/LICENSE.txt" = "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.28.2/LICENSE"
@@ -523,9 +742,18 @@ note = "The text is the one Python for Windows gives for the same files."
 "opus/COPYING.txt" = "https://ftp.osuosl.org/pub/xiph/releases/opus/opus-1.6.1.tar.gz, COPYING"
 "proxy-tools/LICENSE.txt" = "https://raw.githubusercontent.com/jtushman/proxy_tools/master/LICENSE.txt (the project has no tag for 0.1.0, and its archive on PyPI has no licence file)"
 "pybind11/LICENSE.txt" = "https://raw.githubusercontent.com/pybind/pybind11/v3.0.0/LICENSE"
+"python/Hacl_Hash_SHA2.c.txt" = "https://raw.githubusercontent.com/python/cpython/v3.12.10/Modules/_hacl/Hacl_Hash_SHA2.c, the licence at its top (the same in v3.12.16)"
+"python/blake2b.c.txt" = "https://raw.githubusercontent.com/python/cpython/v3.12.10/Modules/_blake2/impl/blake2b.c, the notice at its top (the same in v3.12.16)"
+"python/cc0-1.0.txt" = "https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt"
+"python/license.rst.txt" = "https://raw.githubusercontent.com/python/cpython/v3.12.10/Doc/license.rst, its part Licenses and Acknowledgements for Incorporated Software (the same in v3.12.16)"
+"python/xz-COPYING.txt" = "https://raw.githubusercontent.com/python/cpython-source-deps/xz-5.2.5/COPYING"
+"pywebview/domJSON-LICENSE.txt" = "https://raw.githubusercontent.com/azaslavsky/domJSON/v0.1.2/LICENSE.md"
+"pywebview/native-promise-only-LICENSE.txt" = "https://getify.mit-license.org, the page that version 0.8.1 names as its licence, on 23 December 2026, without its markup"
+"pywebview/symbol-es6-LICENSE.txt" = "https://raw.githubusercontent.com/rousan/symbol-es6/v0.1.2/LICENSE"
 "sherpa-onnx/LICENSE.txt" = "https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v2.0.4/LICENSE (the same file in kaldi-native-fbank v1.23.3 and kaldi-decoder v0.6.5)"
 "silero-vad/LICENSE.txt" = "https://raw.githubusercontent.com/snakers4/silero-vad/v6.0/LICENSE"
 "simple-sentencepiece/LICENSE.txt" = "https://raw.githubusercontent.com/pkufool/simple-sentencepiece/v0.7/LICENSE"
+"simple-sentencepiece/darts.h.txt" = "https://raw.githubusercontent.com/pkufool/simple-sentencepiece/v0.7/ssentencepiece/csrc/darts.h, the licence at its top"
 "spdlog/LICENSE.txt" = "https://raw.githubusercontent.com/gabime/spdlog/76fb40d95455f249bd70824ecfcae7a8f0930fa3/LICENSE, the commit CTranslate2 4.8.4 names in third_party"
 "spdlog/fmt-LICENSE.txt" = "https://raw.githubusercontent.com/gabime/spdlog/76fb40d95455f249bd70824ecfcae7a8f0930fa3/include/spdlog/fmt/bundled/fmt.license.rst"
 "sqlite/LICENSE.txt" = "https://raw.githubusercontent.com/sqlite/sqlite/version-3.49.1/LICENSE.md"
@@ -534,9 +762,16 @@ note = "The text is the one Python for Windows gives for the same files."
 "svt-av1/PATENTS.txt" = "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.bz2, PATENTS.md"
 "svt-av1/fastfeat-LICENSE.txt" = "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.bz2, third_party/fastfeat/LICENSE"
 "svt-av1/safestringlib-LICENSE.txt" = "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.bz2, third_party/safestringlib/LICENSE"
+"svt-av1/vector.c.txt" = "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.bz2, Source/Lib/Codec/vector.c, the licence at its top"
 "tokenizers/LICENSE.txt" = "https://raw.githubusercontent.com/huggingface/tokenizers/v0.23.3/LICENSE"
+"transcribe-cpp/sgemm.cpp.txt" = "https://raw.githubusercontent.com/handy-computer/transcribe.cpp/v0.6.0/ggml/src/ggml-cpu/llamafile/sgemm.cpp, the licence at its top"
 "utf8proc/LICENSE.txt" = "https://raw.githubusercontent.com/JuliaStrings/utf8proc/v2.12.0/LICENSE.md"
 "vmaf/LICENSE.txt" = "https://github.com/Netflix/vmaf/archive/refs/tags/v3.2.1.tar.gz, LICENSE"
+"vmaf/iqa-convolve.c.txt" = "https://github.com/Netflix/vmaf/archive/refs/tags/v3.2.1.tar.gz, libvmaf/src/feature/iqa/convolve.c, the licence at its top (the same in the folder's other files)"
+"vmaf/mkdirp-Readme.txt" = "https://raw.githubusercontent.com/stephenmathieson/mkdirp.c/master/Readme.md, its License part (VMAF's copy, src/feature/mkdirp.c, says only MIT licensed)"
+"vmaf/pdjson-UNLICENSE.txt" = "https://raw.githubusercontent.com/skeeto/pdjson/57eb2c440bed243665e35caf418100de0a2c1b3d/UNLICENSE (VMAF's copy, src/pdjson.c, has no licence in it)"
+"vmaf/psnr_hvs.c.txt" = "https://github.com/Netflix/vmaf/archive/refs/tags/v3.2.1.tar.gz, libvmaf/src/feature/third_party/xiph/psnr_hvs.c, the licence at its top"
+"vmaf/svm.h.txt" = "https://github.com/Netflix/vmaf/archive/refs/tags/v3.2.1.tar.gz, libvmaf/src/svm.h, the licence at its top"
 "webview2/LICENSE.txt" = "NuGet's Microsoft.Web.WebView2 1.0.3856.49, whose WebView2Loader.dll is the bundled file, LICENSE.txt"
 "winpthreads/COPYING.txt" = "https://raw.githubusercontent.com/mingw-w64/mingw-w64/v14.0.0/mingw-w64-libraries/winpthreads/COPYING (the same text in v12.0.0 and v13.0.0)"
 "x264/COPYING.txt" = "https://code.videolan.org/videolan/x264/-/archive/b35605ace3ddf7c1a5d67a2eb553f034aef41d55/x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.bz2, COPYING"

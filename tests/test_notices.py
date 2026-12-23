@@ -54,7 +54,7 @@ class Table(unittest.TestCase):
                     self.assertEqual(part["version"], LOCKED.get(name), "a new version: look at its libraries and "
                                      "licences again (docs/10-desktop.md, Third-party notices)")
                 elif name != "python":
-                    self.assertNotIn("texts", part, "a text needs the version it was taken for")
+                    self.assertFalse({"texts", "licence"} & set(part), "a text or a licence needs the version it was taken for")
                     self.assertFalse([lib["name"] for lib in part.get("libraries", []) if "version" in lib or "texts" in lib],
                                      "so does a library")
 
@@ -87,6 +87,23 @@ class Installed(unittest.TestCase):
                 self.assertTrue(entries[0].texts and entries[0].licence)
         if not checked:
             self.skipTest("no package is installed at its locked version")
+
+    def test_pyinstaller_has_its_exception_and_its_hooks_both_licences(self):
+        for name, licence in {
+                "pyinstaller": "GPL-2.0-or-later WITH Bootloader-exception, and Apache-2.0 for the run-time hooks and modules",
+                "pyinstaller-hooks-contrib": "GPL-2.0-or-later for the standard hooks, Apache-2.0 for the run-time hooks, "
+                                             "the ones in a build"}.items():
+            with self.subTest(package=name):
+                dist = installed(name)
+                if not dist:
+                    self.skipTest(f"{name} isn't installed at its locked version")
+                entry = notices.package(dist, [], notices.table()["packages"], [])[0]
+                self.assertEqual(entry.licence, licence)
+                text = " ".join(" ".join(t for _, t in entry.texts).split())
+                self.assertIn("either version 2 of the License, or (at your option) any later version", text)
+                self.assertRegex(text, r"(?i)run-?time hooks.{0,400}Apache")
+                if name == "pyinstaller":
+                    self.assertIn("unlimited permission to link or embed compiled bootloader", text)
 
     def test_python_has_its_licence(self):
         problems = []
@@ -202,6 +219,19 @@ class Build(unittest.TestCase):
         written = self.write()
         self.assertIn("  Bare.Name 1.0: MIT License\n", written)
         self.assertIn(notices.read(notices.LICENCES / "zlib" / "LICENSE.txt"), written)
+
+    def test_a_classifier_does_not_stand_in_for_a_licence_too_long_to_show(self):
+        gpl = "Classifier: License :: OSI Approved :: GNU General Public License v2 (GPLv2)\n"
+        long = "GPLv2-or-later with a special exception which allows to use it to build and distribute non-free programs"
+        self.add("long", {"LICENSE": "x"}, ["long.py"], meta=f"License: {long}\n{gpl}")
+        self.add("lines", {"LICENSE": "x"}, ["lines.py"], meta=f"License: BSD License\n        \n        Copyright\n{gpl}")
+        self.add("unknown", {"LICENSE": "x"}, ["unknown.py"], meta=f"License: UNKNOWN\n{gpl}")
+        written = self.write()
+        self.assertIn("  long 1.0: see the text\n", written)
+        self.assertIn("  lines 1.0: see the text\n", written)
+        self.assertIn("  unknown 1.0: GNU General Public License v2 (GPLv2)\n", written, "it states no other")
+        self.table["packages"]["long"] = {"version": "1.0", "licence": "GPL-2.0-or-later WITH Its-exception"}
+        self.assertIn("  long 1.0: GPL-2.0-or-later WITH Its-exception\n", self.write(), "the table's comes first")
 
     def test_a_library_nobody_named_stops_the_build(self):
         self.add("codec", {"LICENSE": "x"}, ["codec.libs/libnew-1a2b.so.3", "codec.libs/other-1.dll", "codec/_c.abi3.so",

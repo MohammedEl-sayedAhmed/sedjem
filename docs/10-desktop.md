@@ -265,8 +265,9 @@ packages, from Python and, for the libraries a Linux build takes from the system
 copyright files.
 
 A new package that brings its licence needs no work. [`desktop/licences/`](../desktop/licences/) has what the
-packages don't say themselves: `bundled.toml` names the other projects' libraries inside them, and beside it are the
-texts that some wheels leave out, each with the address it was copied from.
+packages don't say themselves: `bundled.toml` names the other projects inside them, and beside it are the texts that
+some wheels leave out, each with the address it was copied from. The table also states a package's licence where the
+package's own metadata is wrong or too long for a line, as PyInstaller's is.
 
 The build stops, with a list, when it finds one of these:
 
@@ -274,13 +275,42 @@ The build stops, with a list, when it finds one of these:
 - a native library that `bundled.toml` doesn't name;
 - a package at another version than the one its entry was checked at.
 
-`tests/test_notices.py` checks the packages for the same before any build. For a new version, look at the libraries in
-the new wheel, at their versions and at their licences, on Windows and on Linux. Change the entries and the texts that
-changed, and then the version.
+`tests/test_notices.py` checks the packages for the same before any build. What is compiled into a library has no
+such check, so it needs the look described below. A Linux build needs Debian or Ubuntu, since it asks `dpkg` who owns
+the system's libraries.
 
-Some things are not listed one by one: the Rust crates inside tokenizers, cryptography, pydantic-core and rpds-py, and
-the small libraries inside Python itself. A Linux build needs Debian or Ubuntu, since it asks `dpkg` who owns the
-system's libraries.
+### What is listed
+
+Every package and native library has an entry, and so has a project whose code is compiled or copied into one of them.
+That is a project which its build takes in as files of its own: a download, a submodule, a folder, or a single file or
+header. JavaScript counts too, such as meriyah and astring in yt-dlp-ejs.
+It is also one that shows under its own name in the finished library, as PyTorch's kernels do in CTranslate2. A small
+one inside a bundled library is in that library's note, with its text, such as x264's `x86inc.asm` in dav1d. A package
+that ships a notice file for what is inside it needs nothing more, as onnxruntime does.
+
+These are left out:
+
+- the Rust crates inside tokenizers, cryptography, pydantic-core and rpds-py, and the C and C++ code that the crates
+  bring: Oniguruma and esaxx in tokenizers. OpenSSL in cryptography is listed;
+- headers that only describe something outside the build, such as those of Vulkan, CUDA, MPI and Windows. The
+  nv-codec-headers and AMD's AMF headers in FFmpeg are listed, since its build downloads each as a project;
+- what a compiler or a generator adds to its output, such as GCC and Cython;
+- code that a project adapted in its own source files, where that source has the notice.
+
+### A new version of a package
+
+For a new version of a package in the table, look at its wheels for Windows and for Linux. These show the libraries
+and notice files in a wheel, the libraries that one loads, and the traces of what is compiled in:
+
+```bash
+unzip -l PACKAGE.whl | grep -iE '\.(so|pyd|dll)|licen|notice|copying'
+objdump -p LIBRARY | grep -E 'NEEDED|DLL Name'
+strings -a LIBRARY | grep -iE 'copyright|version [0-9]|third_party|_deps/'
+```
+
+Not every project leaves a trace. Its build files at the version's tag name the rest: `CMakeLists.txt`, `.gitmodules`,
+the folders for other projects' code, and the workflow that makes the wheels. Compare that with the package's part of
+`bundled.toml`. Change the entries and the texts that changed, and then the version.
 
 ### FFmpeg in PyAV
 
