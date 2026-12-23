@@ -9,3 +9,5 @@ pyyaml==6.0.5
 coverage==7.18.0
 # The Python linter of the quick checks (ruff.toml); the Tests workflow installs this version
 ruff==0.17.8
+# The type checker of the quick checks (mypy.ini); the Tests workflow installs this version
+mypy==2.5.0

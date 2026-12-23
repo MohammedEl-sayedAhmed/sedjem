@@ -197,7 +197,7 @@ def load_cuda_libs(folder=None):
         if not (d / names[-1]).is_file():
             continue
         if os.name == "nt":
-            os.add_dll_directory(str(d))
+            os.add_dll_directory(str(d))  # type: ignore[attr-defined]  # Windows only
             os.environ["PATH"] = f"{d}{os.pathsep}{os.environ.get('PATH', '')}"
         try:
             for name in names:
@@ -484,7 +484,7 @@ class Aligned:
         return self.aligner.words(audio, text) if text else []
 
 
-ENGINES = {"whisper": Whisper, "llama": Llama, "cohere": Cohere, "gguf": Cohere}
+ENGINES: dict[str, type] = {"whisper": Whisper, "llama": Llama, "cohere": Cohere, "gguf": Cohere}
 
 
 def stamp(seconds):

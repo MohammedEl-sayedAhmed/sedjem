@@ -191,7 +191,7 @@ def system_name(platform_name=None):
 def windows_locale():
     import ctypes
     buf = ctypes.create_unicode_buffer(85)
-    return buf.value if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, 85) else ""
+    return buf.value if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, 85) else ""  # type: ignore[attr-defined]  # Windows only
 
 
 def system_locale(name=None):

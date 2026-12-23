@@ -162,7 +162,7 @@ def _windows_ram():
 
     status = MemoryStatus()
     status.dwLength = ctypes.sizeof(status)
-    ok = ctypes.WinDLL("kernel32").GlobalMemoryStatusEx(ctypes.byref(status))
+    ok = ctypes.WinDLL("kernel32").GlobalMemoryStatusEx(ctypes.byref(status))  # type: ignore[attr-defined]  # Windows only
     return status.ullTotalPhys if ok else None
 
 
@@ -306,7 +306,7 @@ def peak_memory_mb():
                                                          "QuotaPeakNonPagedPoolUsage", "QuotaNonPagedPoolUsage",
                                                          "PagefileUsage", "PeakPagefileUsage")]
 
-            kernel32 = ctypes.WinDLL("kernel32")  # its own copy, so these signatures stay local
+            kernel32 = ctypes.WinDLL("kernel32")  # type: ignore[attr-defined]  # its own copy, so these signatures stay local
             kernel32.GetCurrentProcess.restype = wintypes.HANDLE
             kernel32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
             counters = Counters()

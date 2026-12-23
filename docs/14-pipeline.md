@@ -30,6 +30,9 @@ after it passes:
   ([Locks](#locks));
 - ruff on the Python, with the rules in [`ruff.toml`](../ruff.toml): syntax errors and the pyflakes rules, such
   as undefined names and unused imports;
+- mypy on the Python except the tests, with the settings in [`mypy.ini`](../mypy.ini), which aren't strict: wrong
+  arguments, attributes that don't exist and values of the wrong type
+  ([AgDR-0030](agdr/AgDR-0030-mypy-not-strict-without-the-apps-packages.md));
 - `node --check` on every JavaScript file;
 - shellcheck on the shell scripts;
 - actionlint on the workflows, which also runs shellcheck on their bash steps;
@@ -101,6 +104,7 @@ The same checks run locally:
 ```sh
 python .github/scripts/locks.py check                 # the locks
 ruff check .                                          # pip install -r requirements-dev.txt
+mypy                                                  # the same findings on every system
 .venv/bin/python .github/scripts/run_tests.py --coverage
 .venv/bin/python -m unittest tests.test_public_text -v
 ```
@@ -256,7 +260,7 @@ locks, with `pip install --require-hashes`, which refuses any file whose hash is
 | `ci.txt` | `requirements.txt`, `requirements-desktop.txt` and `requirements-dev.txt` | the test jobs, and the Desktop build, which bundles what it installs |
 | `source.txt` | `requirements.txt` and `requirements-desktop.txt`, at `ci.txt`'s versions | the setup from source on Windows (`windows-source`), with pip and with uv |
 | `setuptools.txt` | setuptools, at `ci.txt`'s version | the jobs that install `ci.txt` or `source.txt`, first |
-| `tools.txt` | ruff at `requirements-dev.txt`'s version, uv and pip-audit at those in `tools.in` | the quick checks, the Security workflow, and `windows-source` for uv |
+| `tools.txt` | ruff and mypy at `requirements-dev.txt`'s versions, uv and pip-audit at those in `tools.in` | the quick checks, the Security workflow, and `windows-source` for uv |
 
 pywebview needs proxy-tools, which comes only as source code, so installing it builds it. For an isolated build pip
 would fetch the newest setuptools without checking a hash, so setuptools comes first, from its lock, and pip builds
@@ -326,6 +330,8 @@ These were decided for now, and can change:
 - Pull requests: required for agents and larger changes; the maintainer may push small fixes to main.
 - The linter: ruff with the error rules only, the existing code fixed in one go. More rules can follow the same
   way, one set at a time.
+- The type checker: mypy, not strict. It doesn't report a value that may be None, and doesn't check the calls into
+  other packages. Either can be switched on later.
 - Approval: the maintainer approves each stable release in the `release` environment. The review is by one
   person, who may also approve their own run; a second reviewer would need a second maintainer.
 - Signing: none for now, as above.

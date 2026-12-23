@@ -108,7 +108,7 @@ class App:
         self.session = session.Session(cfg.storage)
         self.store = Store(cfg.storage)
         # the anonymous usage counts (app/usage.py); like updates, they send only once an entry point starts them
-        self.usage = usage.Usage(cfg, version=lambda: self.updates.running()["version"], facts=self.usage_facts)
+        self.usage = usage.Usage(cfg, version=lambda: self.updates.running()["version"], facts=self.usage_facts)  # type: ignore[has-type]  # set below, before the counts start
         self.served = Store(cfg.storage / "remote")  # jobs run here for other computers, apart from the library
         self.remote = remote.Remote(self)  # both sides of running jobs on another computer (app/remote.py)
         self.mcp_http = mcp_http.Endpoint(cfg, self.store)  # assistants over HTTP (app/mcp_http.py)
@@ -134,7 +134,7 @@ class App:
         self.quit_asked = None  # when the tray's Quit asked for the page's question (ask_quit), until a page takes it
         self.gpu = None         # what transcribe.py can use here; found in the background at start
         self.gpu_probing = False
-        self.used = (0.0, None)  # (time, bytes) of the last count of the transcriptions' size
+        self.used: tuple = (0.0, None)  # (time, bytes) of the last count of the transcriptions' size
         self.inspected = {}      # link -> (time, what youtube or drive.inspect found), for adding it right after
         self.settings_lock = threading.Lock()  # settings.json is read, changed and written one request at a time
         self.prefs_lock = threading.Lock()  # and so is page.json, the page's preferences
@@ -546,7 +546,7 @@ def parse_options(p, cfg, model):
     if speakers not in ("none", "auto"):
         if not speakers.isdigit() or not 1 <= int(speakers) <= 20:
             raise ApiError(400, "speakers must be none, auto or 1-20")
-        speakers = int(speakers)
+        speakers = int(speakers)  # type: ignore[assignment]  # a number from here on
     language = str(p.get("language", cfg.defaults.get("language", "ar")))
     if language not in ("ar", "en", "auto"):
         raise ApiError(400, "language must be ar, en or auto")
@@ -601,7 +601,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "invalid JSON")
 
     def guard(self, method, path, params):
-        port = self.server.server_address[1]  # make_server listens on this computer only (LOOPBACK)
+        port = self.server.server_address[1]  # type: ignore[index]  # make_server listens on this computer only (LOOPBACK)
         allowed = {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
         if self.headers.get("Host") not in allowed:
             raise ApiError(403, "requests must be addressed to 127.0.0.1")
@@ -715,7 +715,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "nonce: 16 to 64 hex digits")
         found = {"app": "sedjem"}
         if nonce:
-            found["proof"] = self.app.session.proof(nonce, self.server.server_address[1])
+            found["proof"] = self.app.session.proof(nonce, self.server.server_address[1])  # type: ignore[index]  # an internet address: (host, port)
         self.json(found)
 
     def login(self, _params):
@@ -1054,7 +1054,7 @@ class Handler(BaseHTTPRequestHandler):
                     kind, merge = "merge", {"from": src, "note": f"{T.speaker_name(who, src)} merged into "
                                             f"{T.speaker_name(who, dst)} ({moved} line{'' if moved == 1 else 's'})"}
                 lines = [{**x, "speaker": dst if x["speaker"] == src else x["speaker"]} for x in lines]
-                change["speaker_names"] = {k: v for k, v in names.items() if k != src}
+                change["speaker_names"] = {k: v for k, v in names.items() if k != src}  # type: ignore[union-attr]  # only title is a string
             change["lines"] = lines
         return change, kind, merge
 
@@ -1474,7 +1474,7 @@ class Handler(BaseHTTPRequestHandler):
         if not entries:
             raise ApiError(400, "choose at least one recording")
         jobs = []
-        for e in entries:
+        for e in entries:  # type: ignore[misc]  # the e above ends with its except
             jobs.append(runner.new_job(title=e["title"], source_name=e["name"], model_id=model["id"], options=options,
                                        source_path=e["id"], course={**course, "index": e["index"]}, **extra))
         if computer and not computer.get("consented"):  # the tick was given: not asked again for this computer
@@ -1765,7 +1765,7 @@ def probed(path):
 def show_folder(folder):
     """Open one of the app's own folders in the file manager."""
     if os.name == "nt":
-        os.startfile(folder)  # noqa: S606 — our own folder
+        os.startfile(folder)  # type: ignore[attr-defined]  # noqa: S606 — our own folder
     else:
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", folder],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1787,7 +1787,7 @@ def clean_lines(lines):
     return out
 
 
-ROUTES = [
+ROUTES: list[tuple] = [
     ("GET", r"/", Handler.index),
     ("GET", r"/static/((?:logos/)?[\w.-]+)", Handler.static),  # logos/: the brands' logo files (brands.js)
     ("GET", r"/api/ping", Handler.ping),     # no secret needed (app/session.py)
@@ -1867,7 +1867,7 @@ class Server(ThreadingHTTPServer):
 
     def server_bind(self):
         if os.name == "nt":
-            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)  # type: ignore[attr-defined]  # Windows only
         super().server_bind()
 
     def handle_error(self, request, client_address):
