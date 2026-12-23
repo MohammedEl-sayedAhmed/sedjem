@@ -6,7 +6,7 @@ It is the same code, the local server and the web interface, shown in a native w
 feature works the same way in the browser and on the desktop.
 
 It builds, installs and runs on both systems, and the checks below pass. It can update itself
-([updates](12-updates.md)). Publishing on winget is set up and waits for winget to accept the package
+([updates](12-updates.md)), and on Windows it is on winget too
 ([winget](#winget)). Code signing, updating the Linux build in place and Linux packages are not done yet (see the
 end of this page).
 
@@ -74,7 +74,7 @@ app-mode browser window is used, which works just as well apart from the native 
 ## Uninstall
 
 - Windows: in *Settings → Apps → Installed apps* (*Apps & features* on Windows 10), choose *Uninstall* beside
-  Sedjem, or right-click Sedjem in the Start menu and choose *Uninstall*; once Sedjem is on winget,
+  Sedjem, or right-click Sedjem in the Start menu and choose *Uninstall*.
   `winget uninstall MohammedElsayedAhmed.Sedjem` does the same. This removes the program and its shortcuts. The data
   folder, `%LOCALAPPDATA%\Sedjem`, stays with the transcriptions, keys and models; delete it to remove them too.
 - Linux build: delete the unpacked `Sedjem` folder and `~/.local/share/applications/sedjem.desktop`, the menu entry
@@ -195,12 +195,21 @@ chosen yet. A silent installation, as winget and *Update now* run it, shows no p
 
 ## winget
 
-Sedjem is to be published on winget, Windows' package manager, as `MohammedElsayedAhmed.Sedjem`. Until winget has
-accepted the package, Sedjem installs only from the release page.
-[`packaging/winget/`](../packaging/winget/) has the manifests of 0.3.1 for the first submission, written by
-`packaging/winget/make.py` from the version and the installer's SHA-256. After that, the Desktop build workflow's
-winget job sends each release to winget with wingetcreate, as a pull request to microsoft/winget-pkgs. The job runs
-only once the `WINGET_TOKEN` secret exists, a classic token with the `public_repo` scope, and never for a preview.
+Sedjem is on winget, Windows' package manager, as `MohammedElsayedAhmed.Sedjem`:
+
+```powershell
+winget install MohammedElsayedAhmed.Sedjem
+winget upgrade MohammedElsayedAhmed.Sedjem
+```
+
+winget downloads the installer from the release page and checks its SHA-256. Microsoft reviews each version before
+winget offers it, so a new one can arrive there later than on the release page.
+
+winget accepted the first version, 0.3.1, on 14 December 2026. [`packaging/winget/`](../packaging/winget/) has its
+manifests, written by `packaging/winget/make.py` from the version and the installer's SHA-256. Since then, the Desktop
+build workflow's winget job sends each release to winget with wingetcreate, as a pull request to
+microsoft/winget-pkgs. The job runs only while the `WINGET_TOKEN` secret exists, a classic token with the
+`public_repo` scope, and never for a preview.
 
 ## Self-test
 
