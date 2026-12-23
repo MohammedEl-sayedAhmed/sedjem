@@ -102,7 +102,9 @@ flowchart TB
 
 The page sends the recording, and the server answers at once. Threads then prepare the audio and run the worker,
 while the page polls for progress; there is no WebSocket. Each step writes its state into the job's folder, so after a
-restart, waiting jobs go back on the queue and a job that was running is marked as interrupted. A folder's recordings,
+restart, waiting jobs go back on the queue and a job that was running is marked as interrupted. A crash in the library
+that reads recordings ends the whole app, so the try is counted in the job's folder before the reading starts: a job
+that the app died on twice isn't started again ([what the app does](09-app.md#what-it-does)). A folder's recordings,
 or several files added together, are a course: the page sends them with `POST /api/local` (read in place) or as one
 upload each, and each recording becomes a job of its own that follows these steps
 ([AgDR 24](agdr/AgDR-0024-folders-and-files-on-the-computer-as-courses.md)).

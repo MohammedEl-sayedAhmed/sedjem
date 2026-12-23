@@ -1242,7 +1242,8 @@ async function rerun(modelId, options = {}) {
   try {
     const r = await api.post(`/api/jobs/${S.job.id}/rerun`, { ...options, model: modelId, confirm_upload: confirmUpload });
     await refreshJobs();
-    location.hash = `#/job/${r.id}`;  // (which closes the dialog)
+    if (r.id === S.job?.id) await loadJob(r.id);  // the same job, read or downloaded again: its page shows that
+    else location.hash = `#/job/${r.id}`;  // (which closes the dialog)
     return true;
   } catch (e) { toast(e.message, "error"); return false; }
 }
