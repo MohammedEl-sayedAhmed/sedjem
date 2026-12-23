@@ -82,9 +82,13 @@ English terms in English (87–90% against 72–77%).
 Cohere Transcribe 2 Nano, released in December 2026, was measured on 23 December 2026 with
 transcribe.cpp 0.6.0. It makes about as few errors on Arabic words as Cohere Transcribe Arabic, from a
 file a third of the size and about three times faster (0.09 against 0.27 for Cohere Transcribe Arabic on
-the same day). But it writes most English terms in Arabic letters, so its WER is 21.1 points higher (95%
-CI 15.6 to 26.3). Its Q4 file (34.3%) and automatic language detection (33.6%), both on the
-integrated GPU, are no better. It was not measured on the real meetings.
+the same day). But it writes most English terms in Arabic letters, so its WER is 21.1 points above
+Cohere Transcribe Arabic's 13.4% (95% CI 15.6 to 26.3). Its Q4 file (34.3%) and automatic language
+detection (33.6%), both on the integrated GPU, are about the same. On the
+ten-minute excerpts of the six real meetings, its text differs from ElevenLabs' on 44.0% of the words,
+against 43.9% for Cohere Transcribe Arabic on the same day, both on the integrated GPU. In one excerpt its
+decoder got stuck on a word, which Sedjem now writes once
+([#216](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/216)).
 
 ### On a graphics card
 

@@ -6,12 +6,12 @@
 # architecture are what the importer finds there, and the sizes are of the download. gpu is "any" (through
 # Vulkan: Intel, AMD and NVIDIA graphics) or "nvidia" (CUDA only). Measured figures come from
 # docs/03-results.md (the 40 Egyptian clips of the Perle benchmark); everything else says it is untested.
-# Checked with the importer on 25 September 2026.
+# Checked with the importer on 25 September 2026, and Cohere Transcribe 2 Nano on 23 December 2026.
 
 [[models]]
 builtin = "cohere"
 name = "Cohere Transcribe Arabic"
-good_for = "Arabic-heavy meetings: the fewest errors on Arabic words, and the fastest in the project's tests."
+good_for = "Arabic-heavy meetings: the fewest errors on Arabic words, and the fastest of the three built-in models."
 evidence = "In the project's tests on the Perle clips: 13.4% WER, 77% of English terms kept in English, and 0.36× real time on the test laptop's processor (Core i5-1245U) or 0.15× on its Intel Iris Xe graphics."
 gpu = "any"
 licence = "Apache-2.0"
