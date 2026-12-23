@@ -409,6 +409,15 @@ def counts(src, page, key, host, offered=None):
             f'data-host="{html.escape(host)}" data-version="{html.escape(offered or version())}"></script>')
 
 
+def form_of(key, n):
+    """The copy key that says a count of n: key_one for 1, key_two for 2, key itself for 3 to 10 and key_many for 11 and
+    more, as Arabic counts (2 is the dual, 3 to 10 take the plural, 11 and more the singular). Past 100 the last two
+    digits decide: 103 to 110 as 3 to 10, the rest as 11. English has the same keys, with one plural in all of them."""
+    if n in (1, 2):
+        return f"{key}_{'one' if n == 1 else 'two'}"
+    return key if n < 3 or 3 <= n % 100 <= 10 else f"{key}_many"
+
+
 def note(message):
     """A line in the build's log about numbers left out: a warning in a GitHub Actions run."""
     print(f"{'::warning::' if os.environ.get('GITHUB_ACTIONS') == 'true' else ''}numbers: {message}", file=sys.stderr)
@@ -672,14 +681,17 @@ def census_counts(t, w):
 
 def visit_totals(w):
     """The website's visits as docs/usage.json has them, totals only: {"total", "countries": {code: visits}, "days":
-    [(date, visits)]}, or None when there are none or they can't be read."""
+    [(date, visits)]}, or None when there are none (a month from before they were counted has no "visits"); a
+    ValueError when they can't be read."""
+    if isinstance(w, dict) and "visits" not in w:
+        return None
     try:
         v = w["visits"]
         countries = {str(k): count(n) for k, n in v["countries"].items() if re.fullmatch(r"[A-Z]{2}|other", str(k))}
         days = sorted((date.fromisoformat(d), count(n)) for d, n in v["days"].items())
         total = count(v["total"])
-    except (AttributeError, KeyError, TypeError, ValueError):
-        return None
+    except (AttributeError, KeyError, TypeError, ValueError) as e:
+        raise ValueError(repr(e)) from e
     return {"total": total, "countries": countries, "days": days} if total else None
 
 
@@ -702,8 +714,16 @@ def all_visits(periods):
     for a finished month): {"total", "countries": {code: visits}, "since": the first day of the first month with
     visits, "months": [(month, through, visits)], the oldest first, "newest": the newest period with visits, {"month",
     "days": [(date, visits)]}}, or None when no period has visits. A period without visits (a month from before they
-    were counted) adds nothing."""
-    seen = [(month_, through, v) for month_, through, w in periods if (v := visit_totals(w))]
+    were counted) adds nothing, and a period whose visits can't be read is left out, with a line in the log."""
+    seen = []
+    for month_, through, w in periods:
+        try:
+            v = visit_totals(w)
+        except ValueError as e:
+            v = None
+            note(f"the website's visits for {month_} can't be read ({e}); the visits of all time are without them")
+        if v:
+            seen.append((month_, through, v))
     if not seen:
         return None
     countries = {}
@@ -1077,7 +1097,7 @@ def ears(n, say, period=""):
     outline, curve = ear_paths()
     one = (f'<svg class="unit" viewBox="17 10.5 33.6 45" aria-hidden="true" focusable="false">'
            f'<path d="{outline}"/><path class="unit-in" d="{curve}"/></svg>')
-    note_ = f'<span class="ears-each">{say("ear_each", n=plain(each, "en"))}</span>' if each > 1 else ""
+    note_ = f'<span class="ears-each">{say(form_of("ear_each", each), n=plain(each, "en"))}</span>' if each > 1 else ""
     return (f'<div class="ears" aria-hidden="true" data-tip-group><span class="ears-row"{tip(f"{n:,} " + say("installs_one" if n == 1 else "installs"), period, True)}>'
             f'{one * count}</span>{note_}</div>')
 
@@ -1100,7 +1120,7 @@ def calendar_grid(days, month_, say, words, lang):
             cells.append('<span class="cell future"></span>')
             continue
         n = per.get(d, 0)
-        said = tip(f"{d} {names[number - 1]}", say("visit_count_one" if n == 1 else "visit_count", n=str(n)), n == top and n > 0)
+        said = tip(f"{d} {names[number - 1]}", say(form_of("visit_count", n), n=str(n)), n == top and n > 0)
         cells.append(f'<span class="cell{" lit" if n else ""}"' + (f' style="--a: {0.25 + 0.75 * n / top:.2f}"' if n else "")
                      + f'{said}><span class="n">{d}</span>' + (f'<span class="v">{n}</span>' if n else "") + "</span>")
     cells = cells[:-(-(date(year, number, 1).weekday() + last) // 7) * 7]  # up to the week of the last covered day
@@ -1183,7 +1203,7 @@ def world_map(shade, total, unit, say, words):
     land = "".join(f'<path d="{d}"/>' for code, d in outlines.items() if code not in lit)
     name_of = lambda code: bare(words.get(f"countries.{code}") or code)  # noqa: E731
     teal = "".join(f'<path class="s{step_of(n, top)}" d="{outlines[code]}"'
-                   + tip(name_of(code), say(f"{unit}_one" if n == 1 else unit, n=f"{n:,}") + f" · {share_of(n, total or 1)}", True) + "/>"
+                   + tip(name_of(code), say(form_of(unit, n), n=f"{n:,}") + f" · {share_of(n, total or 1)}", True) + "/>"
                    for code, n in sorted(lit.items()))
     return (f'<svg class="map" viewBox="{box}" aria-hidden="true" focusable="false" data-tip-group>'
             f'<g class="land">{land}</g><g class="lit">{teal}</g></svg>', min(lit.values(), default=0), top)
@@ -1224,7 +1244,7 @@ def countries_html(v, say, words, lang):
     country by its visits, unfolded, under a legend of its ramp, and under the map the list of the same countries,
     which counts the same visits, so the two never disagree; with a table for screen readers. Without the map's file,
     the list alone."""
-    title, total = say("t_wcountries"), v["total"]
+    title, total = say("t_visit_countries"), v["total"]
     rows = sorted(v["countries"].items(), key=lambda kv: (kv[0] == "other", -kv[1], kv[0]))
     named = [("other" if c == "other" else f"c{i}", label_of("country", "wcountries", c, say, words), n)
              for i, (c, n) in enumerate(rows)]
@@ -1277,7 +1297,7 @@ def months_html(months, say, words, lang):
     rows = [(period_name(month_, through, say, words), n) for month_, through, n in reversed(months)]
     top = max(n for _, n in rows)
     given = roles([(i,) for i in range(len(rows))], next(i for i, (_, n) in enumerate(rows) if n == top))
-    picture = quiet_rows([(role, name, plain(n, lang), say("visit_count_one" if n == 1 else "visit_count", n=plain(n, lang)),
+    picture = quiet_rows([(role, name, plain(n, lang), say(form_of("visit_count", n), n=plain(n, lang)),
                            n / top * 100) for (name, n), role in zip(rows, given)])
     return (f'<div class="crowd crowd-months"><p class="crowd-title">{say("monthly")}</p>{picture}'
             + table(say("monthly"), [say("month"), say("unit_visits")], [(name, plain(n, lang)) for name, n in rows], boxed=True)

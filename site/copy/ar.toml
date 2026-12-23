@@ -204,9 +204,13 @@ min = "{{v}} دقيقة"  # new
 daily = "الزيارات كل يوم"  # new
 unit_visits = "الزيارات"  # new
 weekdays = "ن ث ر خ ج س ح"  # new
-ear_each = "كل ودن = {{n}} نسخة"  # new
+ear_each = "كل ودن = {{n}} نسخ"  # new
+ear_each_two = "كل ودن = نسختين"  # new
+ear_each_many = "كل ودن = {{n}} نسخة"  # new
 visit_count = "{{n}} زيارات"  # new
 visit_count_one = "1 زيارة"  # new
+visit_count_two = "زيارتين"  # new
+visit_count_many = "{{n}} زيارة"  # new
 transcriptions_weeks = "نصوص اتعملت في الأسابيع اللي اتبلّغ عنها لحد دلوقتي"  # new
 hours_weeks = "ساعات صوت في الأسابيع اللي اتبلّغ عنها لحد دلوقتي"  # new
 weeks_last = "التشغيل بيتعدّ بالأسبوع، لحد أسبوع {{week}}"  # new
@@ -229,8 +233,9 @@ t_hosted = "على الجهاز ولا أونلاين"  # new
 t_languages = "اللغة"  # new
 t_lengths = "مدة التسجيل"  # new
 t_wcountries = "زوار الموقع حسب الدولة"  # new
+t_visit_countries = "زيارات الموقع حسب الدولة"  # new
 t_devices = "الجهاز"  # new
-t_wsystems = "النظام"  # new
+t_wsystems = "نظام الزوار"  # new
 t_referrers = "المواقع اللي جم منها"  # new
 t_sources = "وسوم اللينكات"  # new
 v_kind_installer = "برنامج التثبيت"  # new
