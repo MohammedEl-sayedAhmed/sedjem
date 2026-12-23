@@ -130,8 +130,9 @@ Safeguards added during testing:
   doesn't spend time decoding it.
 - If Whisper stops early inside a chunk, with more than 2 s of speech left, the rest is transcribed
   separately.
-- If Cohere's decoder loops until its length cap, the chunk is split at its quietest point and
-  retried.
+- If the decoder of a GGUF model loops until its length cap, the chunk is split at its quietest point and
+  retried. In a piece of 4 s or less, the repeats at the end are kept once.
+- Words that a GGUF model writes 8 or more times in a row are kept once, because its decoder was stuck.
 - Cohere's notes such as `(تأتأة)` ("stutter") are removed.
 
 ## Forced alignment (experimental)
