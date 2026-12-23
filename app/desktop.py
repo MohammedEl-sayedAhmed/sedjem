@@ -29,10 +29,12 @@ From source:   .venv/bin/python -m app.desktop        (Windows: .venv\\Scripts\\
 Desktop build: Sedjem / Sedjem.exe (see desktop/build.py)
 """
 import argparse
+import contextlib
 import json
 import os
 import queue
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -53,8 +55,8 @@ from .server import NotLocal, make_server
 
 WINDOWS = os.name == "nt"
 SHOW_WAIT = 20  # seconds a request for the window waits for the main thread to make the native window
-# A browser in app mode that ends within this many seconds handed its window to a browser that was already running;
-# one that ends later was closed by the user
+# A browser in app mode that ends within this many seconds may have handed its window to a browser that was already
+# running (browser_on says whether one is); one that ends later was closed by the user
 HANDED_OVER = 5
 WM_CLASS = "Sedjem"  # the window class on Linux, which the desktop matches to sedjem.desktop for the icon
 LAUNCHER = """[Desktop Entry]
@@ -379,6 +381,21 @@ def app_mode_browser(url, profile, token=None):
     return None
 
 
+def browser_on(profile):
+    """The process id of the Chromium-family browser that runs on this profile now, as its lock there says: a link to
+    <host>-<pid>. None when none runs, and 0 where that can't be told (Windows has another kind of lock)."""
+    if WINDOWS:
+        return 0
+    try:
+        pid = int(os.readlink(Path(profile) / "SingletonLock").rpartition("-")[2])
+        os.kill(pid, 0)  # (0 only asks whether it runs)
+    except (FileNotFoundError, ProcessLookupError):
+        return None
+    except (OSError, ValueError):
+        return 0
+    return pid
+
+
 class NoTray:
     """The tray of a system whose tray Sedjem doesn't know (macOS): none exists, so closing the window quits."""
     present = False
@@ -474,8 +491,14 @@ class Window:
         view, browser = self.view, self.browser
         if view is not None:
             view.destroy()  # comes back through closing, which the controller lets go on now
-        if browser is not None:
+        if browser is not None and browser.poll() is None:
+            # Brave is started by a script that waits for the browser, and ending the script alone leaves the window.
+            # (The lock is this browser's own, since it still runs)
+            pid = browser_on(self.profile)
             browser.terminate()
+            if pid and pid != browser.pid:
+                with contextlib.suppress(OSError):
+                    os.kill(pid, signal.SIGTERM)
 
     # ---- the native window --------------------------------------------------------------------------
     def front(self, job=None):
@@ -546,8 +569,12 @@ class Window:
     def watch_browser(self, browser):
         started = time.monotonic()
         browser.wait()
-        if time.monotonic() - started <= HANDED_OVER or self.over.is_set():
-            return  # it handed the window to a browser that was already running, or Sedjem quits
+        if self.over.is_set():
+            return  # Sedjem quits
+        # It handed the window to a browser that was already running, or the user was quick to close it. Without a
+        # tray a quick end never quits Sedjem, since a browser that couldn't start looks the same
+        if time.monotonic() - started <= HANDED_OVER and (not self.controller.tray or browser_on(self.profile) is not None):
+            return
         if self.controller.closing():  # the user closed the window, and nothing keeps Sedjem running
             self.over.set()
 

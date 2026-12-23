@@ -144,15 +144,23 @@ moved. On Windows the command must be shorter than 260 characters, and Sedjem sa
 long. Task Manager's *Startup apps* lists the entry and can turn it off, and the switch in Sedjem then still says
 on. Sedjem already running when the entry starts it changes nothing: the second start ends at once.
 
-### Not checked by hand yet
+### What was checked, and what not yet
 
 The tests run the Linux tray, its menu and its notifications against stand-ins on a D-Bus daemon of their own, and
-the desktop app itself on it: started hidden, opened from the tray's menu, and stopped with `--quit`. On the
-workflows' Windows runner the tests make the real icon and run its menu by code, and the installer test covers
-`--quit` and the uninstaller.
-What nobody has looked at yet, on Windows 11 and on GNOME: how the icon looks, a click with a real mouse, the
-notifications and their click, a browser window that comes to the front on Wayland, signing out and in with the
-switch on, and a shut-down while Sedjem is hidden. KDE Plasma was not run at all.
+the desktop app itself on it: started hidden, opened from the tray's menu, and stopped in each of its ways while a
+recording is read. On the workflows' Windows runner the tests make the real icon and run its menu by code, and the
+installer test covers `--quit` and the uninstaller.
+
+On 23 December 2026 the app ran from source in a GNOME Shell 50.1 of its own, without a screen, with Ubuntu's
+AppIndicator extension, a mouse driven by code and Brave as the window. The icon and its menu, a single and a double
+click, the window hidden and brought back, the first notice, the notifications with their click (also later, from
+GNOME's list), *Quit* with its question, the start-up entry, the desktop without the extension, the icon's return
+after the state GNOME has while the screen is locked, and an update's restart all worked.
+
+What nobody has checked yet: everything on Windows 11 (how the icon looks, a click with a real mouse, the
+notifications and their click, signing out and in with the switch on, *Startup apps*, and a shut-down while Sedjem is
+hidden); on GNOME, a real sign-out and sign-in, a real lock of the screen and a shut-down; the packaged Linux build;
+and KDE Plasma, which was not run at all.
 
 ## Where things are kept
 
@@ -365,7 +373,7 @@ first Windows run found one real bug: reading a job's status file while another 
 failed on Windows, never on Linux. Such reads are now retried. The whole run took about 4 minutes.
 
 Not yet tested on Windows: the native open and save dialogs, a long local transcription by
-hand, and the tray by hand ([not checked by hand yet](#not-checked-by-hand-yet)).
+hand, and the tray by hand ([what was checked, and what not yet](#what-was-checked-and-what-not-yet)).
 
 ## Not done yet
 

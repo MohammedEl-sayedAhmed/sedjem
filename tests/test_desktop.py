@@ -13,6 +13,7 @@ import json
 import os
 import re
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -267,6 +268,7 @@ class Browser:
 
     def __init__(self, url, profile, token):
         self.url, self.profile, self.token, self.ended, self.terminated = url, profile, token, threading.Event(), False
+        self.pid = -1  # (none that runs)
 
     def wait(self):
         self.ended.wait(10)
@@ -526,7 +528,8 @@ class BrowserWindow(WindowCase):
         self.assertTrue(self.ended())
 
     def test_one_that_hands_its_window_over_counts_as_shown_until_quit(self):
-        with mock.patch.object(desktop, "HANDED_OVER", 60):
+        with mock.patch.object(desktop, "HANDED_OVER", 60), \
+                mock.patch.object(desktop, "browser_on", return_value=0):
             self.start()
             self.assertTrue(wait_for(lambda: self.browsers))
             self.browsers[0].ended.set()  # at once: a browser that was already running took the window
@@ -539,6 +542,27 @@ class BrowserWindow(WindowCase):
             self.controller.quit()
             self.assertTrue(self.ended())
 
+    def test_one_closed_at_once_hides_sedjem_too(self):
+        """A look at a finished transcription can take two seconds. No browser is left on the profile then."""
+        with mock.patch.object(desktop, "HANDED_OVER", 60), \
+                mock.patch.object(desktop, "browser_on", return_value=None):
+            self.start()
+            self.assertTrue(wait_for(lambda: self.browsers))
+            self.browsers[0].ended.set()
+            self.assertTrue(wait_for(lambda: self.controller.state == background.HIDDEN))
+            self.assertIs(self.tray.calls["open"](), True)
+            self.assertEqual(len(self.browsers), 2, "Open Sedjem opens a new one")
+
+    def test_without_a_tray_a_quick_end_never_quits(self):
+        self.tray.present = False
+        with mock.patch.object(desktop, "HANDED_OVER", 60), \
+                mock.patch.object(desktop, "browser_on", return_value=None):
+            self.start()
+            self.assertTrue(wait_for(lambda: self.browsers))
+            self.browsers[0].ended.set()  # as a browser that couldn't start
+            time.sleep(0.2)
+            self.assertFalse(self.window.over.is_set())
+
     def test_quit_ends_the_browser(self):
         self.start()
         self.assertTrue(wait_for(lambda: self.browsers))
@@ -546,6 +570,19 @@ class BrowserWindow(WindowCase):
         self.assertTrue(self.ended())
         self.assertTrue(self.browsers[0].terminated)
         self.assertEqual(self.controller.state, background.SHOWN, "its end is no close by the user")
+
+    @unittest.skipIf(os.name == "nt", "Windows has another kind of lock")
+    def test_quit_ends_a_browser_that_a_script_started(self):
+        """As Brave's: ending the script alone would leave the window open, for the next start to run into."""
+        real = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(lambda: (real.kill(), real.wait()))
+        self.start()
+        self.assertTrue(wait_for(lambda: self.browsers))
+        profile = self.cfg.storage / "browser-profile"
+        (profile / "SingletonLock").symlink_to(f"my-computer-{real.pid}")
+        self.controller.quit()
+        self.assertTrue(self.browsers[0].terminated)
+        self.assertLess(real.wait(10), 0)
 
     def test_a_tab_of_the_default_browser_when_there_is_no_such_browser(self):
         self.browser_works = False
@@ -570,6 +607,28 @@ class BrowserWindow(WindowCase):
         self.assertIs(self.tray.calls["open"](), True)
         self.assertEqual(len(self.browsers), 1)
         self.assertEqual(self.said, [])
+
+
+class BrowserOnProfile(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "Windows has another kind of lock")
+    def test_the_browsers_lock_says_whether_one_runs(self):
+        with tempfile.TemporaryDirectory() as profile:
+            lock = Path(profile) / "SingletonLock"
+            self.assertIsNone(desktop.browser_on(profile), "a browser that ended took its lock away")
+            lock.symlink_to(f"my-computer-{os.getpid()}")
+            self.assertEqual(desktop.browser_on(profile), os.getpid())
+            ended = subprocess.Popen([sys.executable, "-c", ""])
+            ended.wait()
+            lock.unlink()
+            lock.symlink_to(f"my-computer-{ended.pid}")
+            self.assertIsNone(desktop.browser_on(profile), "one that crashed left it")
+            lock.unlink()
+            lock.symlink_to("something")
+            self.assertEqual(desktop.browser_on(profile), 0, "not known: as before")
+
+    def test_on_windows_it_isnt_known(self):
+        with mock.patch.object(desktop, "WINDOWS", True):
+            self.assertEqual(desktop.browser_on("nowhere"), 0)
 
 
 class BrowserCommand(unittest.TestCase):

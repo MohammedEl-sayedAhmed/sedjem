@@ -52,8 +52,9 @@ status: executed
 - After the build, the committed tests ran the Linux side on a private `dbus-daemon` with no display: the icon, the
   menu, the notifications with their click, and the desktop app itself, started hidden, opened from the tray's menu
   and stopped by `--quit`. The Windows side ran only against stand-ins on Linux. The `NotifyIcon` tests and the
-  installer's steps run on the Windows runner of the workflows, and the hand checks on Windows 11 and on GNOME are
-  still to be done ([the desktop app](../10-desktop.md#the-tray)).
+  installer's steps run on the Windows runner of the workflows. The Linux side was then checked in a GNOME Shell 50.1
+  of its own; the checks on Windows 11 are still to be done
+  ([what was checked](../10-desktop.md#what-was-checked-and-what-not-yet)).
 
 ## Options Considered
 
