@@ -2608,12 +2608,18 @@ function bindSettings(focus) {
     row.querySelector("[data-details]")?.click();
   }));
   $$("[data-key-toggle]").forEach((b) => (b.onclick = () => {
-    SET.openKey = SET.openKey === b.dataset.keyToggle ? null : b.dataset.keyToggle;
+    SET.openKey = b.getAttribute("aria-expanded") === "true" ? null : b.dataset.keyToggle;  // as shown: a save can end while Cancel is held
     if (SET.openKey) SET.details.hosted = null;  // the key form takes the place of the details
     renderSettings();
     if (SET.openKey) $(`[data-key="${SET.openKey}"]`)?.focus();
   }));
-  $$("[data-key-form]").forEach((form) => (form.onsubmit = (e) => { e.preventDefault(); saveKey(form.dataset.keyForm, $("[data-key]", form).value, $("[data-region]", form)?.value); }));
+  $$("[data-key-form]").forEach((form) => (form.onsubmit = (e) => {
+    e.preventDefault();
+    const key = $("[data-key]", form), region = $("[data-region]", form);
+    // an empty key removes the saved one, which only Remove does; with a region field, the region is saved alone
+    if (!region && !key.value.trim()) { toast("Type the API key first", "error"); key.focus(); return; }
+    saveKey(form.dataset.keyForm, key.value, region?.value);
+  }));
   $$("[data-clear-key]").forEach((b) => (b.onclick = () => { if (confirm("Remove the saved key?")) saveKey(b.dataset.clearKey, ""); }));
   $$("[data-power]").forEach((b) => (b.onclick = async () => {
     try { await api.post("/api/power", { profile: b.dataset.power }); await refreshStatus(); redrawTab("speed"); toast(`Power mode: ${b.dataset.power}`); } catch (e) { toast(e.message, "error"); }
@@ -2808,12 +2814,14 @@ async function saveKey(id, key, region) {
   if (region !== undefined) body.region = region.trim();
   if (key || region === undefined) body.key = key;  // with a region field, an empty key box keeps the saved key
   // its form closes when it is saved, unless something else was typed there meanwhile; another service's stays (#235)
-  const typed = () => $$(`#settingsBody [data-key-form="${CSS.escape(id)}"] input`).map((el) => el.value).join("\n"), sent = typed();
+  const inputs = () => $$(`#settingsBody [data-key-form="${CSS.escape(id)}"] input`);
+  const typed = () => inputs().map((el) => el.value).join("\n"), sent = typed();
   try {
     await api.post("/api/keys", body);
     await refreshStatus();
-    if (SET.openKey === id && (SET.tab !== "hosted" || typed() === sent)) SET.openKey = null;
+    if (SET.openKey === id && (typed() === sent || inputs().every((el) => el.value === el.defaultValue))) SET.openKey = null;
     redrawTab("hosted");
+    redrawTab("models");  // the default model's list says which services have no key
     toast(key ? "Key saved" : region !== undefined ? "Region saved" : "Key removed");
     if (S.route.name === "new") renderNew();
   } catch (e) { toast(e.message, "error"); }
@@ -2823,6 +2831,7 @@ $$("#settings [data-close]").forEach((b) => (b.onclick = () => $("#settings").cl
 // What was changed in Settings (a model added or downloaded, a key saved) shows on the page behind at once,
 // without waiting for the next status check.
 $("#settings").addEventListener("close", async () => {
+  $("#settingsBody [data-key-form]")?.reset();  // a key that was typed and not saved isn't kept
   await refreshStatus();
   if (S.route.name === "new") renderNew();
   aiFollow(S.status?.settings, S.status?.settings?.mcp_hidden);  // a switch changed, or something shown again

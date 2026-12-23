@@ -360,6 +360,9 @@ class KeySavedLate(HeldCase):
         self.held[nth].continue_()
         self.page.wait_for_function(self.said(said))
 
+    def clear_toasts(self):
+        self.page.evaluate("() => $('#toasts').replaceChildren()")
+
     def typing(self):
         """The field that has the focus, its text and the place of the cursor, read in one step."""
         return self.page.evaluate("""() => { const e = document.activeElement;
@@ -403,6 +406,74 @@ class KeySavedLate(HeldCase):
         self.page.keyboard.type("-2")
         self.answer()
         self.assertEqual(self.typing()[:3], ["key-elevenlabs", "key", "el-key-2"])
+
+    def closes_untouched(self):
+        """The saved service's field is open again, as a new and empty copy, when the answer comes."""
+        self.assertEqual(self.page.input_value("#key-elevenlabs input[data-key]"), "")
+        self.answer()
+        self.assertEqual(self.page.locator("[data-key-form]").count(), 0)
+        self.assertEqual(self.status("elevenlabs"), "Key saved")
+
+    def test_the_saved_field_closes_after_another_tab(self):
+        self.save("elevenlabs", "el-key")
+        self.page.click("#settings #tab-speed")
+        self.page.click("#settings #tab-hosted")
+        self.closes_untouched()
+
+    def test_the_saved_field_closes_after_another_service(self):
+        self.save("elevenlabs", "el-key")
+        self.form("deepgram")
+        self.form("elevenlabs")
+        self.closes_untouched()
+
+    def test_an_empty_save_sends_nothing(self):
+        """An empty key would remove the saved one, which Remove does, after a question."""
+        for saved in (False, True):
+            for how in ("Enter", "Save"):
+                with self.subTest(saved=saved, how=how):
+                    self.clear_toasts()
+                    field = self.form("elevenlabs")
+                    if how == "Enter":
+                        self.page.keyboard.press("Enter")
+                    else:
+                        field.fill("  ")
+                        self.page.click("[data-key-form] [type=submit]")
+                    self.page.wait_for_function(self.said("Type the API key first"))
+                    self.assertEqual(self.typing()[:2], ["key-elevenlabs", "key"])
+                    self.assertEqual(len(self.held), int(saved), "nothing more was sent")
+                    self.form("elevenlabs")  # closes it
+            if not saved:
+                self.save("elevenlabs", "el-key")
+                self.answer()
+        self.assertEqual(self.status("elevenlabs"), "Key saved")
+
+    def test_the_default_models_list_follows(self):
+        self.save("elevenlabs", "el-key")
+        self.page.click("#settings #tab-models")
+        self.page.focus("#defModel")
+        option = "() => $('#defModel option[value=elevenlabs]').textContent"
+        self.assertIn("(no key)", self.page.evaluate(option))
+        self.answer()
+        self.assertNotIn("(no key)", self.page.evaluate(option))
+        self.assertEqual(self.page.evaluate("() => document.activeElement.id"), "defModel")
+
+    def test_closing_settings_drops_what_was_typed(self):
+        self.form("azure").fill("az-key")
+        region = self.page.input_value("#key-azure [data-region]")
+        self.page.fill("#key-azure [data-region]", "northeu")
+        self.page.click("#settings .dlg-foot [data-close]")
+        self.open_settings("hosted")
+        self.assertEqual((self.page.input_value("#key-azure input[data-key]"),
+                          self.page.input_value("#key-azure [data-region]")), ("", region))
+
+    def test_cancel_held_while_the_key_is_saved_closes_the_field(self):
+        self.save("elevenlabs", "el-key")
+        self.page.hover("#key-elevenlabs [data-key-toggle]")
+        self.page.mouse.down()
+        self.answer()
+        self.page.mouse.up()
+        self.page.wait_for_selector("#key-elevenlabs .status.ok")
+        self.assertEqual(self.page.locator("[data-key-form]").count(), 0)
 
     def test_two_saves_that_overlap(self):
         self.save("elevenlabs", "el-key")
