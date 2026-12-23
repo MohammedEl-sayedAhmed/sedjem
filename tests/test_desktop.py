@@ -545,6 +545,15 @@ class BrowserWindow(WindowCase):
         self.browsers[0].ended.set()
         self.assertTrue(self.ended())
 
+    def test_without_a_tray_its_end_quits_on_a_coarse_clock_too(self):
+        """Python 3.12's clock on Windows moves in steps of about 16 ms, so a start and an end can be the same time."""
+        self.tray.present = False
+        with mock.patch.object(desktop, "time", types.SimpleNamespace(monotonic=lambda: 1000.0)):
+            self.start()
+            self.assertTrue(wait_for(lambda: self.browsers))
+            self.browsers[0].ended.set()
+            self.assertTrue(self.ended())
+
     def test_one_that_hands_its_window_over_counts_as_shown_until_quit(self):
         with mock.patch.object(desktop, "HANDED_OVER", 60), \
                 mock.patch.object(desktop, "browser_on", return_value=0):

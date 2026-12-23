@@ -575,7 +575,8 @@ class Window:
             return  # Sedjem quits
         # It handed the window to a browser that was already running, or the user was quick to close it. Without a
         # tray a quick end never quits Sedjem, since a browser that couldn't start looks the same
-        if time.monotonic() - started <= HANDED_OVER and (not self.controller.tray or browser_on(self.profile) is not None):
+        quick = time.monotonic() - started < HANDED_OVER
+        if quick and (not self.controller.tray or browser_on(self.profile) is not None):
             return
         if self.controller.closing():  # the user closed the window, and nothing keeps Sedjem running
             self.over.set()
