@@ -4,11 +4,15 @@ one, with titles (and the key of one deleted since); the log of what assistants 
 in words, and clearing it; the connection snippets; and what a transcription's page is told about it. Every change
 needs the X-Sedjem header. A request that names an assistant (as app/mcp.py sends them) is held to the assistant
 rules by the server itself: the switches, a file only inside an allowed folder, hosted models only when allowed,
-never another computer, and a cancel only of a job an assistant started.
+never another computer, and a cancel only of a job an assistant started. The connection over HTTP (OverHttp): the
+switch, the token's own route, and a token that no other answer, no export and no log has.
 Run: .venv/bin/python -m unittest discover -s tests -p "test_assistants_api.py" -v
 """
+import contextlib
+import io
 import json
 import shutil
+import socket
 import sys
 import tempfile
 import threading
@@ -21,9 +25,12 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import os  # noqa: E402
 
-from app import assistants, engines, youtube  # noqa: E402
+from test_session import concrete  # noqa: E402
+
+from app import assistants, engines, server, youtube  # noqa: E402
 from app.config import Config  # noqa: E402
 from app.server import make_server  # noqa: E402
 
@@ -87,12 +94,15 @@ class AssistantsApi(unittest.TestCase):
     def test_what_settings_shows(self):
         status, body = self.call("GET", "/api/assistants")
         self.assertEqual(status, 200)
-        self.assertEqual(set(body), {"settings", "folders", "hidden", "log", "snippets"})
+        self.assertEqual(set(body), {"settings", "folders", "hidden", "log", "snippets", "http"})
         self.assertEqual(body["settings"], {"mcp_courses": True, "mcp_recordings": True, "mcp_write": False,
                                             "mcp_links": False, "mcp_files": False, "mcp_hosted": False})
         self.assertEqual((body["folders"], body["hidden"], body["log"]), ([], [], []))
         self.assertEqual(body["snippets"], assistants.snippets(self.cfg))
         self.assertEqual([s["client"] for s in body["snippets"]], ["Claude Desktop", "Claude Code", "Cursor", "VS Code"])
+        url = "http://127.0.0.1:8767/mcp"
+        self.assertEqual(body["http"], {"on": False, "listening": False, "error": None, "url": url,
+                                        "snippets": assistants.http_snippets(url)})
 
     def test_hiding_and_showing_again(self):
         body = self.hide(f"job:{MEETING}")
@@ -361,6 +371,154 @@ class AssistantsApi(unittest.TestCase):
         self.assertEqual((talk["switch"], talk["reason"], talk["course_key"]), ("mcp_courses", "switch", None),
                          "a YouTube video on its own counts with the courses")
 
+
+class OverHttp(unittest.TestCase):
+    """Assistants over HTTP (app/mcp_http.py) through the app's API, on a free port instead of the real one."""
+
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(prefix="sedjem-assistants-http-"))
+        self.addCleanup(shutil.rmtree, self.home, ignore_errors=True)
+        folder = self.home / "app_data" / "jobs" / MEETING
+        folder.mkdir(parents=True)
+        (folder / "job.json").write_text(json.dumps({
+            "id": MEETING, "title": "Sprint planning", "created": "2026-10-19T10:00:00+03:00", "status": "done", "model": "cohere",
+            "model_title": "Cohere Transcribe Arabic", "kind": "local", "audio_s": 60, "log": []}), encoding="utf-8")
+        (folder / "transcript.json").write_text(json.dumps(
+            {"lines": [{"start": 0.0, "end": 2.0, "speaker": "1", "text": "Hello"}]}), encoding="utf-8")
+        for p in (mock.patch.object(engines, "gpu_info", return_value={"devices": [], "cuda_devices": 0, "cuda_libs": None}),
+                  mock.patch.dict(os.environ, {"SEDJEM_NO_USAGE": "1"})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def open(self, port=0):
+        (self.home / "app_data" / "config.toml").write_text(f"[assistants]\nhttp_port = {port}\n", encoding="utf-8")
+        http_server, self.app = make_server(Config(home=self.home), port=0)
+        threading.Thread(target=http_server.serve_forever, daemon=True).start()
+        self.addCleanup(http_server.server_close)
+        self.addCleanup(http_server.shutdown)
+        self.addCleanup(self.app.mcp_http.stop)
+        self.base = f"http://127.0.0.1:{http_server.server_address[1]}"
+
+    def raw(self, method, path, body=None, headers=None):
+        """(status, the headers and the body as text)."""
+        h = {"X-Sedjem": "1", "X-Sedjem-Token": self.app.session.secret, "Content-Type": "application/json", **(headers or {})}
+        req = urllib.request.Request(self.base + path, data=None if body is None else json.dumps(body).encode(),
+                                     method=method, headers=h)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.status, str(r.headers) + r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            return e.code, str(e.headers) + e.read().decode("utf-8", "replace")
+
+    def call(self, method, path, body=None, headers=None):
+        status, text = self.raw(method, path, body, headers)
+        return status, json.loads(text.split("\n\n", 1)[1])
+
+    def token(self, new=False):
+        status, body = self.call("POST", "/api/assistants/http/token", {"new": new})
+        self.assertEqual((status, list(body)), (200, ["token"]), body)
+        return body["token"]
+
+    def http(self):
+        return self.call("GET", "/api/assistants")[1]["http"]
+
+    def test_the_switch(self):
+        self.open()
+        self.assertEqual(self.call("POST", "/api/settings", {"mcp_http": "yes"})[0], 400)
+        self.assertFalse(self.http()["on"])
+        self.assertEqual(self.call("POST", "/api/settings", {"mcp_http": True})[0], 200)
+        view = self.http()
+        port = self.app.mcp_http.listener.server_address[1]
+        self.assertEqual({k: view[k] for k in ("on", "listening", "error", "url")},
+                         {"on": True, "listening": True, "error": None, "url": f"http://127.0.0.1:{port}/mcp"})
+        self.assertIn(view["url"], view["snippets"][0]["text"], "the address it listens on")
+        self.assertEqual(self.call("POST", "/api/settings", {"threads": 1})[0], 200)
+        self.assertTrue(self.http()["listening"], "another setting changes nothing")
+        self.call("POST", "/api/settings", {"mcp_http": False})
+        self.assertEqual((self.http()["on"], self.http()["listening"]), (False, False))
+        with self.assertRaises(ConnectionRefusedError):
+            socket.create_connection(("127.0.0.1", port), timeout=5)
+
+    def test_a_port_in_use_and_trying_again(self):
+        with socket.socket() as other:
+            other.bind(("127.0.0.1", 0))
+            other.listen()
+            port = other.getsockname()[1]
+            self.open(port)
+            self.assertEqual(self.call("POST", "/api/settings", {"mcp_http": True})[0], 200, "the switch is saved all the same")
+            view = self.http()
+            self.assertEqual((view["on"], view["listening"], view["error"]),
+                             (True, False, f"port {port} is in use by another program"))
+        self.call("POST", "/api/settings", {"mcp_http": True})
+        self.assertEqual((self.http()["listening"], self.http()["error"]), (True, None))
+
+    def test_the_token(self):
+        self.open()
+        for new in (False, True):
+            status, body = self.call("POST", "/api/assistants/http/token", {"new": new})
+            self.assertEqual((status, body["error"]), (409, "There is no token yet: let assistants connect over HTTP first"))
+        self.call("POST", "/api/settings", {"mcp_http": True})
+        token = self.token()
+        self.assertEqual(token, self.token())
+        new = self.token(new=True)
+        self.assertNotEqual(token, new)
+        self.assertEqual(new, self.token())
+        for body in ({}, {"new": "yes"}, {"new": None}, {"new": 1}, []):
+            self.assertEqual(self.call("POST", "/api/assistants/http/token", body)[0], 400, body)
+        with mock.patch.object(Config, "save_key", side_effect=OSError(28, "No space left on device")):
+            status, body = self.call("POST", "/api/assistants/http/token", {"new": True})
+        self.assertEqual((status, body["error"]), (500, "The new token couldn't be saved (No space left on device); the one "
+                                                        "before still works"))
+        self.assertEqual(new, self.token())
+
+    def test_the_token_route_needs_the_apps_secret_and_header(self):
+        self.open()
+        self.call("POST", "/api/settings", {"mcp_http": True})
+        token = self.token()
+        for headers, status in (({"X-Sedjem-Token": ""}, 401), ({"X-Sedjem-Token": token}, 401),
+                                ({"X-Sedjem-Token": "", "Authorization": f"Bearer {token}"}, 401), ({"X-Sedjem": ""}, 403),
+                                ({"Origin": "http://evil.example"}, 403), ({"Sec-Fetch-Site": "cross-site"}, 403)):
+            got, text = self.raw("POST", "/api/assistants/http/token", {"new": False}, headers)
+            self.assertEqual(got, status, headers)
+            self.assertNotIn(token, text)
+        self.assertEqual(self.raw("GET", "/api/assistants/http/token")[0], 404)
+
+    def test_the_token_is_only_in_the_answer_of_its_own_route(self):
+        """Every other route of the API, the exported texts, the log and what is written to stderr. The routes that
+        act outside the data folder are left out by name, so a new route is looked at without a change here."""
+        left_out = {"/api/assistants/http/token", "/api/quit", "/api/show", "/api/open-folder", "/api/updates/check",
+                    "/api/updates/install", "/api/power"}
+        self.open()
+        printed = io.StringIO()
+        with contextlib.redirect_stderr(printed), contextlib.redirect_stdout(printed):
+            self.call("POST", "/api/settings", {"mcp_http": True})
+            tokens = [self.token(), self.token(new=True)]
+            answers = {}
+            routes = [(verb, pattern) for verb, pattern, _ in server.ROUTES if pattern not in left_out]
+            for verb, pattern in sorted(routes, key=lambda r: ("GET", "POST", "PATCH", "DELETE").index(r[0])):
+                path = concrete(pattern).replace(concrete(server.ID), MEETING)
+                answers[f"{verb} {path}"] = self.raw(verb, path, None if verb == "GET" else {})
+                if verb == "GET" and "export" in pattern:
+                    for kind in ("txt", "md", "json", "srt", "vtt", "docx"):
+                        answers[f"export {kind}"] = self.raw("GET", f"/api/jobs/{MEETING}/export/{kind}")
+            secrets_file = str(self.app.cfg.secrets_path)
+            for path, body in (("/api/settings", {"mcp_http": True}), ("/api/keys", {"model": "mcp:http"}),
+                               ("/api/keys", {"model": "elevenlabs", "key": ""}), ("/api/probe", {"path": secrets_file}),
+                               ("/api/local/inspect", {"paths": [secrets_file]}), ("/api/local/inspect", {"path": secrets_file}),
+                               ("/api/assistants/log/clear", {})):
+                answers[f"POST {path} {body}"] = self.raw("POST", path, body)
+            answers["GET /api/assistants, after"] = self.raw("GET", "/api/assistants")
+        self.assertGreater(len(answers), 60)
+        self.assertGreater(len([1 for status, _ in answers.values() if status == 200]), 15)
+        self.assertEqual(answers["export txt"][0], 200)
+        self.assertEqual(self.token(), tokens[1], "still the one in use")
+        for name, (_, text) in answers.items():
+            for token in tokens:
+                self.assertNotIn(token, text, name)
+        for token in tokens:
+            self.assertNotIn(token, printed.getvalue())
+            found = [p.name for p in self.home.rglob("*") if p.is_file() and token.encode() in p.read_bytes()]
+            self.assertEqual(found, ["secrets.json"] if token == tokens[1] else [])
 
 
 class LogWording(unittest.TestCase):
