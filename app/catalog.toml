@@ -5,13 +5,13 @@
 # (app/hub.py) from the pinned revision, so they download the same checked files for everyone: kind and
 # architecture are what the importer finds there, and the sizes are of the download. gpu is "any" (through
 # Vulkan: Intel, AMD and NVIDIA graphics) or "nvidia" (CUDA only). Measured figures come from
-# docs/03-results.md (the 40 Egyptian clips of the Perle benchmark); everything else says it is untested.
-# Checked with the importer on 25 September 2026, and Cohere Transcribe 2 Nano on 23 December 2026.
+# docs/03-results.md (the 40 Egyptian clips of the Perle benchmark, and six real meetings); everything else says it is untested.
+# Checked with the importer on 25 September 2026, and both Cohere Transcribe 2 models on 23 December 2026.
 
 [[models]]
 builtin = "cohere"
 name = "Cohere Transcribe Arabic"
-good_for = "Arabic-heavy meetings: the fewest errors on Arabic words, and the fastest of the three built-in models."
+good_for = "Arabic-heavy meetings: of the three built-in models, the fewest errors on Arabic words and the fastest."
 evidence = "In the project's tests on the Perle clips: 13.4% WER, 77% of English terms kept in English, and 0.36× real time on the test laptop's processor (Core i5-1245U) or 0.15× on its Intel Iris Xe graphics."
 gpu = "any"
 licence = "Apache-2.0"
@@ -43,6 +43,21 @@ files = [{ file = "cohere-transcribe-arabic-07-2026-Q8_0.gguf", size = 241065513
 name = "Cohere Transcribe Arabic, higher precision"
 good_for = "The same Cohere model, less compressed. Suits a computer with a graphics card."
 evidence = "Not tested by the project. The model card's own FLEURS Arabic figures barely change with precision: 11.2% WER for Q4_K_M (the built-in file), 11.0% for Q5_K_M and 11.1% for Q6_K and Q8_0."
+gpu = "any"
+licence = "Apache-2.0"
+
+[[models]]
+repo = "handy-computer/cohere-transcribe-2.0-gguf"
+revision = "c5ee570b152bafdede71a08da15a10526d889209"
+kind = "gguf"
+architecture = "cohere_v2"
+files = [{ file = "cohere-transcribe-2.0-Q4_K_M.gguf", size = 1404711296 },
+         { file = "cohere-transcribe-2.0-Q5_K_M.gguf", size = 1660023168 },
+         { file = "cohere-transcribe-2.0-Q6_K.gguf", size = 1838045568 },
+         { file = "cohere-transcribe-2.0-Q8_0.gguf", size = 2352361856 }]
+name = "Cohere Transcribe 2 2B"
+good_for = "Real meetings that are mostly Arabic, as an alternative to Cohere Transcribe Arabic: about the same size and speed. The project's two tests disagree on which is better, so try both on a recording of yours."
+evidence = "In the project's tests with Q4_K_M: on six real meetings, 37.9% of the words differ from ElevenLabs' text, against 43.9% for Cohere Transcribe Arabic, and it was closer in each of them. On the short Perle clips it was behind: 19.1% WER and 61% of English terms kept in English, against 13.4% and 77%."
 gpu = "any"
 licence = "Apache-2.0"
 

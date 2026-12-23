@@ -259,7 +259,7 @@ title = "Cohere Transcribe Arabic"
 maker = "Cohere"               # Cohere Labs; the GGUF build is handy-computer's
 tagline = "Arabic-heavy meetings, fastest built-in"
 facts = ["13.4% WER on the public Egyptian set", "43.8% different from ElevenLabs on real meetings",
-         "Fewest errors on Arabic words", "English kept: 77% / 46%"]
+         "Fewest Arabic-word errors of the built-in models", "English kept: 77% / 46%"]
 rtf = 0.3
 rtf_gpu = 0.15
 prompt = false

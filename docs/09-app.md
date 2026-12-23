@@ -522,7 +522,7 @@ All model settings live in [`app/config.toml`](../app/config.toml). Each `[[mode
 | Model | Kind | Best for | Settings |
 |---|---|---|---|
 | whisper-medium code-switching (default) | local | keeping English terms in English (90% on the public set, 57% on the test meetings) | `whisper_model` folder; accepts a vocabulary hint |
-| Cohere Transcribe Arabic | local | Arabic-heavy meetings; the fewest Arabic-word errors; the fastest built-in model (about 0.3× real time) | `cohere_model` GGUF path |
+| Cohere Transcribe Arabic | local | Arabic-heavy meetings; of the built-in models, the fewest Arabic-word errors and the fastest (about 0.3× real time) | `cohere_model` GGUF path |
 | Whisper large-v3 + hint | local | stock Whisper (slow on the test laptop) | `whisper_model = "large-v3"`; gets the Egyptian style hint, and your terms are added to it |
 | ElevenLabs Scribe | hosted | minutes people rely on; the best published result for Egyptian–English | `api_model = "scribe_v2"`, `tag_audio_events`, `delete_after`, API key |
 | OpenAI | hosted | keeping no copy of the audio; `gpt-transcribe` is told to expect Arabic and English | `api_model`, `diarize_model` (for speaker labels), `carry_speakers`, upload settings, API key |
@@ -580,9 +580,9 @@ from the app* deletes it and its files.
 
 *Settings → Add models → Recommended* lists the models worth trying for these meetings, from
 [`app/catalog.toml`](../app/catalog.toml): the three built-in ones, Cohere at higher precision,
-Cohere Transcribe 2 Nano for recordings that are mostly Arabic, the Egyptian code-switching
-whisper-small, and Whisper large-v3 and large-v3-turbo, in GGUF for any graphics card and for
-faster-whisper. Each entry gives what it is good for, the evidence (the
+Cohere Transcribe 2 Nano for recordings that are mostly Arabic, the larger Cohere Transcribe 2 2B,
+the Egyptian code-switching whisper-small, and Whisper large-v3 and large-v3-turbo, in GGUF for any
+graphics card and for faster-whisper. Each entry gives what it is good for, the evidence (the
 figures from the project's tests, or *Not tested by the project*), the download size, the licence
 and which graphics cards it can use, and adds the model in one click, pinned to the revision in the file. Whisper
 models in GGUF take a vocabulary like the faster-whisper ones, and large-v3 gets the Egyptian style hint

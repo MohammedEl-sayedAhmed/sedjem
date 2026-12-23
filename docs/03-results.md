@@ -65,6 +65,7 @@ Latin letters written together (`الdata` becomes `ال data`); and lowercases.
 |---|---|---|---|---|---|---|
 | Cohere Transcribe Arabic (Q4, transcribe.cpp) | 13.4% (9–18) | 8.2% | 5.1% | 24% | 77% | 0.36 |
 | whisper-medium code-switching fine-tune (default) | 18.5% (15–22) | 7.1% | 17.8% | 11% | 90% | 1.08 |
+| Cohere Transcribe 2 2B (Q4, transcribe.cpp) | 19.1% (14–24) | 14.1% | 3.0% | 41% | 61% | 0.32 (shared CPU) |
 | Whisper large-v3 + style hint | 20.8% (16–25) | 8.3% | 17.8% | 17% | 88% | 2.15 |
 | Cohere Transcribe 2 Nano (Q8, transcribe.cpp) | 34.6% (30–39) | 26.6% | 5.6% | 77% | 27% | 0.09 |
 | Whisper large-v3 *(whole clip)* | 39.7% (34–45) | 29.0% | 15.2% | 76% | 25% | 1.52 |
@@ -89,6 +90,17 @@ ten-minute excerpts of the six real meetings, its text differs from ElevenLabs' 
 against 43.9% for Cohere Transcribe Arabic on the same day, both on the integrated GPU. In one excerpt its
 decoder got stuck on a word, which Sedjem now writes once
 ([#216](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/216)).
+
+Cohere Transcribe 2 2B, the larger model, was measured on the same day, and the two test sets disagree about
+it. On the Perle clips its WER is 5.7 points above Cohere Transcribe Arabic's (95% CI 1.4 to 10.3), because
+it writes more English terms in Arabic letters. It makes the fewest errors on Arabic words, 12 in 394 words
+against 20, but a gap that small is not proven (95% CI of the difference −4.4 to +0.3 points). On the
+ten-minute excerpts of the six real meetings its text is closer to ElevenLabs': 37.9% of the words differ,
+against 43.9%, and it was closer in each of the six, with more of the English terms in English. Neither test
+settles it. The clips are few and short, and either model may have seen this public set in training. For the
+meetings, ElevenLabs' text is another machine's transcript, not a checked one. In two of the meetings its
+decoder got stuck on a word, which Sedjem now writes once. In a run without other work, the two were about
+as fast as each other on the CPU (0.25 and 0.27).
 
 ### On a graphics card
 
@@ -270,7 +282,7 @@ A 16-minute call with 2 speakers:
 ## What the numbers say
 
 1. The Arabic-specialised models win by a wide margin. Cohere Transcribe Arabic has the lowest WER,
-   on the public set and on the meetings, by far the fewest errors on Arabic words, and runs about
+   on the public set and on the meetings, by far the fewest errors on Arabic words of the models tested first, and runs about
    3–4 times faster than real time on the test laptop's CPU. The whisper-medium fine-tune keeps
    English terms in English best: 90% on Perle and 57% on the meetings, against Cohere's 77% and
    46%.
