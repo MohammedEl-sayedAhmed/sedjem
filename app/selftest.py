@@ -79,9 +79,9 @@ def check_tray(results, icon=False, platform=None):
         file, library = ROOT / "desktop" / "sedjem.ico", "pythonnet"
         loads, exists = backend.load_clr, (lambda: True)  # Windows always has a notification area
     elif platform.startswith("linux"):
-        from . import tray_linux as backend
+        from . import tray_linux as backend  # type: ignore[no-redef]  # one of the two is imported
         file, library = ROOT / "app" / "static" / "icon-512.png", "jeepney"
-        loads, exists = (lambda: importlib.import_module("jeepney.io.blocking")), backend.tray_exists
+        loads, exists = (lambda: importlib.import_module("jeepney.io.blocking")), backend.tray_exists  # type: ignore[attr-defined]  # tray_linux's
     else:
         results["tray"] = {"ok": True, "tray": False, "note": "no tray icon on this system"}
         return []
@@ -114,7 +114,7 @@ def check_worker(tmp):
     log = Path(tmp) / "worker.log"
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONPATH": str(ROOT),
            "SEDJEM_LOG": str(log)}
-    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0  # type: ignore[attr-defined]  # Windows only
     r = subprocess.run(worker_command(Config()) + ["--check-imports"], cwd=ROOT, env=env, capture_output=True,
                        text=True, encoding="utf-8", errors="replace", timeout=600, creationflags=flags)
     output = (r.stdout or "") + (r.stderr or "") + (log.read_text(encoding="utf-8") if log.exists() else "")
@@ -222,11 +222,11 @@ def check_mcp(tmp):
                         "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": client}},
                        {"jsonrpc": "2.0", "method": "notifications/initialized"},
                        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]}
-    out = {"command": [command, *args]}
+    out: dict = {"command": [command, *args]}
     for era, messages in runs.items():
-        r = subprocess.run([command, *args], input=b"".join(json.dumps(m).encode() + b"\n" for m in messages),
+        r = subprocess.run([command, *args], input=b"".join(json.dumps(m).encode() + b"\n" for m in messages),  # type: ignore[attr-defined]  # messages is a list
                            capture_output=True, env=env, cwd=tmp, timeout=180,
-                           creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                           creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)  # type: ignore[attr-defined]  # Windows only
         try:
             answers = [json.loads(line) for line in r.stdout.decode("utf-8").splitlines()]
         except ValueError:
@@ -256,7 +256,7 @@ def check_mcp(tmp):
 def check_window(url):
     import webview
     from .desktop import native_address
-    outcome = {"ok": False}
+    outcome: dict = {"ok": False}
 
     def probe(win):
         try:

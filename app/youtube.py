@@ -461,7 +461,7 @@ def download(cfg, job, folder, on_progress, cancelled, joining=contextlib.nullco
             files[role] = name
             base[0] += name.stat().st_size
         title = re.sub(r'[\\/:*?"<>|]+', " ", job.get("title") or info.get("title") or "video").strip() or "video"
-        out = {"video": None, "captions": None, "download_note": note, "source_name": f"{title}.mp4"}
+        out: dict = {"video": None, "captions": None, "download_note": note, "source_name": f"{title}.mp4"}
         if "sound" in files:
             out["source_name"] = f"{title}.{files['sound'].suffix.lstrip('.')}"
         else:

@@ -306,7 +306,7 @@ def show_address(url, login):
     print(text, flush=True)
     if os.name == "nt" and getattr(sys, "frozen", False):
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, text, "Sedjem", 0x40)  # MB_ICONINFORMATION
+        ctypes.windll.user32.MessageBoxW(None, text, "Sedjem", 0x40)  # type: ignore[attr-defined]  # MB_ICONINFORMATION
 
 
 def show_error(text):
@@ -314,7 +314,7 @@ def show_error(text):
     print(text, file=sys.stderr, flush=True)
     if os.name == "nt" and getattr(sys, "frozen", False):
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, text, "Sedjem", 0x10)  # MB_ICONERROR
+        ctypes.windll.user32.MessageBoxW(None, text, "Sedjem", 0x10)  # type: ignore[attr-defined]  # MB_ICONERROR
 
 
 def native_address(url):
@@ -657,7 +657,7 @@ def show_running(port, secret):
     if WINDOWS:
         try:  # Windows lets only the program the user just started hand over the right to come to the front
             import ctypes
-            ctypes.windll.user32.AllowSetForegroundWindow(-1)  # ASFW_ANY
+            ctypes.windll.user32.AllowSetForegroundWindow(-1)  # type: ignore[attr-defined]  # ASFW_ANY
         except (AttributeError, OSError):
             pass
     answer = post(port, "/api/show", secret, timeout=SHOW_WAIT + 10)

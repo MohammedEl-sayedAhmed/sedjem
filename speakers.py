@@ -167,7 +167,7 @@ def diarize(audio, n_speakers=None, threads=4, model=MODEL):
     with threadpool_limits(limits=threads, user_api="blas"):
         if nemotron.is_model(model):
             return activity_timeline(nemotron.Model(model).probabilities(audio, threads), n_speakers)
-        return timeline(*voiceprints(audio, threads, model), n_speakers)
+        return timeline(*voiceprints(audio, threads, model), n_speakers)  # type: ignore[call-arg]  # voiceprints gives four values
 
 
 def activity_timeline(probs, n_speakers=None, frame_s=0.01, step=8):

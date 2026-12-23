@@ -214,7 +214,7 @@ def run_git(root, *args, timeout=60):
         return subprocess.run([exe, "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
                               env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-                              creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                              creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)  # type: ignore[attr-defined]  # Windows only
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -446,7 +446,7 @@ def parse_sums(text):
 def spawn(cmd, **kw):
     """Start a program that keeps running after this process quits: the restarted app, or the installer."""
     if os.name == "nt":
-        kw.setdefault("creationflags", subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+        kw.setdefault("creationflags", subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)  # type: ignore[attr-defined]  # Windows only
     else:
         kw.setdefault("start_new_session", True)
     return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, close_fds=True, **kw)
@@ -488,7 +488,7 @@ def run_installer(cmd, cwd):
     """Install requirement files with uv or pip (the tests replace this)."""
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                           timeout=1800, stdin=subprocess.DEVNULL,
-                          creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                          creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)  # type: ignore[attr-defined]  # Windows only
 
 
 def requirement_names(text):

@@ -150,7 +150,7 @@ class Sources:
         if column is None:
             raw, path = b["values"][row], (block, row)
         else:
-            raw, path = b["rows"][row][b["columns"].index(column)], (block, row, column)
+            raw, path = b["rows"][row][b["columns"].index(column)], (block, row, column)  # type: ignore[assignment]  # two or three parts
         return None if raw is None else Num(float(raw), str(raw), "/".join(("data",) + path))
 
 

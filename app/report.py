@@ -277,7 +277,7 @@ def groups(d):
     out = []
 
     def group(title, *rows):  # a row's value is text, or None/False when unknown
-        rows = [{"label": label, "value": " ".join(str(value).split()), "more": more}
+        rows = [{"label": label, "value": " ".join(str(value).split()), "more": more}  # type: ignore[assignment]  # from here on a list
                 for label, value, more in rows if value]
         if rows:
             out.append({"title": title, "rows": rows})

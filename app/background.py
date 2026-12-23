@@ -482,7 +482,7 @@ class Controller:
         with self.lock:
             unseen = self.state != SHOWN and not self.quitting
         if unseen and self.setting("notifications", True):
-            self.notify(*text, key)
+            self.notify(*text, key)  # type: ignore[call-arg]  # text is two values
 
     def course_ended(self, course):
         """COURSE_WAIT after a lecture of a course ended: nothing while other lectures of the course still run or wait,

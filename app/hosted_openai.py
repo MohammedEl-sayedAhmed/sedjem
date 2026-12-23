@@ -505,7 +505,7 @@ def openai_diarized(cfg, model, job_dir, opts, on_progress, cancelled):
     def parse(data, part, a, b):
         return segment_lines(data, part, a, b, voices, known.get(part))
 
-    return result(*run(cfg, model, job_dir, on_progress, cancelled, fields, parse), name)
+    return result(*run(cfg, model, job_dir, on_progress, cancelled, fields, parse), name)  # type: ignore[call-arg]  # run gives two values
 
 
 def groq(cfg, model, job_dir, job, on_progress, cancelled):
@@ -543,7 +543,7 @@ def mistral(cfg, model, job_dir, job, on_progress, cancelled):
                     x["text"] = x["text"].replace(joined, t)
         return lines
 
-    return result(*run(cfg, model, job_dir, on_progress, cancelled, lambda *_: fields, parse), name)
+    return result(*run(cfg, model, job_dir, on_progress, cancelled, lambda *_: fields, parse), name)  # type: ignore[call-arg]  # run gives two values
 
 
 engines.HOSTED.update(openai=openai, groq=groq, mistral=mistral)

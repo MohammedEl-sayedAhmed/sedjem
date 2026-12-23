@@ -1969,7 +1969,7 @@ class Server:
             items.append({"uri": f"sedjem://transcript/{j['id']}", "name": name, "title": name,
                           "description": f"{upper_first(where(j))} · {when(j)} · {length(j)} · {model_title(j)}",
                           "mimeType": "text/markdown"})
-        result = {"resources": items[offset:offset + PAGE]}
+        result: dict = {"resources": items[offset:offset + PAGE]}
         if offset + PAGE < len(items):
             result["nextCursor"] = base64.urlsafe_b64encode(f"offset:{offset + PAGE}".encode()).decode()
         return result

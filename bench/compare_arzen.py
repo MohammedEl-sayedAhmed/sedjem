@@ -171,7 +171,7 @@ def main():
             for system in onnx:
                 c0 = time.perf_counter()
                 with threadpool_limits(limits=4, user_api="blas"):
-                    tl = speakers.timeline(*prints[system], count)
+                    tl = speakers.timeline(*prints[system], count)  # type: ignore[call-arg]  # prints is four values
                 systems[system] = (tl, took[system] + time.perf_counter() - c0, took[system])
             c0 = time.perf_counter()
             app = speakers.activity_timeline(probs, count)
