@@ -4,11 +4,14 @@ Run: .venv/bin/python -m unittest discover -s tests -p "test_ui*.py" -v
 """
 import os
 import re
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from ui_support import LINES, UiTestCase
+
+from app import server  # after ui_support, which puts the project on the path
 
 JOB, MERGE, LONG = "20260925-230000-a1b2", "20260925-230100-b2c3", "20260925-230200-c3d4"
 # a two-hour meeting: 400 lines
@@ -173,11 +176,16 @@ class SettingsDialog(UiTestCase):
         self.open()
         self.open_settings("about")
         self.assertEqual(self.page.locator("#notices").count(), 0, "a copy run from source bundles nothing")
-        self.page.keyboard.press("Escape")
-        self.page.evaluate("() => { S.status.notices = '/opt/Sedjem/_internal/THIRD-PARTY-NOTICES'; }")
-        self.open_settings("about")
-        self.assertEqual(self.page.locator("#notices").inner_text(), "The licences of the other projects in this copy of "
-                         "Sedjem are in /opt/Sedjem/_internal/THIRD-PARTY-NOTICES.")
+        with tempfile.TemporaryDirectory() as d:
+            notices = Path(d) / "THIRD-PARTY-NOTICES"
+            notices.write_text("x", encoding="utf-8")
+            # a build has the file in its ROOT. The server says so in every status: closing Settings asks for a new one
+            with mock.patch.object(server, "ROOT", Path(d)):
+                self.page.reload()
+                self.page.wait_for_function("() => typeof S !== 'undefined' && S.status")
+                self.open_settings("about")
+                self.assertEqual(self.page.locator("#notices").inner_text(), "The licences of the other projects in this "
+                                 f"copy of Sedjem are in {notices}.")
 
     def test_one_tab_at_a_time_and_the_keyboard_moves_between_them(self):
         self.open()
