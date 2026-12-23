@@ -6,9 +6,8 @@ tampering, repudiation, information disclosure, denial of service, elevation of 
 data crosses from one side to another. [How Sedjem fits together](16-architecture.md) shows the parts. The part on
 assistants was brought up to date on 20 November 2026, when they could start transcriptions.
 
-Three changes would make Sedjem harder to attack, and each has an issue:
-[#125](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/125) (the page and the local server),
-[#126](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/126) (code from outside) and
+Two changes would make Sedjem harder to attack, and each has an issue:
+[#125](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/125) (the page and the local server) and
 [#127](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/127) (file permissions and one parser). A security
 problem that this page misses goes privately to the maintainer, as [the security policy](../SECURITY.md) says.
 
@@ -120,9 +119,16 @@ only programs the user runs can reach it.
 - Only links to YouTube's own addresses are accepted, only YouTube's extractors run, and media and captions are taken
   only from YouTube's hosts.
 - yt-dlp runs a script from YouTube to read the video's address. It runs in Deno without permissions or in Node.js
-  with its permission model. Left: without either, it can run in QuickJS, which has no sandbox; and a Whisper model
-  added from Hugging Face can be converted from a `pytorch_model.bin`, which can hold code. Both are in
-  [#126](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/126).
+  with its permission model, and never in QuickJS or Bun, which have no sandbox. Without Deno and Node.js the script
+  doesn't run, and YouTube may hold some formats back. Left: Node.js's permission model isn't meant to stop malicious
+  code. A tampered script could read environment variables, where an API key may be, and before Node.js 25 it could
+  use the network. Deno allows neither.
+
+## Whisper models converted from Hugging Face
+
+- A checkpoint is converted only from safetensors weights, which hold numbers and no code. One that has only
+  `pytorch_model.bin`, which can run code when it is loaded, is refused when it is added, and again before the
+  conversion, for a model added by an earlier version.
 
 ## Google Drive links
 

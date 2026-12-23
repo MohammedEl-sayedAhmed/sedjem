@@ -6,8 +6,9 @@ What a repository can hold, read from the Hugging Face API without a login:
   gguf          a GGUF speech model run by transcribe.cpp; its model family (general.architecture) is
                 read from the file's header with an HTTP Range request before anything is downloaded
   transformers  a Whisper checkpoint in Transformers format (config.json with model_type "whisper",
-                *.safetensors or pytorch_model.bin), converted to CTranslate2 after the download by the
-                model worker (app/worker.py --convert-whisper; it needs transformers and torch)
+                *.safetensors), converted to CTranslate2 after the download by the model worker
+                (app/worker.py --convert-whisper; it needs transformers and torch). One with only
+                pytorch_model.bin is refused: that is a pickle, which can run code when it is loaded
 
 Every file is pinned to the commit (<repo>/resolve/<sha>/<path>) and checked by its SHA-256 (LFS files)
 or its git blob SHA-1 (small files). Added models are saved in <storage>/models.json with ids "hf-...",
@@ -341,15 +342,17 @@ def is_gguf(path):
 
 
 def weights(here):
-    """The weight files of a Transformers checkpoint, safetensors first (one file, or shards with an index)."""
-    for single, shard, index in (("model.safetensors", r"model-\d{5}-of-\d{5}\.safetensors", "model.safetensors.index.json"),
-                                 ("pytorch_model.bin", r"pytorch_model-\d{5}-of-\d{5}\.bin", "pytorch_model.bin.index.json")):
-        if single in here:
-            return [single]
-        shards = sorted(n for n in here if re.fullmatch(shard, n))
-        if shards and index in here:
-            return [index, *shards]
-    return []
+    """The safetensors weight files of a Transformers checkpoint (one file, or shards with an index)."""
+    if "model.safetensors" in here:
+        return ["model.safetensors"]
+    shards = sorted(n for n in here if re.fullmatch(r"model-\d{5}-of-\d{5}\.safetensors", n))
+    index = "model.safetensors.index.json"
+    return [index, *shards] if shards and index in here else []
+
+
+def pickled(here):
+    """Whether a Transformers checkpoint has PyTorch's pickled weights (one file, or shards)."""
+    return any(re.fullmatch(r"pytorch_model(-\d{5}-of-\d{5})?\.bin", n) for n in here)
 
 
 def find(cfg, link, file=None, revision=None, http=None):
@@ -389,12 +392,13 @@ def detect(cfg, http, info, files, path):
         return gguf(http, repo, sha, files, ggufs, pick, dest)
 
     is_ct2 = "model.bin" in here and bool({"vocabulary.json", "vocabulary.txt"} & here.keys())
-    config = small_json(http, repo, sha, here["config.json"]) if "config.json" in here and (is_ct2 or weights(here)) else {}
+    checkpoint = bool(weights(here)) or pickled(here)
+    config = small_json(http, repo, sha, here["config.json"]) if "config.json" in here and (is_ct2 or checkpoint) else {}
     if is_ct2 and CT2_WHISPER_KEYS & config.keys():
         return ct2(repo, sha, here, dest)
     if ggufs:
         return gguf(http, repo, sha, files, ggufs, pick, dest)
-    if config and weights(here):
+    if config and checkpoint:
         return transformers(cfg, info, here, folder, dest, config)
     if is_ct2 and config:
         raise HubError(f"{repo} is a CTranslate2 model, but not a Whisper one. Sedjem runs CTranslate2 models "
@@ -437,6 +441,10 @@ def transformers(cfg, info, here, folder, dest, config):
     if config.get("model_type") != "whisper":
         raise HubError(f"{repo} is a Transformers model of the type “{config.get('model_type')}”. Sedjem can "
                        "convert only Whisper models from Transformers.")
+    if not weights(here):
+        raise HubError(f"{repo} has its weights only in pytorch_model.bin, a format that can run code when it is "
+                       "loaded, so Sedjem doesn't convert it. Look for a version of the model with safetensors "
+                       "weights, or a faster-whisper (CTranslate2) one.")
     if "tokenizer.json" not in here and not {"vocab.json", "merges.txt"} <= here.keys():
         raise HubError(f"{repo} has no tokenizer files (tokenizer.json, or vocab.json and merges.txt), so it can't be converted.")
     names = [n for n in TRANSFORMERS_FILES if n in here] + weights(here)
