@@ -411,7 +411,7 @@ class Cohere:
             self.use_cpu("cpu (after a GPU error)")
             return self(audio)
         # On hesitant phone speech it adds notes such as (تأتأة) "stutter" or (غير مفهوم) "unclear".
-        return re.sub(r"\s*\([^()]*\)", "", text).strip()
+        return collapse_loops(re.sub(r"\s*\([^()]*\)", "", text).strip())
 
 
 def quietest_point(audio, frame=SR // 10):
@@ -422,15 +422,43 @@ def quietest_point(audio, frame=SR // 10):
 
 
 def trim_loop(text, max_n=8, min_repeats=3):
-    """Cut a trailing loop: an n-gram repeated min_repeats+ times at the end is kept once."""
+    """Cut a trailing loop: an n-gram repeated min_repeats+ times at the end is kept once. The length cap can stop the
+    decoder inside a repeat, so the start of one more, down to a part of a word, goes with it."""
     words = text.split()
     for n in range(1, max_n + 1):
-        gram, k = words[-n:], 1
-        while len(words) >= n * (k + 1) and words[-n * (k + 1):-n * k] == gram:
-            k += 1
-        if k >= min_repeats:
-            return " ".join(words[:len(words) - n * (k - 1)])
+        kept = []  # a loop can be read as starting at any of its words: the reading that keeps the least wins
+        for extra in range(n + 1):  # how many words of the unfinished repeat are there
+            end = len(words) - extra
+            gram, rest = words[max(0, end - n):end], words[end:]
+            if len(gram) < n or rest[:-1] != gram[:max(0, extra - 1)] or (rest and not gram[extra - 1].startswith(rest[-1])):
+                continue
+            k = 1
+            while end >= n * (k + 1) and words[end - n * (k + 1):end - n * k] == gram:
+                k += 1
+            if k >= min_repeats:
+                kept.append(end - n * (k - 1))
+        if kept:
+            return " ".join(words[:min(kept)])
     return text
+
+
+def collapse_loops(text, max_n=8, min_repeats=8):
+    """Keep an n-gram once where it is repeated min_repeats+ times in a row, anywhere in the text: a decoder can get
+    stuck and then go on. Nobody says the same words that often in one piece, and fewer repeats may be real speech."""
+    words, out, i = text.split(), [], 0
+    while i < len(words):
+        for n in range(1, max_n + 1):
+            gram, k = words[i:i + n], 1
+            while words[i + n * k:i + n * (k + 1)] == gram:
+                k += 1
+            if len(gram) == n and k >= min_repeats:
+                out += gram
+                i += n * k
+                break
+        else:
+            out.append(words[i])
+            i += 1
+    return " ".join(out) if len(out) < len(words) else text
 
 
 class Aligned:
