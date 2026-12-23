@@ -354,11 +354,13 @@ class Server(unittest.TestCase):
                     with self.subTest(path=path, method=method, dest=dest):
                         sent = {"Sec-Fetch-Site": "cross-site", **secret, **({"Sec-Fetch-Dest": dest} if dest else {})}
                         self.assertEqual(self.call(method, path, headers=sent)[0], 403)
-            # none: an address typed, or the browser's own Save video as; no header: a script, an old browser
-            for site in ("same-origin", "same-site", "none", None):
+            # none: an address typed, or the browser's own Save video as; no header: a script, an old browser. Data is
+            # given to these and the page alone: not to a page on another port of 127.0.0.1 (same-site), and not for
+            # a value that no browser sends
+            for site in ("same-origin", "none", None, "same-site", "Cross-Site", "none, cross-site"):
                 with self.subTest(path=path, site=site):
                     sent = {**secret, **({"Sec-Fetch-Site": site} if site else {})}
-                    refused = site == "same-site" and path.startswith("/api/")  # a page on another port of 127.0.0.1
+                    refused = site not in ("same-origin", "none", None) and path.startswith("/api/")
                     self.assertEqual(self.call("GET", path, headers=sent)[0],
                                      403 if refused else 404 if path in media else 200)
 

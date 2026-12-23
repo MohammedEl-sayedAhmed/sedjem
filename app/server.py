@@ -610,7 +610,7 @@ class Handler(BaseHTTPRequestHandler):
             # Data is for the page alone: a page on another port of this computer is "same-site". "none" is the user's
             # own doing, such as the browser's Save video as; but a speculation rule on another site makes the browser
             # ask ahead with "none" too, for a tab that site then opens, and Sec-Purpose tells the two apart
-            refused = site in ("cross-site", "same-site") or self.headers.get("Sec-Purpose") is not None
+            refused = site not in (None, "none", "same-origin") or self.headers.get("Sec-Purpose") is not None
         else:  # the page holds no data, so a link on another site may open it, but nothing may load or frame it
             refused = site == "cross-site" and not (path == "/" and self.headers.get("Sec-Fetch-Dest") == "document")
         if refused:
