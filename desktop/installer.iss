@@ -64,6 +64,10 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 
+[Messages]
+; the licence page's own sentence, and where the licences of what Sedjem bundles are (desktop/notices.py)
+LicenseLabel3=Please read the following License Agreement. You must accept the terms of this agreement before continuing with the installation. The licences of the other projects in Sedjem will be in the file THIRD-PARTY-NOTICES, in the _internal folder where Sedjem is installed.
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 

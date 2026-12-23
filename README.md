@@ -350,8 +350,9 @@ the fine-tune's card for its training data), Cohere Transcribe Arabic and the Wh
 Apache-2.0, NVIDIA TitaNet-small comes under the NeMo toolkit's Apache-2.0 licence and TitaNet-large
 is CC-BY-4.0, 3D-Speaker CAM++ is Apache-2.0, and
 NVIDIA Nemotron-3-Diarization is under the OpenMDW 1.1 licence, which allows commercial use. The desktop build bundles
-third-party packages under their own licences, including the FFmpeg libraries that come with PyAV
-(LGPL). The hosted services are used under their own terms. The full-colour logos of the models,
+third-party packages under their own licences, which its file `THIRD-PARTY-NOTICES` has in full;
+[Third-party notices](docs/10-desktop.md#third-party-notices) says how it is made, and what the FFmpeg libraries that
+come with PyAV are under. The hosted services are used under their own terms. The full-colour logos of the models,
 services and some systems are the brands' own files, taken from their brand pages and sites (and one
 from [LobeHub's icons](https://github.com/lobehub/lobe-icons), MIT); each file's source and the terms
 found for it are listed in [app/static/logos/SOURCES.md](app/static/logos/SOURCES.md). The

@@ -3,7 +3,8 @@
 # they change the requirement files or the workflows. Their titles start with an area, as the commit titles do, so
 # the release notes put them under tests, docs and the pipeline. Dependabot doesn't make the locks the workflows
 # install from (.github/locks/): on its pull request for the pip requirements, run python .github/scripts/locks.py
-# and push the locks, or the quick checks fail.
+# and push the locks, or the quick checks fail. A new version of a package in desktop/licences/bundled.toml fails
+# tests/test_notices.py until its libraries and licences have been looked at (docs/10-desktop.md, Third-party notices).
 version: 2
 updates:
   - package-ecosystem: pip

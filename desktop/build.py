@@ -17,6 +17,9 @@ build workflow sets both), otherwise from app/__init__.py, and the channel from 
 and its date come from git; the times are in UTC. The file is written for the build and removed again,
 so a copy run from source never has one.
 
+Every build also gets THIRD-PARTY-NOTICES beside Sedjem's LICENSE: the licences of all it bundles, made by
+notices.py from what PyInstaller put in. A build with something in it that has no licence entry fails.
+
 On Windows, Sedjem.exe also gets a version resource (PyInstaller's --version-file, written to build/), which
 Windows shows in the file's properties: Sedjem as the product and the description, the author as the company, the
 copyright, Sedjem.exe as the original file name, the version in full as the product version
@@ -129,6 +132,8 @@ def main():
     except ValueError as e:
         sys.exit(f"desktop/build.py: {e}")
     import PyInstaller.__main__  # here, so that the tests can read the stamp without PyInstaller
+
+    import notices  # the module beside this file
     sep = os.pathsep
     opts = [
         str(ROOT / "desktop" / "sedjem.py"), "--name", "Sedjem", "--noconfirm", "--clean", "--onedir",
@@ -181,8 +186,10 @@ def main():
         ok = False
     if not ok:
         sys.exit(f"desktop/build.py: the build has no stamp, or another one, at {bundled}")
+    listed, projects = notices.write(ROOT / "build" / "Sedjem", ROOT / "dist" / "Sedjem" / "_internal", ROOT)
     exe = ROOT / "dist" / "Sedjem" / ("Sedjem.exe" if sys.platform == "win32" else "Sedjem")
     print(f"\nbuilt {exe}: Sedjem {info['version']} ({info['channel']}), commit {info['commit'] or 'unknown'}")
+    print(f"with the licences of the {projects} other projects in it, in {listed}")
     print(f"check it with: {exe} --self-test --report selftest.json")
 
 

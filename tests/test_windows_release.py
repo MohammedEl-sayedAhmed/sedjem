@@ -135,10 +135,13 @@ class VersionResource(unittest.TestCase):
 
             pyinstaller = types.ModuleType("PyInstaller")
             pyinstaller.__main__ = types.SimpleNamespace(run=run)
+            notices = types.ModuleType("notices")  # desktop/notices.py, with its own tests in test_notices.py
+            notices.write = lambda work, internal, root: (internal / "THIRD-PARTY-NOTICES", 3)
             with mock.patch.object(build, "ROOT", root), mock.patch.object(build, "STAMP", stamp_file), \
                     mock.patch.object(build, "sys", types.SimpleNamespace(platform=platform, exit=sys.exit)), \
                     mock.patch.object(build, "git", lambda *args: None), mock.patch.object(sys, "argv", ["build.py"]), \
-                    mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__}), \
+                    mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__,
+                                                  "notices": notices}), \
                     mock.patch.dict(build.os.environ, {"SEDJEM_VERSION": version, "SEDJEM_CHANNEL": ""}), \
                     mock.patch("builtins.print"):
                 build.main()

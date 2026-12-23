@@ -255,6 +255,83 @@ nightly previews below, so it doesn't use Actions minutes on every push. A relea
 publishes the Windows installer, the Linux archive and `SHA256SUMS.txt` on GitHub, as a release or a
 pre-release.
 
+## Third-party notices
+
+Every build has the file `THIRD-PARTY-NOTICES` beside Sedjem's `LICENSE`, in the `_internal` folder. It lists every
+package and native library in the build, with its version, its licence and the full text. Settings → About shows
+where the file is, and the installer's licence page names it. [`desktop/notices.py`](../desktop/notices.py) writes
+it at the end of the build, from PyInstaller's own records of what it put in. The licences come from the installed
+packages, from Python and, for the libraries a Linux build takes from the system, from Debian's or Ubuntu's
+copyright files.
+
+A new package that brings its licence needs no work. [`desktop/licences/`](../desktop/licences/) has what the
+packages don't say themselves: `bundled.toml` names the other projects inside them, and beside it are the texts that
+some wheels leave out, each with the address it was copied from. The table also states a package's licence where the
+package's own metadata is wrong or too long for a line, as PyInstaller's is.
+
+The build stops, with a list, when it finds one of these:
+
+- a package without a licence text, or a file that belongs to no package;
+- a native library that `bundled.toml` doesn't name;
+- a package at another version than the one its entry was checked at.
+
+`tests/test_notices.py` checks the packages for the same before any build. What is compiled into a library has no
+such check, so it needs the look described below. A Linux build needs Debian or Ubuntu, since it asks `dpkg` who owns
+the system's libraries.
+
+### What is listed
+
+Every package and native library has an entry, and so has a project whose code is compiled or copied into one of them.
+That is a project which its build takes in as files of its own: a download, a submodule, a folder, or a single file or
+header. JavaScript counts too, such as meriyah and astring in yt-dlp-ejs.
+It is also one that shows under its own name in the finished library, as PyTorch's kernels do in CTranslate2. A small
+one inside a bundled library has an entry of its own, such as Darts-clone, or is in that library's note with its text,
+such as x264's `x86inc.asm` in dav1d. A package that ships a notice file for what is inside it needs nothing more, as
+onnxruntime does.
+
+These are left out:
+
+- the Rust crates inside tokenizers, cryptography, pydantic-core and rpds-py, and the C and C++ code that the crates
+  bring: Oniguruma and esaxx in tokenizers. OpenSSL in cryptography is listed;
+- headers that only describe something outside the build, such as those of Vulkan, CUDA, MPI and Windows. The
+  nv-codec-headers and AMD's AMF headers in FFmpeg are listed, since its build downloads each as a project;
+- what a compiler or a generator adds to its output, such as GCC and Cython;
+- code that a project adapted in its own source files, where that source has the notice.
+
+### A new version of a package
+
+For a new version of a package in the table, look at its wheels for Windows and for Linux. These show the libraries
+and notice files in a wheel, the libraries that one loads, and the traces of what is compiled in:
+
+```bash
+unzip -l PACKAGE.whl | grep -iE '\.(so|pyd|dll)|licen|notice|copying'
+objdump -p LIBRARY | grep -E 'NEEDED|DLL Name'
+strings -a LIBRARY | grep -iE 'copyright|version [0-9]|third_party|_deps/'
+```
+
+Not every project leaves a trace. Its build files at the version's tag name the rest: `CMakeLists.txt`, `.gitmodules`,
+the folders for other projects' code, and the workflow that makes the wheels. Compare that with the package's part of
+`bundled.toml`. Change the entries and the texts that changed, and then the version.
+
+### FFmpeg in PyAV
+
+These are the facts for PyAV 18.1.1, checked on 23 December 2026 in both of its wheels, Linux and Windows:
+
+- The FFmpeg libraries are version 8.1.3, and each reports "LGPL version 3 or later". The text is in the library files.
+- Their configuration, also in the files, has `--enable-version3`, `--enable-libx264` and `--enable-libx265`. It has
+  neither `--enable-gpl` nor `--enable-nonfree`.
+- x264 and x265 are separate libraries in the same wheel, and libavcodec loads both (`objdump -p` on Linux, the names
+  in the DLL on Windows). Their source files say GPL version 2 or later.
+- FFmpeg's own `configure` counts both as GPL libraries and stops without `--enable-gpl`. FFmpeg's `LICENSE.md` says
+  of them: "When combining them with FFmpeg, FFmpeg needs to be licensed as GPL as well by passing `--enable-gpl` to
+  configure."
+- PyAV's build changes that `configure`: `patches/ffmpeg.patch` in
+  [pyav-ffmpeg 8.1.3-1](https://github.com/PyAV-Org/pyav-ffmpeg/tree/8.1.3-1), the build PyAV 18.1.1 names, moves
+  x264 and x265 to the libraries that need only `--enable-version3`.
+
+The notices give FFmpeg's licence as its libraries report it, x264's and x265's as GPL-2.0-or-later, and these facts in
+a note. A test reads the licence and the options from the installed wheel on both systems.
+
 ## Releases and nightly previews
 
 Each build carries a stamp, `app/_build.json`, which tells Sedjem what it is running when it looks
