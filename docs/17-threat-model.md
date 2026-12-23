@@ -7,9 +7,8 @@ data crosses from one side to another. [How Sedjem fits together](16-architectur
 assistants was brought up to date on 20 November 2026, when they could start transcriptions, and the part on the
 tray was added on 9 December 2026.
 
-Two changes would make Sedjem harder to attack, and each has an issue:
-[#125](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/125) (the page and the local server) and
-[#127](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/127) (file permissions and one parser). A security
+One change would make Sedjem harder to attack, and it has an issue:
+[#125](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/125) (the page and the local server). A security
 problem that this page misses goes privately to the maintainer, as [the security policy](../SECURITY.md) says.
 
 ## The local server and its page
@@ -99,8 +98,10 @@ were checked when they were downloaded, or models already in the Hugging Face ca
   Sedjem deletes the uploaded file or the transcript afterwards where the service's API can (ElevenLabs, Speechmatics,
   Google Gemini, AssemblyAI). Each service's own terms say what it keeps ([privacy policy](privacy.md)).
 - The API keys come from environment variables or from `secrets.json` in the data folder, which only its owner can
-  read on Linux and macOS. On Windows only the profile folder's permissions protect it; checking that is part of
-  [#127](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/127).
+  read on Linux and macOS. On Windows the folder's permissions protect it. The installed app keeps it in the user's
+  profile, where by default only the user, the system and the computer's administrators can read it; a test checks
+  this on a Windows CI computer. A data folder elsewhere has that place's permissions: the project folder when Sedjem
+  runs from source, or a folder set with `SEDJEM_HOME` or `[storage] dir`.
 - The data folder's `config.toml` can change where a service is reached, but only someone who can already write the
   user's files can change it.
 
@@ -117,9 +118,9 @@ were checked when they were downloaded, or models already in the Hugging Face ca
 - Too many requests: 32 connections at a time, 4 from one address, time-outs, and 10 jobs and 6 GB for each paired
   computer.
 - What comes back from the other computer is treated as data and checked before it is shown.
-- Left: the list of paired computers, with their pinned certificates, and the settings file are written with the
-  default file permissions; [#127](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/127) makes them private
-  like the keys.
+- The list of paired computers, with their pinned certificates, and the settings file are written like the API keys,
+  so on Linux and macOS only their owner can read them. A file from an older version becomes private the next time
+  Sedjem writes it.
 
 ## Assistants over MCP
 

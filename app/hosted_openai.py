@@ -24,7 +24,7 @@ from style_hint import STYLE_PROMPT  # not from transcribe.py: that loads the sp
 
 from . import engines
 from .config import ROOT, replace_file
-from .engines import Cancelled, EngineError, Multipart, split_terms, upload_progress
+from .engines import Cancelled, EngineError, Multipart, finite, split_terms, upload_progress
 
 SR = 16000
 FPS = 50            # loudness frames per second: pauses are looked for in 20 ms steps
@@ -398,8 +398,8 @@ def segment_lines(data, part, a, b, voices=None, known=None):
         text = (s.get("text") or "").strip()
         if not text or (s.get("no_speech_prob", 0) > 0.6 and s.get("avg_logprob", 0) < -1):
             continue  # Whisper's own test for a segment that is really silence
-        start = min(b, a + float(s["start"])) if s.get("start") is not None else t
-        end = min(b, a + float(s["end"])) if s.get("end") is not None else start
+        start = min(b, a + finite(s["start"])) if s.get("start") is not None else t
+        end = min(b, a + finite(s["end"])) if s.get("end") is not None else start
         t = end = max(start, end)
         speaker = voices.number(part, s.get("speaker", s.get("speaker_id")), known or {}) if voices else None
         if speaker:

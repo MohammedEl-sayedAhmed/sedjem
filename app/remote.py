@@ -233,7 +233,7 @@ def certificate(folder):
                 .not_valid_after(start.replace(year=start.year + 20))
                 .sign(private_key, hashes.SHA256()))
         tmp = key.with_suffix(".tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # as secrets.json (app/config.py save_key)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # only this user can read it, as secrets.json
         with os.fdopen(fd, "wb") as f:
             f.write(private_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                               serialization.NoEncryption()))
@@ -920,8 +920,7 @@ class Remote:
                 and isinstance(c.get("port"), int) and 1 <= c["port"] <= 65535] if isinstance(found, list) else []
 
     def save_computers(self, computers):
-        self.folder.mkdir(parents=True, exist_ok=True)
-        write_json(self.folder / "computers.json", {"computers": computers})
+        write_private(self.folder / "computers.json", {"computers": computers})
 
     def computer(self, cid):
         found = next((c for c in self.computers() if c["id"] == cid), None)
