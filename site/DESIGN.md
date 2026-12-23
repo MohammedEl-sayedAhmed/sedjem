@@ -219,7 +219,7 @@ spacing:
 
 # The website's design notes
 
-The site at https://mohammedel-sayedahmed.github.io/sedjem/ is one page in two languages: English at the top and
+The site at https://sedjem.app/ is one page in two languages: English at the top and
 Egyptian Arabic at ar/. build.py makes both from one template, index.html, and the words in copy/en.toml and
 copy/ar.toml. These notes are the plan they were built from. The frontmatter above holds the tokens in the form
 design tools read: every colour the stylesheet may use, the type ramp, the radii and the spacing scale.

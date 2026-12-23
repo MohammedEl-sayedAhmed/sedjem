@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="#install">Install from source</a>
-  · <a href="https://mohammedel-sayedahmed.github.io/sedjem/">Website</a>
+  · <a href="https://sedjem.app/">Website</a>
 </p>
 
 <p align="center">

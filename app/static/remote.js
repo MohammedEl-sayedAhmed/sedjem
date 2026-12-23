@@ -313,7 +313,8 @@ function bindRemoteJob() {
     try {
       const r = await api.post(`/api/jobs/${S.job.id}/rerun`, { model: S.job.model, run_on: b.dataset.rmRerun });
       await refreshJobs();
-      location.hash = `#/job/${r.id}`;
+      if (r.id === S.job?.id) await loadJob(r.id);  // the same job, read again before it goes there
+      else location.hash = `#/job/${r.id}`;
     } catch (e) { toast(e.message, "error"); }
   }));
 }
