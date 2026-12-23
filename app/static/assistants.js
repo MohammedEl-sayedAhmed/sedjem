@@ -156,7 +156,7 @@ async function aiAddFolder(path) {
   if (aiFolderList().includes(path)) { toast("That folder is already listed"); return; }
   if (await aiSaveFolders([...aiFolderList(), path], "Folder added")) {
     AI.draft = "";
-    renderSettings();
+    redrawTab("assistants");
     $("#aiFolderPath")?.focus();
   }
 }
@@ -214,7 +214,7 @@ async function aiClearLog() {
   if (!confirm("Clear the list of what assistants asked?")) return;
   try {
     AI.data = await api.post("/api/assistants/log/clear");
-    renderSettings();
+    redrawTab("assistants");
     $("#ai-log")?.focus();
     toast("Cleared");
   } catch (e) { toast(e.message, "error"); }

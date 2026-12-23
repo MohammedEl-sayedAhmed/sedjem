@@ -90,6 +90,25 @@ class HubInSettings(HubTestCase):
                          ["org/asr-gguf", "GGUF, parakeet: asr-Q8_0.gguf", "572 B download", "Licence: Apache-2.0"])
         self.assertIn("the recording's length on this computer", card.locator(".mc-foot").inner_text())
 
+    def test_a_model_added_while_another_tab_is_open_shows_on_models(self):
+        """The answer comes when Models is open instead of Add models (#230)."""
+        self.forget_later(GGUF)
+        self.open()
+        self.open_hub()
+        self.check("org/asr-gguf")
+        self.page.locator("#hubAdd").wait_for()
+        held = []
+        self.page.route("**/api/hub/add", lambda route: held.append(route))
+        self.page.click("#hubAdd")
+        self.page.click("#settings #tab-models")
+        self.assertEqual(self.page.locator(row("asr-gguf")).count(), 0)
+        for _ in range(100):
+            if held:
+                break
+            self.page.wait_for_timeout(20)
+        held[0].continue_()
+        self.page.locator(f"{row('asr-gguf')} .status.ok:text-is('Downloaded')").wait_for()
+
     def test_remove_from_the_app(self):
         self.forget_later(GGUF)
         self.open()
