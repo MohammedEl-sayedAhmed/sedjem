@@ -77,6 +77,38 @@ class CustomChannelLayouts(unittest.TestCase):
                                         "found = sysinfo.recording(sys.argv[1])\n"
                                         "print(found['channels'], found['sample_rate'])\n"), ["6", str(RATE)])
 
+    def test_the_app_makes_its_video_copy(self):
+        # the film: the recording's sound, copied as it is, beside a small picture. PyAV 18.1.0 writes it without a
+        # crash, so what fails there is the video copy
+        self.run_apart(
+            "import av, sys\nfrom pathlib import Path\nimport numpy as np\n"
+            "film = Path(sys.argv[2]).with_name('film.mov')\n"
+            "with av.open(sys.argv[1]) as c, av.open(str(film), 'w') as out:\n"
+            "    v = out.add_stream('mpeg4', rate=10)\n"
+            "    v.width, v.height, v.pix_fmt = 64, 48, 'yuv420p'\n"
+            "    a = out.add_stream_from_template(c.streams.audio[0])\n"
+            "    for i in range(5):\n"
+            "        image = np.full((48, 64, 3), 40 * i, np.uint8)\n"
+            "        out.mux(v.encode(av.VideoFrame.from_ndarray(image, format='rgb24')))\n"
+            "    out.mux(v.encode(None))\n"
+            "    for packet in c.demux(c.streams.audio[0]):\n"
+            "        if packet.dts is not None:\n"
+            "            packet.stream = a\n"
+            "            out.mux(packet)\n")
+        width, height, copied, peak, *layout = self.run_apart(
+            "import sys\nfrom pathlib import Path\nimport av\nfrom app import video\n"
+            "film = Path(sys.argv[2]).with_name('film.mov')\n"
+            "copy = film.with_name('video.mp4')\n"
+            "size = video.make(film, copy, lambda t: None, lambda: False)\n"
+            "with av.open(str(copy)) as c:\n"
+            "    name = c.streams.audio[0].layout.name\n"
+            "    peak = max(abs(f.to_ndarray()).max() for f in c.decode(audio=0))\n"
+            "with av.open(str(film)) as c:\n"
+            "    print(size['width'], size['height'], name, peak, c.streams.audio[0].layout.name)\n")
+        self.assertEqual((width, height, copied), ("64", "48", "stereo"))
+        self.assertGreater(float(peak), 0.1, "the tone survived, not silence")
+        self.assertIn("(FL+FC+FR+", " ".join(layout), "else the film doesn't have the custom layout")
+
     def test_faster_whisper_reads_it(self):  # the command line gives it the recording as it is
         self.check_sound(self.run_apart(
             "import sys\nfrom faster_whisper.audio import decode_audio\n"
