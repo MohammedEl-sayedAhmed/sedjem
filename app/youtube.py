@@ -17,6 +17,7 @@ yt-dlp-ejs scripts in a JavaScript runtime: the Deno that Settings can download 
 else Deno, Node.js or QuickJS found on this computer. Without one, yt-dlp falls back to what YouTube serves
 without the challenge, which works for many videos for now but may miss formats; the app says so.
 """
+import contextlib
 import heapq
 import html
 import re
@@ -400,13 +401,14 @@ def pick_formats(formats):
     return best(video, vkey), best(audio, akey), best(both, vkey), best(sound, akey)
 
 
-def download(cfg, job, folder, on_progress, cancelled):
+def download(cfg, job, folder, on_progress, cancelled, joining=contextlib.nullcontext):
     """Download a job's video into its folder. Returns the fields the job records: "video" ({"width",
     "height"} of video.mp4, or None when only the sound could be had), "captions" ({"lang", "name"} when
     captions.vtt is to be the transcript), "source_name" and "download_note" (why there is no video).
     A job with "stream" takes only the sound (source.<ext>, the best AAC stream, else the best in any codec),
     with no note, since that was chosen; if YouTube offers no sound on its own, the video is downloaded as
-    usual. on_progress(done, total) counts bytes; cancelled() is checked while it runs."""
+    usual. on_progress(done, total) counts bytes; cancelled() is checked while it runs. joining: a context
+    manager for the time the video and the sound are joined (app/jobs.py, Runner.reading)."""
     folder = Path(folder)
     with _ydl(cfg) as ydl:
         info = _extract(ydl, job["source_url"])
@@ -465,7 +467,8 @@ def download(cfg, job, folder, on_progress, cancelled):
         else:
             parts = [files["both"]] if "both" in files else [files["video"], files["audio"]]
             try:
-                width, height = remux(parts, folder / "video.mp4", cancelled)
+                with joining():
+                    width, height = remux(parts, folder / "video.mp4", cancelled)
             except Cancelled:
                 raise
             except Exception as e:  # noqa: BLE001
