@@ -82,7 +82,7 @@ class Case(unittest.TestCase):
         if self.on:
             self.cfg.save_settings(mcp_http=True)
             self.endpoint.start()
-            self.assertTrue(self.endpoint.view()["listening"], self.endpoint.error)
+            self.assertTrue(self.endpoint.view()["listening"], self.endpoint.view())
 
     def config_port(self, port):
         (self.home / "app_data" / "config.toml").write_text(f"[assistants]\nhttp_port = {json.dumps(port)}\n", encoding="utf-8")
@@ -536,7 +536,8 @@ class Listening(Case):
 
     def test_off_by_default(self):
         self.endpoint.start()
-        self.assertEqual(self.endpoint.view(), {"on": False, "listening": False, "error": None, "url": "http://127.0.0.1:0/mcp"})
+        self.assertEqual(self.endpoint.view(), {"on": False, "listening": False, "error": None, "fix": None,
+                                                "url": "http://127.0.0.1:0/mcp"})
         self.assertFalse(self.cfg.secrets_path.exists(), "no token either")
         default = Config(storage=self.home / "elsewhere", home=self.home)
         self.assertIs(default.settings()["mcp_http"], False)
@@ -545,7 +546,8 @@ class Listening(Case):
     def test_the_switch_starts_and_stops_it(self):
         self.turn(True)
         view, port = self.endpoint.view(), self.port
-        self.assertEqual(view, {"on": True, "listening": True, "error": None, "url": f"http://127.0.0.1:{port}/mcp"})
+        self.assertEqual(view, {"on": True, "listening": True, "error": None, "fix": None,
+                                "url": f"http://127.0.0.1:{port}/mcp"})
         listener = self.endpoint.listener
         self.turn(True)
         self.assertIs(self.endpoint.listener, listener, "saved again, nothing changes")
@@ -580,7 +582,7 @@ class Listening(Case):
             self.endpoint = self.new_endpoint()
             self.turn(True)
             self.assertEqual(self.endpoint.view(), {"on": True, "listening": False, "url": f"http://127.0.0.1:{port}/mcp",
-                                                    "error": f"port {port} is in use by another program"})
+                                                    "error": f"port {port} is in use by another program", "fix": "program"})
         self.turn(True)  # Try again, once the other program has gone
         self.assertEqual((self.endpoint.view()["error"], self.port), (None, port))
         self.turn(False)
@@ -627,8 +629,14 @@ class Listening(Case):
             self.endpoint = self.new_endpoint()
             self.turn(True)
             view = self.endpoint.view()
-            self.assertEqual((view["listening"], view["error"]), (False, "http_port under [assistants] in config.toml must "
-                                                                         "be a port number, from 1 to 65535"), port)
+            self.assertEqual((view["listening"], view["fix"], view["error"]),
+                             (False, "port", "http_port in config.toml must be a port number, from 1 to 65535"), port)
+
+    def test_a_port_that_sedjem_may_not_use(self):
+        with mock.patch.object(mcp_http, "Listener", side_effect=PermissionError(13, "Permission denied")):
+            self.turn(True)
+        view = self.endpoint.view()
+        self.assertEqual((view["fix"], view["error"]), ("port", "Sedjem isn't allowed to use port 0"))
 
     @unittest.skipUnless(os.name == "nt", "how Windows shares a port")
     def test_no_other_program_can_take_the_port_on_windows(self):
@@ -729,7 +737,8 @@ class Token(Case):
     def test_a_first_token_that_cannot_be_saved_is_said(self):
         with mock.patch.object(Config, "save_key", side_effect=OSError(28, "No space left on device")):
             self.turn_on()
-        self.assertEqual(self.endpoint.view()["error"], "the token couldn't be saved (No space left on device)")
+        self.assertEqual((self.endpoint.view()["fix"], self.endpoint.view()["error"]),
+                         ("token", "the token couldn't be saved (No space left on device)"))
         self.assertFalse(self.endpoint.view()["listening"], "it never listens without one")
 
     def test_a_token_changed_by_hand_to_a_weak_one_is_replaced(self):
@@ -872,7 +881,7 @@ class TheApp(unittest.TestCase):
             with tempfile.TemporaryDirectory(prefix="sedjem-mcp-http-") as tmp:
                 return selftest.check_mcp_http(tmp)
         self.assertEqual({k: v for k, v in check().items() if k != "url"},
-                         {"on": True, "listening": True, "error": None, "modern": True, "legacy": True,
+                         {"on": True, "listening": True, "error": None, "fix": None, "modern": True, "legacy": True,
                           "without_token": 401, "logged": True, "ok": True})
         with mock.patch.object(mcp_http, "Listener", side_effect=OSError(98, "Address already in use")), \
                 mock.patch.object(mcp_http, "START_WAIT", 0):

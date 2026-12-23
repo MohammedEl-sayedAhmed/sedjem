@@ -101,7 +101,7 @@ class AssistantsApi(unittest.TestCase):
         self.assertEqual(body["snippets"], assistants.snippets(self.cfg))
         self.assertEqual([s["client"] for s in body["snippets"]], ["Claude Desktop", "Claude Code", "Cursor", "VS Code"])
         url = "http://127.0.0.1:8767/mcp"
-        self.assertEqual(body["http"], {"on": False, "listening": False, "error": None, "url": url,
+        self.assertEqual(body["http"], {"on": False, "listening": False, "error": None, "fix": None, "url": url,
                                         "snippets": assistants.http_snippets(url)})
 
     def test_hiding_and_showing_again(self):

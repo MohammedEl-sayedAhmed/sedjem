@@ -3,7 +3,7 @@ http://127.0.0.1:8767/mcp, for an assistant that connects to an address instead 
 
 Off until the user turns it on in Settings → Assistants (mcp_http): until then there is no port and no token. The
 port is the same at each start, since an assistant's setting names it ([assistants] http_port in config.toml sets
-another). When another program has it, Endpoint.error says so, and Sedjem never moves to another port by itself.
+another). When another program has it, Endpoint.view says so, and Sedjem never moves to another port by itself.
 
 This is only a transport. app/mcp.py answers each request, with a Server made for it, so the tools, the switches,
 what is hidden and the log are the same as over stdio. The tools that start, follow and cancel transcriptions still
@@ -70,6 +70,15 @@ START_WAIT = 3.0        # at a start: a Sedjem that was just closed can hold the
 LINGER_SECONDS, LINGER_BYTES = 10, 64 << 20  # what is still read of a request that was refused (Handler.linger)
 
 
+class Trouble(Exception):
+    """Why Sedjem can't listen, without a full stop. fix, for what the page advises: "program" (another one has the
+    port), "port" (another number is needed) or "token" (it couldn't be saved)."""
+
+    def __init__(self, fix, text):
+        super().__init__(text)
+        self.fix = fix
+
+
 class NoToken(Exception):
     """There is no token to show: none was made yet."""
 
@@ -128,17 +137,17 @@ class Endpoint:
         self.lock = threading.RLock()     # one start, stop or new token at a time; the requests never take it
         self.quitting = threading.Event()
         self.listener = None
-        self.error = None                 # why it isn't listening while the switch is on, without a full stop
+        self.trouble = None               # why it isn't listening while the switch is on: a Trouble
         self.keys = None                  # of the token in use, once the switch was on
 
     def on(self):
         return self.cfg.setting("mcp_http") is True
 
     def port(self):
-        """The port to listen on (0, for the tests: any free one). ValueError when config.toml has none."""
+        """The port to listen on (0, for the tests: any free one). Trouble when config.toml has none."""
         port = (self.cfg.data.get("assistants") or {}).get("http_port", PORT)
         if not isinstance(port, int) or isinstance(port, bool) or not 0 <= port < 65536:
-            raise ValueError("http_port under [assistants] in config.toml must be a port number, from 1 to 65535")
+            raise Trouble("port", "http_port in config.toml must be a port number, from 1 to 65535")
         return port
 
     def start(self):
@@ -153,19 +162,21 @@ class Endpoint:
         with self.lock:
             if not self.on():
                 self.close()
-                self.error = None
+                self.trouble = None
             elif self.listener is None and not self.quitting.is_set():
-                self.error = self.listen(wait)
+                try:
+                    self.listen(wait)
+                    self.trouble = None
+                except Trouble as e:
+                    self.trouble = e
 
     def listen(self, wait):
-        """Start listening: None, or why it can't."""
+        """Start listening; Trouble when it can't."""
+        port = self.port()
         try:
-            port = self.port()
             self.keys = self.saved() or self.make()
-        except ValueError as e:
-            return str(e)
         except OSError as e:
-            return f"the token couldn't be saved ({e.strerror or type(e).__name__})"
+            raise Trouble("token", f"the token couldn't be saved ({e.strerror or type(e).__name__})") from None
         deadline = time.monotonic() + wait
         while True:
             try:
@@ -173,12 +184,11 @@ class Endpoint:
                 break
             except OSError as e:
                 if e.errno not in (errno.EADDRINUSE, 10048):  # (10048 and 10013: Windows' own numbers)
-                    return (f"Sedjem isn't allowed to use port {port}" if e.errno in (errno.EACCES, 10013)
-                            else f"port {port} can't be used ({e.strerror or type(e).__name__})")
+                    raise Trouble("port", f"Sedjem isn't allowed to use port {port}" if e.errno in (errno.EACCES, 10013)
+                                  else f"port {port} can't be used ({e.strerror or type(e).__name__})") from None
                 if time.monotonic() >= deadline or self.quitting.wait(0.2):
-                    return f"port {port} is in use by another program"
+                    raise Trouble("program", f"port {port} is in use by another program") from None
         threading.Thread(target=self.listener.serve_forever, daemon=True, name="sedjem-mcp-http").start()
-        return None
 
     def close(self):
         """Stop listening and end the connections that are open, so nothing is answered once the switch is off."""
@@ -218,14 +228,14 @@ class Endpoint:
     # ---- for the page ---------------------------------------------------------------------------------
     def view(self):
         """What Settings shows, without the token: {"on": the switch, "listening", "error": why not, or None,
-        "url": the address}."""
-        listener = self.listener
+        "fix": what kind of trouble that is (Trouble), "url": the address}."""
+        listener, trouble = self.listener, self.trouble
         try:
             port = listener.server_address[1] if listener else self.port()
-        except ValueError:
+        except Trouble:
             port = PORT
-        return {"on": self.on(), "listening": listener is not None, "error": self.error,
-                "url": f"http://{HOST}:{port}{PATH}"}
+        return {"on": self.on(), "listening": listener is not None, "error": str(trouble) if trouble else None,
+                "fix": trouble.fix if trouble else None, "url": f"http://{HOST}:{port}{PATH}"}
 
 
 # ---- the listener ---------------------------------------------------------------------------------------
