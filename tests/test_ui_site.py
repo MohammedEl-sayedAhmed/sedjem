@@ -640,9 +640,6 @@ class SiteInBrowserTest(unittest.TestCase):
     def test_the_404_page_counts_too(self):
         """The page for a missing address sends its page_view as the others do, as page 404."""
         page = self.open("/", 1024, base=self.counting_base, stored="dark")
-        # the 404 page finds the site's files under /sedjem/, as GitHub Pages serves them; here they are at the top
-        page.route(self.counting_base + "/sedjem/**",
-                   lambda route: route.continue_(url=route.request.url.replace("/sedjem/", "/", 1)))
         page.goto(self.counting_base + "/404.html", wait_until="load")
         view, missing = self.counts(page, 2)
         self.assertEqual(missing["props"], {"page": "404", "device": "tablet", "theme": "dark", "referrer": "none",

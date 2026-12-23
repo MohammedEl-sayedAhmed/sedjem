@@ -1,4 +1,4 @@
-# The words of the English page, https://mohammedel-sayedahmed.github.io/sedjem/. ar.toml has the same keys for
+# The words of the English page, https://sedjem.app/. ar.toml has the same keys for
 # the Arabic page, which tests/test_site.py checks; build.py puts both into index.html.
 #
 # Values are HTML: product names sit in <span translate="no">, a <span class="keep"> never breaks across lines, and
