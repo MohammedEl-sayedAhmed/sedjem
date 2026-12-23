@@ -78,6 +78,17 @@ While a local model works you see the stage, a progress bar with the time left, 
 growing chunk by chunk. You can cancel at any time, and a cancelled hosted job is deleted on the
 service too.
 
+Closing the app stops its work. At the next start, the recordings that were waiting or being prepared start again, and
+one that a model was working on is marked as interrupted, to be tried again by hand. If the app itself stops without a
+proper exit while it reads a recording, because of a crash or a power cut, it reads that one once more at the next
+start, with no other recording being read meanwhile. If the app stops on it a second time, the next start marks that
+transcription as failed and says so, and the app stays open and goes on with the others. *Try again* on its page reads
+the recording again as if for the first time, as it does for any recording that couldn't be read. When it was the
+video for the page that stopped the app, only the video is given up, and the transcription goes on without it.
+Quitting Sedjem, an update, and on Linux a logout, a shutdown or a closed terminal are proper exits. On Windows, a
+shutdown, or closing the console window of an app started from source, may count as a stop, because Windows can end
+the app without telling it. Only the jobs being read count, never the ones waiting in the queue.
+
 In the transcript, clicking a timestamp plays from there, and the line being played is highlighted
 and followed. Search highlights the matches. You can rename speakers (Speaker 1 becomes a name),
 merge two speakers that the model split, edit the text, change a line's speaker, and run the same
@@ -111,9 +122,9 @@ real time on a Core i5-12450H in balanced mode, so an hour of such video takes a
 video is made on its own thread once the audio is ready, at a lower priority on Linux, so the
 transcript doesn't wait for it; the page shows its progress meanwhile. An uploaded original is deleted after the video is made, and
 a run with another model shares the file as it shares the audio. When the video can't be made (no
-H.264 encoder in the FFmpeg build, not enough disk space, a file it can't convert), the transcription
-goes on without it, and the job's log and the Video line under *More details* say why. Audio files,
-including mp3 and m4a files with an album cover, get no video.
+H.264 encoder in the FFmpeg build, not enough disk space, a file it can't convert, or one that stopped the app
+twice), the transcription goes on without it, and the job's log and the Video line under *More details* say why.
+Audio files, including mp3 and m4a files with an album cover, get no video.
 
 Exports are plain text, SRT and WebVTT subtitles, Markdown and JSON, with your names and edits
 applied, or you can copy the text. *Export…* at the foot of the sidebar exports many at once: tick
@@ -531,7 +542,7 @@ All model settings live in [`app/config.toml`](../app/config.toml). Each `[[mode
 | Model | Kind | Best for | Settings |
 |---|---|---|---|
 | whisper-medium code-switching (default) | local | keeping English terms in English (90% on the public set, 57% on the test meetings) | `whisper_model` folder; accepts a vocabulary hint |
-| Cohere Transcribe Arabic | local | Arabic-heavy meetings; the fewest Arabic-word errors; the fastest (about 0.3× real time) | `cohere_model` GGUF path |
+| Cohere Transcribe Arabic | local | Arabic-heavy meetings; of the built-in models, the fewest Arabic-word errors and the fastest (about 0.3× real time) | `cohere_model` GGUF path |
 | Whisper large-v3 + hint | local | stock Whisper (slow on the test laptop) | `whisper_model = "large-v3"`; gets the Egyptian style hint, and your terms are added to it |
 | ElevenLabs Scribe | hosted | minutes people rely on; the best published result for Egyptian–English | `api_model = "scribe_v2"`, `tag_audio_events`, `delete_after`, API key |
 | OpenAI | hosted | keeping no copy of the audio; `gpt-transcribe` is told to expect Arabic and English | `api_model`, `diarize_model` (for speaker labels), `carry_speakers`, upload settings, API key |
@@ -589,6 +600,7 @@ from the app* deletes it and its files.
 
 *Settings → Add models → Recommended* lists the models worth trying for these meetings, from
 [`app/catalog.toml`](../app/catalog.toml): the three built-in ones, Cohere at higher precision,
+Cohere Transcribe 2 Nano for recordings that are mostly Arabic, the larger Cohere Transcribe 2 2B,
 the Egyptian code-switching whisper-small, and Whisper large-v3 and large-v3-turbo, in GGUF for any
 graphics card and for faster-whisper. Each entry gives what it is good for, the evidence (the
 figures from the project's tests, or *Not tested by the project*), the download size, the licence
@@ -599,7 +611,7 @@ before it; large-v3-turbo gets only your terms, since the hint was measured on l
 | Kind | What the repository has | How it runs |
 |---|---|---|
 | faster-whisper | `model.bin`, `config.json` and `vocabulary.json` (or `.txt`): Whisper converted to CTranslate2 | like whisper-medium; the pinned Whisper tokenizer is added if the model has none, so it runs offline |
-| GGUF | `.gguf` files of a family transcribe.cpp runs: whisper, cohere_asr, parakeet, canary, moonshine, qwen3_asr, granite_speech, voxtral, sensevoice and a few more | like Cohere (`engine = "gguf"`); the family is read from the file's header before anything is downloaded |
+| GGUF | `.gguf` files of a family transcribe.cpp runs: whisper, cohere_asr, cohere_v2, parakeet, canary, moonshine, qwen3_asr, granite_speech, voxtral, sensevoice and a few more | like Cohere (`engine = "gguf"`); the family is read from the file's header before anything is downloaded |
 | Transformers | a Whisper checkpoint: `config.json` with `"model_type": "whisper"`, and `.safetensors` or `pytorch_model.bin` | converted to CTranslate2 (float16) after the download, then like faster-whisper |
 
 When a repository has several GGUF files, Sedjem picks Q4_K_M (else Q5_K_M, Q8_0 or the smallest),
@@ -992,7 +1004,7 @@ says only whether Sedjem answers.
 | `"assistant": "<name>"` in `POST /api/jobs`, `POST /api/link/inspect`, `POST /api/link` and `POST /api/jobs/<id>/cancel` | a request from the MCP server for an assistant: held to the rules the user set in *Settings → Assistants*, and each job it starts has `"assistant": {"client": "<name>"}` ([starting transcriptions](11-assistants.md#starting-transcriptions)) |
 | `GET /api/jobs`, `GET /api/jobs/<id>` | the list, newest first, each with `changed` (when its latest version was saved, else when it finished or was added) and `recorded` (when the recording was made, else when it was added); one job with its lines (partial while it runs), its `details`, and the same as the labelled `detail_groups` the page shows |
 | `PATCH /api/jobs/<id>` | `title`, `speaker_names`, `lines`, or `merge: {from, into}`; with `base_version`, 409 and no change when that isn't the latest version |
-| `POST /api/jobs/<id>/cancel`, `POST /api/jobs/<id>/rerun`, `DELETE /api/jobs/<id>` | |
+| `POST /api/jobs/<id>/cancel`, `POST /api/jobs/<id>/rerun`, `DELETE /api/jobs/<id>` | `rerun` makes a new job on the same audio; when a job has no audio yet, as when its download or its reading failed, it starts that job again |
 | `POST /api/jobs/<id>/branch` with `{"version": …, "name": …}` | a branch: a new transcript of the recording that starts as that version |
 | `POST /api/jobs/<id>/main` with `{"main": true}` | the recording's main transcript (`false` unmarks it) |
 | `GET /api/jobs/<id>/audio`, `GET /api/jobs/<id>/export/{txt,srt,vtt,md,json}` | `?details=0` leaves the details out of an export |

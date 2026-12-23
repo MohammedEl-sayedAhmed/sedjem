@@ -6,7 +6,7 @@ It is the same code, the local server and the web interface, shown in a native w
 feature works the same way in the browser and on the desktop.
 
 It builds, installs and runs on both systems, and the checks below pass. It can update itself
-([updates](12-updates.md)). Publishing on winget is set up and waits for winget to accept the package
+([updates](12-updates.md)), and on Windows it is on winget too
 ([winget](#winget)). Code signing, updating the Linux build in place and Linux packages are not done yet (see the
 end of this page).
 
@@ -79,7 +79,7 @@ the windows above, `--browser` included; `--server` and `python -m app` get none
 | The tooltip | Sedjem, and how many transcriptions run and how many wait | the same where the tray shows one; GNOME shows none |
 | How it is made | `NotifyIcon` through pythonnet, which the native window uses already (`app/tray_windows.py`) | the StatusNotifierItem protocol over D-Bus, through jeepney (`app/tray_linux.py`) |
 
-[AgDR 26](agdr/AgDR-0026-tray-icon-and-notifications-on-windows-and-linux.md) says why these two.
+[AgDR 27](agdr/AgDR-0027-tray-icon-and-notifications-on-windows-and-linux.md) says why these two.
 
 Closing the window hides it, and Sedjem leaves the taskbar. The first time, a notice says that Sedjem is still
 running, where its icon is and how to quit. A click on the icon, *Open Sedjem*, a click on a notification or
@@ -165,7 +165,7 @@ switch on, and a shut-down while Sedjem is hidden. KDE Plasma was not run at all
 ## Uninstall
 
 - Windows: in *Settings → Apps → Installed apps* (*Apps & features* on Windows 10), choose *Uninstall* beside
-  Sedjem, or right-click Sedjem in the Start menu and choose *Uninstall*; once Sedjem is on winget,
+  Sedjem, or right-click Sedjem in the Start menu and choose *Uninstall*.
   `winget uninstall MohammedElsayedAhmed.Sedjem` does the same. This removes the program and its shortcuts. The
   uninstaller first asks a Sedjem that is running to quit, also one in the tray with no window, and waits for it;
   the transcriptions that run are stopped. It also removes the entry that starts this installation when you sign
@@ -295,12 +295,21 @@ chosen yet. A silent installation, as winget and *Update now* run it, shows no p
 
 ## winget
 
-Sedjem is to be published on winget, Windows' package manager, as `MohammedElsayedAhmed.Sedjem`. Until winget has
-accepted the package, Sedjem installs only from the release page.
-[`packaging/winget/`](../packaging/winget/) has the manifests of 0.3.1 for the first submission, written by
-`packaging/winget/make.py` from the version and the installer's SHA-256. After that, the Desktop build workflow's
-winget job sends each release to winget with wingetcreate, as a pull request to microsoft/winget-pkgs. The job runs
-only once the `WINGET_TOKEN` secret exists, a classic token with the `public_repo` scope, and never for a preview.
+Sedjem is on winget, Windows' package manager, as `MohammedElsayedAhmed.Sedjem`:
+
+```powershell
+winget install MohammedElsayedAhmed.Sedjem
+winget upgrade MohammedElsayedAhmed.Sedjem
+```
+
+winget downloads the installer from the release page and checks its SHA-256. Microsoft reviews each version before
+winget offers it, so a new one can arrive there later than on the release page.
+
+winget accepted the first version, 0.3.1, on 14 December 2026. [`packaging/winget/`](../packaging/winget/) has its
+manifests, written by `packaging/winget/make.py` from the version and the installer's SHA-256. Since then, the Desktop
+build workflow's winget job sends each release to winget with wingetcreate, as a pull request to
+microsoft/winget-pkgs. The job runs only while the `WINGET_TOKEN` secret exists, a classic token with the
+`public_repo` scope, and never for a preview.
 
 ## Self-test
 

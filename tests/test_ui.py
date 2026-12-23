@@ -3,6 +3,7 @@ Chromium against a Sedjem server with demo transcripts (see tests/ui_support.py)
 Run: .venv/bin/python -m unittest discover -s tests -p "test_ui*.py" -v
 """
 import os
+import re
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -102,6 +103,18 @@ class TranscriptPage(UiTestCase):
         self.assertLessEqual(copy["y"] + copy["height"], player["y"], "the player bar doesn't cover the details")
         main = self.page.evaluate("() => { const m = document.getElementById('main'); return [m.scrollTop, m.scrollHeight - m.clientHeight]; }")
         self.assertLess(main[0], main[1] / 2, "the transcript stays where it was, far from its end")
+
+    def test_a_speakers_name_is_typed_and_enter_saves_it(self):
+        # real key presses: fill() sets the value without them, so it missed keys the page dropped (issue #169)
+        self.addCleanup(self.app.store.update, JOB, speaker_names={})  # also after a failure; not through the closed page
+        self.job_page()
+        name = self.page.locator("input[data-name='1']")
+        name.click()
+        name.press_sequentially("Mona")
+        self.assertEqual(name.input_value(), "Mona")
+        name.press("Enter")
+        self.page.wait_for_function("() => (S.job.speaker_names || {})['1'] === 'Mona'")
+        self.assertEqual(self.app.store.get(JOB)["speaker_names"], {"1": "Mona"})
 
     def test_playback_speed_list_is_styled_and_works(self):
         self.job_page()
@@ -243,6 +256,85 @@ class SettingsDialog(UiTestCase):
     def test_gpu_chip(self):
         self.open()
         self.assertIn("GPU: Iris Xe", self.page.locator("#topStatus").inner_text())
+
+
+class NewTranscriptionByKeyboard(UiTestCase):
+    """The new transcription page with the keyboard alone, by real key presses (issue #169). Two hosted services get
+    a stand-in key, so their cards can be picked; Speechmatics has none."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.app.cfg.save_key("elevenlabs", "stand-in-key")
+        cls.app.cfg.save_key("deepgram", "stand-in-key")
+
+    def focused(self, selector):
+        return self.page.evaluate("(s) => document.activeElement === document.querySelector(s)", selector)
+
+    def test_a_model_card_is_picked_with_enter_or_space_and_tab_moves_on(self):
+        self.open()
+        cards = [".model-card[data-model='elevenlabs']", ".model-card[data-model='deepgram']"]
+        self.page.wait_for_selector(cards[0])
+        if self.page.evaluate("S.form.model") == "elevenlabs":
+            cards.reverse()  # the first key picks a card that wasn't picked before
+        for card, key in zip(cards, ("Enter", " ")):
+            with self.subTest(key=key):
+                self.page.focus(card)
+                self.page.keyboard.press(key)
+                self.page.wait_for_selector(f"{card}[aria-checked='true']")
+                self.assertEqual(self.page.locator(".model-card[aria-checked='true']").count(), 1)
+        self.page.focus(cards[1])
+        self.page.keyboard.press("Tab")
+        self.assertFalse(self.focused(cards[1]), "Tab moves on from the card")
+        self.page.keyboard.press("Shift+Tab")
+        self.assertTrue(self.focused(cards[1]), "and Shift+Tab comes back to it")
+
+    def test_a_button_in_a_card_takes_its_own_keys(self):
+        self.open()
+        self.page.focus(".model-card[data-model='speechmatics'] [data-open-settings]")
+        self.page.keyboard.press("Enter")  # add it: the key for that service, in Settings
+        self.page.wait_for_selector("#settings[open] #tab-hosted[aria-selected=true]")
+        self.page.wait_for_function("() => document.activeElement && document.activeElement.dataset.key === 'speechmatics'")
+
+    def test_the_drop_area_opens_the_file_chooser_and_tab_moves_on(self):
+        # counts the file choosers the page asks for (a click on its file field): Playwright's own file chooser
+        # event didn't always come, though the page had asked for one
+        self.page.add_init_script("""{
+            const click = HTMLInputElement.prototype.click;
+            HTMLInputElement.prototype.click = function () {
+                if (this.type !== "file") return click.call(this);
+                window.__choosers = (window.__choosers || 0) + 1;
+            };
+        }""")
+        self.open()
+        for n, key in enumerate(("Enter", " "), 1):
+            with self.subTest(key=key):
+                self.page.focus("#drop")
+                self.page.keyboard.press(key)
+                self.page.wait_for_function("(n) => window.__choosers === n", arg=n)
+        self.page.focus("#drop")
+        self.page.keyboard.press("Tab")
+        self.assertFalse(self.focused("#drop"), "Tab moves on from the drop area")
+
+class HandlerProperties(unittest.TestCase):
+    """A handler property (element.onkeydown = ...) that returns false cancels its event: a key that never reaches the
+    field, or a Tab that doesn't move on (issue #169). An arrow function with an expression body and && returns false
+    when its condition is false, so the page's scripts give such handlers a block body (no browser needed)."""
+    ROOT = Path(__file__).resolve().parent.parent
+    PATTERN = re.compile(r"\.on[a-z]+\s*=\s*(?:async\s+)?(?:\([^()]*\)|[\w$]+)\s*=>(?!\s*\{)[^\n]*&&")
+
+    def test_the_pattern_finds_the_kind_of_handler_it_is_for(self):
+        self.assertRegex('input.onkeydown = (e) => e.key === "Enter" && use();', self.PATTERN)
+        self.assertRegex("b.onclick = () => confirm('Remove it?') && remove();", self.PATTERN)
+        self.assertNotRegex('input.onkeydown = (e) => { if (e.key === "Enter") use(); };', self.PATTERN)
+        self.assertNotRegex("b.onclick = () => rerun(b.dataset.rerun);", self.PATTERN)
+
+    def test_no_handler_property_can_return_false(self):
+        files = sorted([*(self.ROOT / "app" / "static").glob("*.js"), *(self.ROOT / "site").glob("*.js")])
+        self.assertGreater(len(files), 5)
+        found = [f"{path.relative_to(self.ROOT).as_posix()}:{n}: {line.strip()}" for path in files
+                 for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1) if self.PATTERN.search(line)]
+        self.assertEqual(found, [])
 
 
 

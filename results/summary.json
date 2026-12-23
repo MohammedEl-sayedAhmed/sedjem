@@ -534,6 +534,44 @@
  {
   "set": "perle",
   "audio": "wav16k",
+  "model": "cohere-transcribe-2.0-Q4_K_M",
+  "config": "ar",
+  "label": "Arabic forced",
+  "clips": 40,
+  "wer": 0.19135802469135801,
+  "wer_ci": [
+   0.14243227411099268,
+   0.24165473669934223
+  ],
+  "cer": 0.14090520922288644,
+  "ar_err": 0.030456852791878174,
+  "en_err": 0.4140625,
+  "en_kept": 0.6145251396648045,
+  "latin_share": 0.1779935275080906,
+  "rtf": 0.32322340384689213
+ },
+ {
+  "set": "perle",
+  "audio": "wav16k",
+  "model": "cohere-transcribe-2.0-nano-Q8_0",
+  "config": "ar",
+  "label": "Arabic forced",
+  "clips": 40,
+  "wer": 0.345679012345679,
+  "wer_ci": [
+   0.30294106282389305,
+   0.3850750903865764
+  ],
+  "cer": 0.2664389410760034,
+  "ar_err": 0.05583756345177665,
+  "en_err": 0.76953125,
+  "en_kept": 0.2737430167597765,
+  "latin_share": 0.08547008547008547,
+  "rtf": 0.08645909317771719
+ },
+ {
+  "set": "perle",
+  "audio": "wav16k",
   "model": "cohere-transcribe-arabic-07-2026-Q4_K_M",
   "config": "ar-clip",
   "label": "Arabic forced",

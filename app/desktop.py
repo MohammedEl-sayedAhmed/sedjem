@@ -676,6 +676,7 @@ def main(argv=None):
         show_error(str(e))
         sys.exit(1)
     app.desktop = True
+    app.end_on_signal()  # a logout or a shutdown is a proper exit
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     threading.Thread(target=server.serve_forever, daemon=True, name="sedjem-server").start()
     app.updates.start()  # checks for updates in the background, if the user agreed to it

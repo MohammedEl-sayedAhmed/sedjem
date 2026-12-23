@@ -53,6 +53,7 @@ def main():
         sys.exit(str(e))
     except OSError:
         sys.exit(f"port {port} is in use by another program; start with --port 0 for a free one")
+    app.end_on_signal()  # a logout or a shutdown is a proper exit
     port = server.server_address[1]
     url = f"http://127.0.0.1:{port}/"
     app.updates.start()  # checks for updates in the background, if the user agreed to it

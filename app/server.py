@@ -19,6 +19,7 @@ import os
 import posixpath
 import re
 import shutil
+import signal
 import socket
 import statistics
 import subprocess
@@ -167,6 +168,19 @@ class App:
         return {"tray": bool(getattr(self.background, "tray", False)),
                 "start_at_sign_in": bool(self.startup and self.startup.exists()),
                 "quit_question": self.quit_question()}
+
+    def end_on_signal(self):
+        """The signals that Linux sends when the user logs out, shuts the computer down or closes the app's terminal
+        still end the app, but as a proper exit (Runner.shutdown), so it doesn't look like a crash at the next start.
+        For the entry points, in the main thread. Windows ends a process without one."""
+        def end(number, _frame):
+            self.runner.shutdown()
+            signal.signal(number, signal.SIG_DFL)
+            signal.raise_signal(number)
+        for name in ("SIGTERM", "SIGHUP"):
+            number = getattr(signal, name, None)
+            if number and signal.getsignal(number) == signal.SIG_DFL:  # (nohup ignores SIGHUP, and that stays)
+                signal.signal(number, end)
 
     def probe_gpu(self):
         if self.gpu_probing:
@@ -1036,9 +1050,11 @@ class Handler(BaseHTTPRequestHandler):
     def rerun_job(self, _params, jid):
         job = self.job(jid)
         p = self.body_json()
-        if not (self.app.store.dir(jid) / "audio.flac").exists():
-            if job.get("source_url") and job["status"] not in ACTIVE:  # a YouTube or Drive download that failed: again
-                return self.retry_download(job, p)
+        folder = self.app.store.dir(jid)
+        if not (folder / "audio.flac").exists():
+            # a YouTube or Drive download that failed, or a recording that couldn't be read and is still there: again
+            if job["status"] not in ACTIVE and (job.get("source_url") or self.app.runner.source(job, folder)):
+                return self.retry_job(job, p)
             raise ApiError(409, "this transcription has no prepared audio yet")
         if p.get("run_on"):  # again on a paired computer
             computer, model, extra = self.remote_choice(p, job["model"])
@@ -1051,13 +1067,18 @@ class Handler(BaseHTTPRequestHandler):
         options = parse_options({**(job.get("options") or {}), **p}, self.app.cfg, model)
         self.json(summary(self.app.runner.rerun(jid, model["id"], options)), 201)
 
-    def retry_download(self, job, p):
-        """The same job, downloaded again (a part already downloaded is resumed), with the model asked for."""
-        model = self.ready_model(p, job["model"] if job["model"] in self.app.cfg.models else None)
+    def retry_job(self, job, p):
+        """The same job, downloaded (a part already downloaded is resumed) or read again, with the model asked for, here
+        or on a paired computer. The times the app died on it don't count any more (Runner.reading)."""
+        default = job["model"] if p.get("run_on") or job["model"] in self.app.cfg.models else None
+        computer, model, extra = self.job_model({**p, "model": p.get("model") or default})
         options = parse_options({**(job.get("options") or {}), **p}, self.app.cfg, model)
         self.app.runner.cancelled.discard(job["id"])
-        self.app.store.update(job["id"], model=model["id"], model_title=model["title"], kind=model["kind"],
-                              options=options, error=None, finished=None)
+        self.app.store.update(job["id"], **{"model": model["id"], "model_title": model["title"], "remote": None,
+                                            "kind": model.get("kind"), **extra}, options=options, error=None,
+                              finished=None, prepare_tries=None, video_tries=None, video_skipped=None)
+        if computer and not computer.get("consented"):
+            self.app.remote.consent(computer["id"])
         self.app.runner.submit(job["id"])
         self.json(summary(self.app.store.get(job["id"])), 201)
 
@@ -1778,7 +1799,11 @@ def make_server(cfg, host=None, port=None):
                        'if it is set there.')
     app = App(cfg)
     handler = type("BoundHandler", (Handler,), {"app": app})
-    server = Server((host, cfg.server["port"] if port is None else port), handler)
+    try:
+        server = Server((host, cfg.server["port"] if port is None else port), handler)
+    except OSError:  # the port is taken: the jobs it took up again are let go
+        app.runner.shutdown()
+        raise
     app.server = server
     app.session.rotate(server.server_address[1])  # this copy has the port: a new secret (app/session.py)
     return server, app

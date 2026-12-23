@@ -72,6 +72,7 @@ VISITS = {"total": 14, "countries": {"EG": 6, "US": 3, "SA": 2, "FR": 1, "other"
 WEBSITE_MORE = {"visits": VISITS, "systems": {"Windows": 6000, "Android": 4000, "iOS": 1000, "other": 1345},
                 "sources": {"none": 10000, "tags": {"linkedin": 2000, "other": 345}}}
 
+# October's website totals are from before the visits were counted: page views, visitors and clicks, and no visits
 USAGE = {
     "about": "Made up for the website's tests",
     "months": {
@@ -81,7 +82,7 @@ USAGE = {
                                                                "other_local": 0, "hosted": 500}, WHERE, MORE),
     },
     "website": {
-        "2026-10": {"month": "2026-10", "page_views": 99, "countries": {"count": 1, "page_views": {"other": 99}},
+        "2026-10": {"month": "2026-10", "page_views": 99, "visitors": 80, "countries": {"count": 1, "page_views": {"other": 99}},
                     "downloads": {"clicks": 3, "platforms": {"windows": 3, "linux": 0, "source": 0}}},
         "2026-11": {"month": "2026-11", "exported": "2026-12-03", "page_views": 12345, "visitors": 7000,
                     "countries": {"count": 31, "page_views": {"EG": 6000, "US": 3000, "SA": 1500, "XX": 345, "other": 1500}},

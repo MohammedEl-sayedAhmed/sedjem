@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="#install">Install from source</a>
-  · <a href="https://mohammedel-sayedahmed.github.io/sedjem/">Website</a>
+  · <a href="https://sedjem.app/">Website</a>
 </p>
 
 <p align="center">
@@ -68,8 +68,15 @@ a browser, Windows SmartScreen warns that its publisher is unknown; choose *More
 Sedjem's own updates don't show this warning. The installer's Privacy page has the box for the anonymous usage
 counts, and the [privacy policy](docs/privacy.md) lists everything Sedjem sends.
 
-winget doesn't have Sedjem yet; once winget has accepted the package, `winget install MohammedElsayedAhmed.Sedjem`
-will install it too.
+Or install it with winget, Windows' package manager, in PowerShell or the Command Prompt:
+
+```powershell
+winget install MohammedElsayedAhmed.Sedjem
+```
+
+`winget upgrade MohammedElsayedAhmed.Sedjem` updates it. Microsoft reviews each version first, so a new one can reach
+winget later than the release page. winget doesn't show the installer's Privacy page; Sedjem's first start tells you
+about the usage counts instead, with their switch, before anything is counted.
 
 From source, with Python 3.12 and [Git](https://git-scm.com/), in PowerShell or the Command Prompt:
 

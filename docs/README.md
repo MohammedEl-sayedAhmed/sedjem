@@ -14,8 +14,8 @@ your own computer so that the audio stays private, with each speaker labelled by
 Speaker 2 and so on), and free to try.
 
 Two open models handle it. Cohere Transcribe Arabic had the lowest error rate on the public
-Egyptian set (13.4%), made by far the fewest errors on Arabic words, and processed meetings in
-about a quarter of their length. A Whisper medium fine-tune for Arabic–English code-switching scored
+Egyptian set (13.4%), made by far the fewest errors on Arabic words of the models tested first,
+and processed meetings in about a quarter of their length. A Whisper medium fine-tune for Arabic–English code-switching scored
 18.5%, kept about 90% of English terms in English and ran at about half real time. The gap between
 their overall error rates is not statistically proven with this test set; the differences on Arabic
 words and on English terms are clear. Stock Whisper large-v3 with a one-sentence Egyptian style

@@ -653,8 +653,8 @@ class Policies(unittest.TestCase):
         readme = self.text("README.md")
         self.assertIn("[privacy policy](docs/privacy.md)", readme)
         self.assertIn("[Privacy policy](docs/privacy.md)", readme)
-        self.assertIn("once winget has accepted the package", readme)
         self.assertIn("winget install MohammedElsayedAhmed.Sedjem", readme)
+        self.assertRegex(readme, r"winget doesn't show the installer's Privacy page[^.]*first start tells[^.]*usage counts")
         self.assertIn("[Privacy policy](privacy.md)", self.text("docs/README.md"))
         self.assertIn("[privacy policy](privacy.md)", self.text("docs/10-desktop.md"))
         about = re.search(r"function aboutPanel\(\) \{(.*?)\n\}", (ROOT / "app/static/app.js").read_text(encoding="utf-8"),

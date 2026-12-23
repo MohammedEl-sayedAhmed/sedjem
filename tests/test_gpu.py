@@ -145,6 +145,32 @@ class GpuChoiceTests(unittest.TestCase):
         self.assertEqual(engine.device, "cpu (after a GPU error)")
 
 
+class StuckDecoderTests(unittest.TestCase):
+    """The text of a decoder that repeats itself, as the engine gives it back."""
+
+    def engine(self, run):
+        tc = fake_transcribe_cpp([])
+        with mock.patch.dict(sys.modules, {"transcribe_cpp": tc}):
+            engine = transcribe.Cohere(cohere_args("cpu"))
+        engine.session.run = run
+        return engine, tc
+
+    def test_a_short_piece_that_hits_the_cap(self):
+        def run(audio, language=None):
+            error = OutputTruncated("cap")
+            error.partial_result = types.SimpleNamespace(text="so we " + "going " * 300 + "goi")
+            raise error
+        engine, tc = self.engine(run)
+        with mock.patch.dict(sys.modules, {"transcribe_cpp": tc}):
+            self.assertEqual(engine(np.zeros(2 * transcribe.SR, dtype=np.float32)), "so we going")
+
+    def test_a_loop_that_ends_before_the_cap(self):
+        engine, tc = self.engine(lambda audio, language=None: types.SimpleNamespace(
+            text="so we " + "going " * 60 + "home"))
+        with mock.patch.dict(sys.modules, {"transcribe_cpp": tc}):
+            self.assertEqual(engine(np.zeros(2 * transcribe.SR, dtype=np.float32)), "so we going home")
+
+
 class WhisperGgufPromptTests(unittest.TestCase):
     """A Whisper GGUF gets an initial prompt as faster-whisper does: large-v3 the Egyptian style hint."""
 

@@ -108,11 +108,12 @@ Once they are off, nothing is counted, and the counts not sent yet are deleted.
 
 ## The website
 
-Sedjem's website, [mohammedel-sayedahmed.github.io/sedjem](https://mohammedel-sayedahmed.github.io/sedjem/), counts
-its visits anonymously, so that the project knows how people find it and what they download. GitHub Pages serves it,
-and sees each visit as any web host does, under GitHub's
+Sedjem's website, [sedjem.app](https://sedjem.app/), counts its visits anonymously, so that the project knows how
+people find it and what they download. GitHub Pages serves it, and sees each visit as any web host does, under
+GitHub's
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). The
-pages load nothing from other sites; the counts are the one thing they send elsewhere.
+name sedjem.app is looked up at Cloudflare, the domain's DNS service; the pages do not pass through it. The pages load
+nothing from other sites; the counts are the one thing they send elsewhere.
 
 What is counted:
 
@@ -159,8 +160,8 @@ of them have a value the finished month names, such as a country or a graphics c
 value they all share, such as their country, and to a value that goes with it, as CUDA goes with an NVIDIA card. So it
 can show much of one install's values, as the totals of one month with three installs can, since the hardware counts
 are not folded. A country, a system, a site that linked to the website or a tag is named only when at least three
-visitors came with it that month. One part has no such rule: the visits, which the website draws as a world map and a
-calendar. A visit is
+visitors came with it that month. One part has no such rule: the visits, which the website draws as a world map, a
+list of countries, a list of months and a calendar. A visit is
 one session of page views and download clicks, and the totals hold only how many visits there were, how many came from
 each country and how many on each day. The countries of the visits are not folded, so a country with one or two visits
 shows on the map. Nothing is kept for a single visit: no hour, system or device of one, no region, no language, no tag
@@ -171,8 +172,9 @@ The website shows these numbers in its section "Sedjem in numbers": the newest f
 headline numbers of the month so far, then the breakdowns of the newest finished month: those of the desktop app's
 totals (countries, regions, the computers' system, graphics card and memory, how Sedjem was installed, its version, the
 model, language and length of recordings) and of the website's (the visitors' countries, their devices and systems, the
-sites and tags of links they came from). The visits, by country on the map and by day in the calendar, are those of
-the month so far, or of the newest finished month when there is no month so far or it has no visits. Every breakdown
+sites and tags of links they came from). The visits are those of all time: the totals of every month, added up by
+country on the map and by month in a list, with the days of the newest period in the calendar. One line adds up the
+website's page views, visitors and download clicks of every month. Every breakdown
 but the visits folds a value
 into "other" when it has fewer than three of what it counts: installs for the app's, transcriptions for the runs,
 visitors for the website's countries, systems, sites and tags, and page views for the devices, which the totals count
