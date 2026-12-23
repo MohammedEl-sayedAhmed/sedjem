@@ -1816,7 +1816,7 @@ class NumbersTest(unittest.TestCase):
                 whole, log = added([("2026-10", None, october), ("2026-11", None, november), ("2026-12", "2026-12-02", {"visits": bad})])
                 self.assertEqual((whole["total"], [m[0] for m in whole["months"]]), (14, ["2026-11"]))
                 self.assertEqual(log.count("\n"), 1, log)
-                self.assertRegex(log, r"^numbers: the website's visits for 2026-12 can't be read \(.+\); the visits of all time are without them\n$")
+                self.assertRegex(log, r"^(::warning::)?numbers: the website's visits for 2026-12 can't be read \(.+\); the visits of all time are without them\n$")
         # and the build goes on, with the line in its log
         data = json.loads(json.dumps(fixture.USAGE_SO_FAR))
         data["so_far"]["website"]["visits"]["total"] = "3"
