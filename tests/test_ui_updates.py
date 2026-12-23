@@ -14,9 +14,12 @@ import hashlib
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 from urllib.parse import urlparse
 
 from ui_support import UiTestCase
+
+from app import server
 
 REPO = "https://github.com/MohammedEl-sayedAhmed/sedjem"
 CONFLICT = "Failed to load resource: the server responded with a status of 409"
@@ -195,6 +198,12 @@ class Updates(UiTestCase):
     def fake(self, **state):
         self.updates = FakeUpdates(self.page, **state)
         return self.updates
+
+    def copy_kind(self, kind):
+        """The kind of copy that the page is served as (app/server.py), whichever system the tests run on."""
+        patch = mock.patch.object(server, "COPY", kind)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def ready(self):
         """After a reload: the app has its status, and what it fetched about updates has arrived."""
@@ -595,6 +604,7 @@ class Updates(UiTestCase):
 
     # ---- Update now ----------------------------------------------------------------------------------------
     def test_update_now_through_the_restart(self):
+        self.copy_kind("installed")
         fake = self.fake(running=running(kind="windows"), available=release(action="installer"))
         self.open()
         self.open_tab()
@@ -636,6 +646,7 @@ class Updates(UiTestCase):
         self.errors = [e for e in self.errors if not e.startswith(REFUSED)]
 
     def test_restarting_from_source_to_the_latest_changes(self):
+        self.copy_kind("source-windows")
         fake = self.fake(channel="latest", available=changes())
         self.open()
         self.open_tab()
@@ -646,7 +657,7 @@ class Updates(UiTestCase):
         self.assertIn(f"Update to the newest changes on main ({sha(TITLES[0])[:7]})? Sedjem runs git pull", asked[0])
         fake.state["install"] = install("restarting")
         self.page.wait_for_selector("#updRestart[open]")
-        self.assertIn("If no new window opens, start it again with ./app.sh in the project folder.",
+        self.assertIn("If no new window opens, start it again with app.cmd in the project folder.",
                       self.text("#updRestartText"))
         fake.gone = True  # the new copy came up, and this one quit
         self.no_reload()
@@ -737,6 +748,7 @@ class Updates(UiTestCase):
         self.kept("sedjem-update-from", present=False)  # no "Updated to" later
 
     def test_the_restart_dialog_stays_and_says_where_sedjem_opens(self):
+        self.copy_kind("source")
         fake = self.fake(available=release())
         self.page.clock.install()
         self.open()
