@@ -11,7 +11,7 @@
 [[models]]
 builtin = "cohere"
 name = "Cohere Transcribe Arabic"
-good_for = "Arabic-heavy meetings: the fewest errors on Arabic words, and the fastest of the three built-in models."
+good_for = "Arabic-heavy meetings: of the three built-in models, the fewest errors on Arabic words and the fastest."
 evidence = "In the project's tests on the Perle clips: 13.4% WER, 77% of English terms kept in English, and 0.36× real time on the test laptop's processor (Core i5-1245U) or 0.15× on its Intel Iris Xe graphics."
 gpu = "any"
 licence = "Apache-2.0"

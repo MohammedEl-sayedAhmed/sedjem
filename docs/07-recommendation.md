@@ -18,8 +18,9 @@ For offline, private or free drafts, such as searchable notes, first drafts to c
 sensitive calls that must not leave the computer, there are two good local models:
 
 - Cohere Transcribe Arabic (`--engine cohere`) has the lowest WER on the public set and on the
-  meetings (43.8% against 48.8%, compared with ElevenLabs), the fewest errors on Arabic words, and
-  the best speed, about 0.3 times real time, so an 80-minute call takes about 25 minutes. It is
+  meetings (43.8% against 48.8%, compared with ElevenLabs), the fewest errors on Arabic words of the
+  models tested first, and the best speed, about 0.3 times real time, so an 80-minute call takes about
+  25 minutes. It is
   licensed Apache-2.0. Its weak spot is English: it keeps fewer English terms in Latin script (46%
   against 57% on the meetings, 77% against 90% on the public set), and the rest come out in Arabic
   letters, misheard or dropped.
