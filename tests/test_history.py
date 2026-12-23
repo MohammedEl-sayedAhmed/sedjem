@@ -264,6 +264,13 @@ class HistoryInStore(unittest.TestCase):
         self.assertEqual(history.version(self.store, jid, 0)["version"]["kind"], "model output")
         self.assertEqual(history.version(self.store, jid, 1)["lines"][1]["text"], "Yes, go on")
 
+    def test_old_hosted_job_whose_reply_has_a_time_that_is_not_a_number(self):
+        jid, _ = make_job(self.store, kind="hosted", start=False,
+                          edited=changed(engines.elevenlabs_lines(HOSTED_REPLY), 1, "Yes, go on"))
+        reply = {**HOSTED_REPLY, "words": [{**HOSTED_REPLY["words"][0], "start": float("nan")}]}
+        (self.store.dir(jid) / "hosted.json").write_text(json.dumps(reply), encoding="utf-8")
+        self.assertIsNone(history.model_output(self.store, jid, self.store.get(jid)), "as if it wasn't kept")
+
     def test_old_job_never_edited(self):
         jid, lines = make_job(self.store, start=False, names={"2": "Ali"})
         v0, v1 = history.version(self.store, jid, 0), history.version(self.store, jid, 1)

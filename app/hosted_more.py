@@ -19,7 +19,7 @@ import requests
 import soundfile as sf
 
 from . import engines
-from .engines import Cancelled, EngineError, Multipart, split_terms, upload_progress
+from .engines import Cancelled, EngineError, Multipart, finite, split_terms, upload_progress
 from .transcript import lines_from_words, relabel
 
 
@@ -178,9 +178,9 @@ def split_at_pauses(path, max_s, out_dir, cancelled, window_s=120):
 def seconds(value, default=0.0):
     """A time given as a number or the way Google's JSON writes durations ("12.340s")."""
     if isinstance(value, (int, float)):
-        return float(value)
+        return finite(value)
     try:
-        return float(str(value).strip().removesuffix("s"))
+        return finite(str(value).strip().removesuffix("s"))
     except ValueError:
         return default
 
@@ -416,7 +416,7 @@ def deepgram_lines(data):
     alternative = ((results.get("channels") or [{}])[0].get("alternatives") or [{}])[0]
     words = words or alternative.get("words") or []
     names = relabel(w.get("speaker") for w in words)
-    tokens = [token(float(w.get("start") or 0), float(w.get("end") or 0), text, names.get(w.get("speaker")))
+    tokens = [token(finite(w.get("start") or 0), finite(w.get("end") or 0), text, names.get(w.get("speaker")))
               for w in words if (text := (w.get("punctuated_word") or w.get("word") or "").strip())]
     if not tokens and (alternative.get("transcript") or "").strip():
         return [{"start": 0.0, "end": 0.0, "speaker": None, "text": alternative["transcript"].strip()}]
@@ -517,7 +517,7 @@ def assemblyai_lines(data):
              for u in data.get("utterances") or [] for w in u.get("words") or [u]]
     words = words or data.get("words") or []
     names = relabel(w.get("speaker") for w in words)
-    tokens = [token(float(w.get("start") or 0) / 1000, float(w.get("end") or 0) / 1000, text, names.get(w.get("speaker")))
+    tokens = [token(finite(w.get("start") or 0) / 1000, finite(w.get("end") or 0) / 1000, text, names.get(w.get("speaker")))
               for w in words if (text := (w.get("text") or "").strip())]
     if not tokens and (data.get("text") or "").strip():
         return [{"start": 0.0, "end": 0.0, "speaker": None, "text": data["text"].strip()}]
@@ -595,8 +595,8 @@ def azure_tokens(data):
     for p in data.get("phrases") or []:
         text = (p.get("text") or "").strip()
         if text:
-            start = float(p.get("offsetMilliseconds") or 0) / 1000
-            tokens.append(token(start, start + float(p.get("durationMilliseconds") or 0) / 1000, text, p.get("speaker")))
+            start = finite(p.get("offsetMilliseconds") or 0) / 1000
+            tokens.append(token(start, start + finite(p.get("durationMilliseconds") or 0) / 1000, text, p.get("speaker")))
     if not tokens:
         text = " ".join(c.get("text") or "" for c in data.get("combinedPhrases") or []).strip()
         return [token(0.0, 0.0, text, None)] if text else []
