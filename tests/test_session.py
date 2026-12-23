@@ -402,10 +402,11 @@ class Server(unittest.TestCase):
         self.assertEqual(desktop.native_address("http://127.0.0.1:1/#/job/x"), "http://127.0.0.1:1/?window=native#/job/x")
 
     def test_login_from_the_page_the_app_opens(self):
-        """open-sedjem.html is a local file, so its form comes with Origin: null. The answer is the app's own page
-        that stores the secret and goes on."""
+        """open-sedjem.html is a local file, so its form comes with Origin: null, and marked as another site's. The
+        answer is the app's own page that stores the secret and goes on."""
         status, headers, body = self.call("POST", "/api/login", f"secret={self.app.session.secret}",
-                                          {"Content-Type": "application/x-www-form-urlencoded", "Origin": "null"})
+                                          {"Content-Type": "application/x-www-form-urlencoded", "Origin": "null",
+                                           "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Dest": "document"})
         self.assertEqual(status, 200)
         self.assertTrue(headers["Content-Type"].startswith("text/html"))
         self.assertEqual(headers["Cache-Control"], "no-store")

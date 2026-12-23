@@ -153,7 +153,11 @@ class Policy(UiTestCase):
                 self.wait_for_app(page)
                 page.reload()
                 self.wait_for_app(page)
-                self.assertEqual({status for _, status in answers}, {200})
+                if job:  # the player has the recording too
+                    page.wait_for_function("() => audio.readyState >= 1")
+                    self.assertIn(f"/api/jobs/{job}/audio", [path for path, _ in answers])
+                self.assertIn(("/", 200), answers)
+                self.assertLessEqual({status for _, status in answers}, {200, 206})  # 206: the player asks for a range
 
     def test_an_address_typed_and_a_link_open_the_page(self):
         """The page opens, and says that it has no access, since neither carries the secret (app/session.py)."""
