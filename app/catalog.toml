@@ -6,12 +6,12 @@
 # architecture are what the importer finds there, and the sizes are of the download. gpu is "any" (through
 # Vulkan: Intel, AMD and NVIDIA graphics) or "nvidia" (CUDA only). Measured figures come from
 # docs/03-results.md (the 40 Egyptian clips of the Perle benchmark); everything else says it is untested.
-# Checked with the importer on 25 September 2026.
+# Checked with the importer on 25 September 2026, and Cohere Transcribe 2 Nano on 23 December 2026.
 
 [[models]]
 builtin = "cohere"
 name = "Cohere Transcribe Arabic"
-good_for = "Arabic-heavy meetings: the fewest errors on Arabic words, and the fastest in the project's tests."
+good_for = "Arabic-heavy meetings: the fewest errors on Arabic words, and the fastest of the three built-in models."
 evidence = "In the project's tests on the Perle clips: 13.4% WER, 77% of English terms kept in English, and 0.36× real time on the test laptop's processor (Core i5-1245U) or 0.15× on its Intel Iris Xe graphics."
 gpu = "any"
 licence = "Apache-2.0"
@@ -43,6 +43,20 @@ files = [{ file = "cohere-transcribe-arabic-07-2026-Q8_0.gguf", size = 241065513
 name = "Cohere Transcribe Arabic, higher precision"
 good_for = "The same Cohere model, less compressed. Suits a computer with a graphics card."
 evidence = "Not tested by the project. The model card's own FLEURS Arabic figures barely change with precision: 11.2% WER for Q4_K_M (the built-in file), 11.0% for Q5_K_M and 11.1% for Q6_K and Q8_0."
+gpu = "any"
+licence = "Apache-2.0"
+
+[[models]]
+repo = "handy-computer/cohere-transcribe-2.0-nano-gguf"
+revision = "e964315c3683c5c767418452ccce0819f455ac11"
+kind = "gguf"
+architecture = "cohere_v2"
+files = [{ file = "cohere-transcribe-2.0-nano-Q8_0.gguf", size = 527797280 },
+         { file = "cohere-transcribe-2.0-nano-Q6_K.gguf", size = 420820000 },
+         { file = "cohere-transcribe-2.0-nano-Q4_K_M.gguf", size = 334728224 }]
+name = "Cohere Transcribe 2 Nano"
+good_for = "Recordings that are mostly Arabic, on a laptop without a graphics card: small and fast. Not for meetings full of English terms: it writes most of them in Arabic letters."
+evidence = "In the project's tests on the Perle clips, with Q8_0: 34.6% WER and only 27% of English terms kept in English, against 13.4% and 77% for Cohere Transcribe Arabic. On the Arabic words alone the two are close: 5.6% and 5.1% errors."
 gpu = "any"
 licence = "Apache-2.0"
 
