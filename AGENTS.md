@@ -58,6 +58,8 @@ git ls-files -z '*.sh' | xargs -0 shellcheck
 ```
 
 The browser tests (`tests/test_ui*.py`) skip without Playwright or a browser, unless `SEDJEM_UI_REQUIRED=1` is set.
+The Linux tray's tests (`tests/test_tray_linux.py`) skip without `dbus-daemon` or jeepney, unless
+`SEDJEM_DBUS_REQUIRED=1` is set, and the Windows icon's (`tests/test_tray_windows.py`) run on Windows only.
 `RUN_MODEL_TESTS=1` also runs a real model on a public clip.
 
 ## Layout

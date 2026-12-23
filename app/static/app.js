@@ -73,6 +73,7 @@ const ICON = {
   assistant: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1-4.5A8.5 8.5 0 1 1 20.5 12z"/><path d="M12 9l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor" stroke-width="1.2"/></svg>',
   network: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="9" height="7" rx="1.5"/><rect x="13" y="14" width="9" height="7" rx="1.5"/><path d="M6.5 10v6.5H13M17.5 14V7.5H11"/></svg>',
   update: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9M8 11.5l4-4 4 4"/></svg>',
+  monitor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
   play: '<path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5z"/>',
   pause: '<rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/>',
 };
@@ -2045,11 +2046,12 @@ function updateVideoPrep() {
 // ---------------------------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------------------------
-// Settings: one tab at a time (Models, Add models, Hosted services, Speed, Assistants, Other computers, About, Updates), so nothing
+// Settings: one tab at a time (Models, Add models, Hosted services, Speed, Assistants, Other computers, Desktop, About, Updates), so nothing
 // needs a long scroll; a hosted service's key form opens only for the service being edited.
 const SET = { tab: "models", add: "recommended", openKey: null, details: {}, animate: null };  // details: the open row of each tab
 const SET_TABS = [["models", "laptop", "Models"], ["add", "plus", "Add models"], ["hosted", "cloud", "Hosted services"],
-  ["speed", "bolt", "Speed"], ["assistants", "assistant", "Assistants"], ["remote", "network", "Other computers"], ["about", "info", "About"],
+  ["speed", "bolt", "Speed"], ["assistants", "assistant", "Assistants"], ["remote", "network", "Other computers"], ["desktop", "monitor", "Desktop"],
+  ["about", "info", "About"],
   ["updates", "update", "Updates"]];
 
 function openSettings(focus) {
@@ -2223,7 +2225,7 @@ function renderSettings(focus) {
     `<button type="button" role="tab" id="tab-${t}" data-set-tab="${t}" aria-selected="${SET.tab === t}" aria-controls="set-panel" tabindex="${SET.tab === t ? 0 : -1}">
       ${ICON[icon]}<span>${label}</span>${counts[t] ? `<small>${counts[t]}</small>` : ""}</button>`).join("")}</nav>`;
   const panel = { models: modelsPanel, add: addPanel, hosted: hostedPanel, speed: speedPanel, assistants: assistantsPanel,
-    remote: remotePanel, about: aboutPanel, updates: updatesPanel }[SET.tab](items, hosted);
+    remote: remotePanel, desktop: desktopPanel, about: aboutPanel, updates: updatesPanel }[SET.tab](items, hosted);
   // Redrawing the same tab (download progress every 1.5 s, a row opened) keeps the panel where it was scrolled,
   // the row of tabs on a narrow screen too, and the focus on a tab or switch drawn again
   const old = $("#set-panel"), top = old?.getAttribute("aria-labelledby") === `tab-${SET.tab}` ? old.scrollTop : 0;
@@ -2429,6 +2431,48 @@ function speedPanel() {
     </section>`;
 }
 
+// The desktop app in the tray (#155): start at sign-in, notifications, and what the window's X does. The status's
+// background is null in a browser and with --server, where there is no tray (one line says where these are); for the
+// desktop app it says whether a tray exists now (without one the switches can't act, and a line says how to get one)
+// and whether the start-up entry exists, which can differ from the switch when the entry was removed by hand.
+const DESKTOP_TEXT = {
+  browser: "Sedjem in a browser can't stay in the tray or start when you sign in. These settings are in the desktop app.",
+  tray: "Closing the window keeps Sedjem running in the tray, so transcriptions go on. Quit it from the tray icon's menu, or with Quit Sedjem below.",
+  trayQuits: "Closing the window quits Sedjem, as Quit Sedjem below does. While Sedjem runs, its icon is in the tray.",
+  noTray: "This desktop shows no tray icons, so closing the window quits Sedjem. On GNOME, turn on the AppIndicator extension, then start Sedjem again.",
+};
+const DESKTOP_ROWS = [
+  ["start_at_sign_in", "Start Sedjem when you sign in", "It starts in the tray, without a window, so assistants and your other computers can reach it."],
+  ["notifications", "Show notifications", "When a transcription finishes, fails or is cancelled while the window is closed. They show its title, never its file."],
+  ["close_to_tray", "Keep running when the window is closed", "Closing the window hides it, and Sedjem stays in the tray. When this is off, closing the window quits Sedjem."],
+];
+
+function desktopPanel() {
+  const bg = S.status.background, set = S.status.settings || {};
+  if (!bg) return `<h3>Desktop</h3><p class="hint ai-intro" id="desktopNote">${esc(DESKTOP_TEXT.browser)}</p>`;
+  const intro = !bg.tray ? DESKTOP_TEXT.noTray : set.close_to_tray ? DESKTOP_TEXT.tray : DESKTOP_TEXT.trayQuits;
+  // the switch shows the choice; the entry it writes was removed, or was left, outside Sedjem
+  const entry = bg.tray && set.start_at_sign_in !== bg.start_at_sign_in
+    ? (set.start_at_sign_in ? "The start-up entry is missing, so Sedjem won't start when you sign in. Turn this off and on again to add it back."
+      : "A start-up entry is still there, so Sedjem can start when you sign in. Turn this on and off again to remove it.") : "";
+  // without a tray the switches do nothing, but a start at sign-in that is on can still be turned off
+  const off = (key) => !bg.tray && !(key === "start_at_sign_in" && set[key]);
+  const rows = DESKTOP_ROWS.map(([key, title, hint]) => `<label class="set-row${off(key) ? " off" : ""}">
+        <div class="set-text"><b>${esc(title)}</b><span class="hint">${esc(hint)}</span>${key === "start_at_sign_in" && entry
+          ? `<span class="hint desk-entry" id="desktopEntry">${esc(entry)}</span>` : ""}</div>
+        <input type="checkbox" class="switch" id="desk-${key}" data-setting="${key}" ${set[key] ? "checked" : ""}${off(key) ? " disabled" : ""}>
+      </label>`).join("");
+  return `<h3>Desktop</h3>
+      <p class="hint ai-intro" id="desktopNote">${esc(intro)}</p>
+      <div class="set-list">${rows}</div>`;
+}
+
+// The tray can come or go, and the start-up entry can change, while the page is open: read them again on opening the tab
+async function loadDesktop() {
+  await refreshStatus();
+  if ($("#settings").open && SET.tab === "desktop") renderSettings();
+}
+
 function aboutPanel() {
   const st = S.status;
   return `<h3>About</h3>
@@ -2467,6 +2511,7 @@ function bindSettings(focus) {
     if (SET.tab === "assistants") loadAssistants();
     if (SET.tab === "updates") loadUpdates();
     if (SET.tab === "remote") loadRemote();
+    if (SET.tab === "desktop") loadDesktop();
   }));
   const tabs = $$(".set-nav [role=tab]");
   tabs.forEach((b, i) => (b.onkeydown = (e) => {
@@ -2498,7 +2543,11 @@ function bindSettings(focus) {
       : key === "device" ? (el.checked ? "auto" : "cpu") : key === "threads" ? parseInt(el.value, 10) : el.checked;
     if (key === "threads" && !(value >= 1 && value <= cores)) { el.value = threads; return; }
     try { S.status = await api.post("/api/settings", { [key]: value }); renderTop(); renderSettings(); if (S.route.name === "new") renderModelGrid(); toast("Saved"); }
-    catch (e) { toast(e.message, "error"); }
+    catch (e) {
+      toast(e.message, "error");
+      // not saved (start at sign-in can fail to write its entry, #155): the switch goes back to what is saved
+      if (el.type === "checkbox") { await refreshStatus(); if ($("#settings").open) renderSettings(); }
+    }
     if (key === "remote_serve") loadRemote();  // listening or not, its addresses and code (remote.js)
   }));
   const open = $("#openFolder");
@@ -2693,12 +2742,29 @@ $("#settings").addEventListener("close", async () => {
   aiFollow(S.status?.settings, S.status?.settings?.mcp_hidden);  // a switch changed, or something shown again
 });
 $("#settingsBtn").onclick = () => openSettings();
-$("#quitBtn").onclick = async () => {
-  const active = S.jobs.filter((j) => ACTIVE.has(j.status)).length;
-  if (!confirm(active ? `${active} transcription${active > 1 ? "s are" : " is"} still running and will be stopped. Quit Sedjem?` : "Quit Sedjem? You can start it again with ./app.sh.")) return;
+$("#quitBtn").onclick = () => { askQuit(); };
+
+// Settings → Quit, and Quit in the tray's menu while transcriptions run (#155): the same question, then quit
+async function askQuit() {
+  // the jobs run here for other computers too: they aren't in the list, and quitting stops them as well
+  const own = S.jobs.filter((j) => ACTIVE.has(j.status)).length, served = S.served || 0, active = own + served;
+  const theirs = served > 1 ? "for other computers" : "for another computer";
+  const what = `${active} transcription${active > 1 ? "s" : ""}${served && !own ? ` ${theirs}` : ""}`;
+  if (!confirm(active ? `${what} ${active > 1 ? "are" : "is"} still running and will be stopped${served && own ? `, ${served} of them ${theirs}` : ""}. Quit Sedjem?` : "Quit Sedjem? You can start it again with ./app.sh.")) return;
   try { await api.post("/api/quit"); } catch (e) { /* the server is going away */ }
   document.body.innerHTML = `<div class="welcome" style="padding-top:20vh"><h1>Sedjem has stopped</h1><p>Start it again with <code>./app.sh</code> in the project folder.</p></div>`;
-};
+}
+
+// The tray's Quit can't reach the page, so the server keeps its question (GET /api/jobs says one waits). The first
+// page that takes it asks; any other page is told no. One question at a time on this page.
+let quitTaking = false;
+async function takeQuitQuestion() {
+  if (quitTaking) return;
+  quitTaking = true;
+  try { if ((await api.post("/api/quit/question")).ask) await askQuit(); }
+  catch (e) { /* the server is going away */ }
+  finally { quitTaking = false; }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Menus, theme, routing, polling
@@ -2805,16 +2871,19 @@ function scheduleStatus() {
 }
 async function refreshJobs() {
   try {
-    S.jobs = (await api.get("/api/jobs")).jobs;
+    const r = await api.get("/api/jobs");
+    S.jobs = r.jobs;
+    S.served = r.served;
     renderSidebar();
     renderTop();
+    if (r.quit_question) setTimeout(takeQuitQuestion);  // after the page is drawn: at load, it can wait already
   } catch (e) { /* server restarting */ }
 }
 
 let jobsTimer = null;
 function scheduleJobs() {
   clearTimeout(jobsTimer);
-  const busy = S.jobs.some((j) => ACTIVE.has(j.status));
+  const busy = S.served || S.jobs.some((j) => ACTIVE.has(j.status));
   jobsTimer = setTimeout(async () => { await refreshJobs(); scheduleJobs(); }, busy ? 2000 : 10000);
 }
 

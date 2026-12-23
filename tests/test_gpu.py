@@ -448,7 +448,10 @@ class SettingsTests(unittest.TestCase):
                                                "mcp_hosted": False,  # nothing, with no hosted model, until then
                                                "update_check": None, "update_channel": "stable", "update_skip": None,
                                                "usage_counts": None,
-                                               "remote_serve": False})  # no port open for other computers until asked
+                                               "remote_serve": False,  # no port open for other computers until asked
+                                               # the desktop app in the tray (#155): no start at sign-in until asked
+                                               "start_at_sign_in": False, "notifications": True, "close_to_tray": True,
+                                               "tray_notice_shown": False})
 
     def test_saved_settings_win_and_survive_a_restart(self):
         self.cfg.save_settings(device="cpu", threads=2, performance_while_running=True)
@@ -458,7 +461,9 @@ class SettingsTests(unittest.TestCase):
                                             "mcp_courses": True, "mcp_recordings": True, "mcp_hidden": [], "mcp_write": False,
                                             "mcp_links": False, "mcp_files": False, "mcp_folders": [], "mcp_hosted": False,
                                             "update_check": None, "update_channel": "stable", "update_skip": None,
-                                            "usage_counts": None, "remote_serve": False})
+                                            "usage_counts": None, "remote_serve": False,
+                                            "start_at_sign_in": False, "notifications": True, "close_to_tray": True,
+                                            "tray_notice_shown": False})
 
     def test_bad_values_are_refused(self):
         for bad in ({"device": "tpu"}, {"threads": 0}, {"threads": 10_000}, {"threads": True},

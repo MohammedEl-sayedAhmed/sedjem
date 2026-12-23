@@ -109,6 +109,21 @@ def lock_packages(name):
     return {locks.canonical(n): v for n, v, _, _ in locks.packages(text)}
 
 
+def lock_markers(name):
+    """A lock's conditions: {canonical name: the systems the package is for, or None for every system}."""
+    text = (ROOT / LOCKS / name).read_text(encoding="utf-8")
+    return {locks.canonical(n): m for n, _, m, _ in locks.packages(text)}
+
+
+def squeezed(marker):
+    """A condition without its spaces and with one kind of quote, to compare a requirement's with a lock's."""
+    return "".join((marker or "").split()).replace('"', "'")
+
+
+# The Linux tray's tests must run on the Linux runner, and Windows has neither a D-Bus daemon nor jeepney
+DBUS_REQUIRED = "${{ runner.os == 'Linux' && '1' || '0' }}"
+
+
 @unittest.skipIf(yaml is None, "no PyYAML")
 class Workflows(unittest.TestCase):
     """Rules every workflow keeps."""
@@ -344,7 +359,8 @@ class Tests(unittest.TestCase):
         by_name = steps(job)
         step = by_name["Tests (the hosted services are local stand-ins; no models needed)"]
         self.assertEqual(step["run"], "python .github/scripts/run_tests.py ${{ runner.os == 'Linux' && '--coverage' || '' }}")
-        self.assertEqual(step["env"], {"SEDJEM_UI_REQUIRED": "1", "SEDJEM_UI_TRACES": "ui-failures"})
+        self.assertEqual(step["env"], {"SEDJEM_UI_REQUIRED": "1", "SEDJEM_UI_TRACES": "ui-failures",
+                                       "SEDJEM_DBUS_REQUIRED": DBUS_REQUIRED})
         upload = by_name["Upload the failed browser tests' traces and screenshots"]
         self.assertEqual(upload["if"], "failure()")
         self.assertEqual(upload["with"]["path"], "ui-failures")
@@ -412,6 +428,7 @@ class DesktopBuild(unittest.TestCase):
         step = by_name["Tests (the hosted services are local stand-ins; no models needed)"]
         self.assertIn("python .github/scripts/run_tests.py", step["run"])
         self.assertEqual(step["env"]["SEDJEM_UI_TRACES"], "ui-failures")
+        self.assertEqual(step["env"]["SEDJEM_DBUS_REQUIRED"], DBUS_REQUIRED)
         self.assertEqual(by_name["Upload the failed browser tests' traces and screenshots"]["if"], "failure()")
 
     def test_the_build_updates_the_newest_release_as_update_now_does(self):
@@ -700,11 +717,13 @@ class Locks(unittest.TestCase):
             pinned = lock_packages(name)
             for path in inputs or []:
                 for line in locks.requirement_lines((ROOT / path).read_text(encoding="utf-8")):
-                    m = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9._-]*)([^;]*)", line)
+                    m = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9._-]*)([^;]*)(?:;(.+))?", line)
                     with self.subTest(name, requirement=line):
-                        self.assertTrue(m, "a package and its versions, nothing else")
+                        self.assertTrue(m, "a package, its versions, and the system it is for when it is for one")
                         package, versions = locks.canonical(m.group(1)), m.group(2)
                         self.assertIn(package, pinned)
+                        if m.group(3):  # jeepney, for Linux only: the lock keeps the condition
+                            self.assertEqual(squeezed(lock_markers(name)[package]), squeezed(m.group(3)))
                         if re.fullmatch(r"==[^,*]+", versions):
                             self.assertEqual(pinned[package], versions[2:])
                         elif versions and SpecifierSet:
@@ -723,8 +742,11 @@ class Locks(unittest.TestCase):
         markers = {m for _, _, m, _ in locks.packages((ROOT / LOCKS / "ci.txt").read_text(encoding="utf-8")) if m}
         self.assertIn("sys_platform == 'win32'", markers, "Windows' own packages, such as pywin32")
         ci = lock_packages("ci.txt")
-        for package in ("pywin32", "pythonnet", "numpy", "sherpa-onnx-core", *BUILT):
+        for package in ("pywin32", "pythonnet", "numpy", "sherpa-onnx-core", "jeepney", *BUILT):
             self.assertIn(package, ci)
+        # the tray's two libraries, each on its own system only (app/tray_windows.py, app/tray_linux.py)
+        self.assertEqual(squeezed(lock_markers("ci.txt")["pythonnet"]), "sys_platform=='win32'")
+        self.assertEqual(squeezed(lock_markers("ci.txt")["jeepney"]), "sys_platform=='linux'")
         out = subprocess.run([sys.executable, str(ROOT / ".github" / "scripts" / "locks.py"), "pins",
                               f"{LOCKS}/ci.txt"], cwd=ROOT, capture_output=True, text=True, timeout=60)
         self.assertEqual(out.returncode, 0, out.stderr)

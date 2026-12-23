@@ -46,6 +46,15 @@ downloads in a cache between runs. The Desktop build doesn't: it publishes, and 
 could be restored into a release (CodeQL calls this cache poisoning), so each build downloads its packages afresh.
 The browser tests drive the runner's own Chrome, so there is no Playwright browser to download or cache.
 
+The tests of the Linux tray (`tests/test_tray_linux.py`) start a `dbus-daemon` of their own for each test, with no
+display, and speak to stand-ins for the tray and the notification service on it. They need the runner's
+`dbus-daemon` and jeepney, which is in the lock for Linux only. Without either they skip, unless
+`SEDJEM_DBUS_REQUIRED=1` is set, which makes them fail; the Tests workflow and the Desktop build set it on Linux and
+not on Windows, where neither exists. The tests of the Windows icon (`tests/test_tray_windows.py`) run where
+pythonnet loads, so on the Windows runner, with the lock's pythonnet. The Desktop build's installer test also
+covers `Sedjem.exe --quit` and the start-up entry after the uninstaller
+([the desktop app](10-desktop.md#releases-and-nightly-previews)).
+
 ## Before main
 
 main is protected ([ADR 16](adr/0016-branch-protection-with-seven-checks-and-a-linear-history.md)): it can't be

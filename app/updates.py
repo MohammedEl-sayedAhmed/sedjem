@@ -52,6 +52,7 @@ import requests
 
 from . import __version__
 from .config import FROZEN, ROOT, _read_json, replace_file
+from .startup import FLAG as HIDDEN
 
 REPO = "MohammedEl-sayedAhmed/sedjem"  # [updates] repo and api in app/config.toml; the tests point api at a stand-in
 API = "https://api.github.com"
@@ -453,8 +454,9 @@ def spawn(cmd, **kw):
 
 def restart_command():
     """The command line that started this process, to start it again: the same interpreter and options, and
-    -m app or -m app.desktop with the arguments it was given."""
-    return [sys.executable, *sys.orig_argv[1:]]
+    -m app or -m app.desktop with the arguments it was given, but --hidden (a start at sign-in, app/startup.py):
+    after an update the window opens, so the user sees that Sedjem is back."""
+    return [sys.executable, *(a for a in sys.orig_argv[1:] if a != HIDDEN)]
 
 
 def port_free(port):

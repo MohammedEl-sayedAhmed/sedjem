@@ -48,17 +48,126 @@ browser window is drawn through XWayland; otherwise the taskbar would show the b
 Windows the built `Sedjem.exe` carries the icon, and from source the window takes it from
 `desktop/sedjem.ico`.
 
-Closing the window quits the app, and so does *Quit Sedjem* in *Settings*. `--browser` skips the native window,
-`--server` (or `--no-window`) runs only the server, and `--port N` picks the port (by default a new
-free one at each start). The Windows installer also adds a *Sedjem (browser window)* shortcut, which
-starts it with `--browser`. `Sedjem --mcp` opens nothing: it is the command an assistant such as
-Claude Desktop runs to read the transcriptions over MCP, answering on standard input and output
-([assistants](11-assistants.md)).
+Closing the window leaves Sedjem running in the tray ([the tray](#the-tray)); *Quit Sedjem* in *Settings* and *Quit*
+in the tray's menu quit it. `--browser` skips the native window, `--server` (or `--no-window`) runs only the
+server, with no tray, and `--port N` picks the port (by default a new free one at each start). `--hidden` starts
+Sedjem in the tray without a window, which is what the start at sign-in runs. `--quit` starts nothing: it asks the
+Sedjem that is running to quit, as *Quit Sedjem* does, waits until it has stopped, and ends with status 0, or with 1
+when Sedjem still answers after a minute; with none running it ends at once with 0. The Windows installer also adds
+a *Sedjem (browser window)* shortcut, which starts it with `--browser`. `Sedjem --mcp` opens nothing: it is the
+command an assistant such as Claude Desktop runs to read the transcriptions over MCP, answering on standard input
+and output ([assistants](11-assistants.md)).
 
 On Linux the native window needs Python bindings for one of the two engines. On KDE the simplest
 is Qt: `pip install "pywebview[qt]"` (about 150 MB). On GNOME it is GTK WebKit, which needs the
 system package `gir1.2-webkit2-4.1` and PyGObject in the virtual environment. Without either, the
 app-mode browser window is used, which works just as well apart from the native dialogs.
+
+## The tray
+
+The desktop app keeps running after its window is closed, with an icon in the tray, so that long transcriptions go
+on, and assistants and your other computers still reach it
+([#155](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/155)). Every desktop start gets the icon, with any of
+the windows above, `--browser` included; `--server` and `python -m app` get none. The three switches are in
+*Settings → Desktop* ([the Desktop tab](09-app.md#the-desktop-tab)).
+
+| | Windows | Linux |
+|---|---|---|
+| Where the icon is | beside the clock, at first under the `^` arrow; Windows lets you drag it out | the top bar on GNOME, the system tray on KDE Plasma |
+| A click | opens the window | on GNOME it opens the menu, and a double click opens the window; where the tray passes a single click on, as KDE Plasma does, that opens the window |
+| The menu | a right click: *Open Sedjem* and *Quit* | *Open Sedjem* and *Quit*, and above them, while transcriptions run or wait, a grey line that says how many |
+| The tooltip | Sedjem, and how many transcriptions run and how many wait | the same where the tray shows one; GNOME shows none |
+| How it is made | `NotifyIcon` through pythonnet, which the native window uses already (`app/tray_windows.py`) | the StatusNotifierItem protocol over D-Bus, through jeepney (`app/tray_linux.py`) |
+
+[AgDR 27](agdr/AgDR-0027-tray-icon-and-notifications-on-windows-and-linux.md) says why these two.
+
+Closing the window hides it, and Sedjem leaves the taskbar. The first time, a notice says that Sedjem is still
+running, where its icon is and how to quit. A click on the icon, *Open Sedjem*, a click on a notification or
+starting Sedjem again brings the window back as it was. With *Keep running when the window is closed* off, closing
+the window quits Sedjem, as it did before. When Windows shuts down or signs you out, Sedjem closes without holding
+it up.
+
+*Quit* in the tray's menu quits at once when nothing runs. While transcriptions run or wait, those for [other
+computers](15-remote-runs.md) too, it opens the window, which asks the same question as *Quit Sedjem* in
+*Settings*. Either way it is a proper exit, as every other way out is: a recording that is being read then
+starts again at the next start and doesn't count as a crash ([what the app does](09-app.md#what-it-does)).
+
+A browser window (2 above) works the same: closing it leaves Sedjem in the tray, and the icon opens a new one. A
+tab in the default browser (3), and a browser window that an already running browser took over, are windows that
+Sedjem can't see, so it can't learn that they were closed. They count as open until *Quit*, and no notification
+shows meanwhile.
+
+Sedjem can't bring any browser window to the front. So while one is open, perhaps behind other windows, a click on
+the icon or *Open Sedjem* opens one more; within 5 seconds of the last one it doesn't, so a double click opens one.
+Sedjem hides when the last of its windows closes, and *Quit* closes them all, except the default browser's tabs.
+
+### Without a tray
+
+A Linux desktop may show no tray icons: GNOME does only with the AppIndicator extension, which Ubuntu turns on.
+Sedjem asks the desktop whether a tray exists, at the start and whenever that changes. Without one, closing the
+window quits Sedjem, as before, so that nothing is left running out of sight, and the switches in *Settings →
+Desktop* say why they can't be turned; a start at sign-in that is on can still be turned off. A desktop that has
+only the older kind of tray (XEmbed) counts as having none.
+
+A start with `--hidden` waits up to 30 seconds for a tray, then opens the window. When the tray goes away while the
+window is hidden, Sedjem keeps running and the icon comes back with the tray; GNOME takes the tray away while the
+screen is locked. After two minutes without a tray, with the screen not locked, the window opens.
+
+### Notifications
+
+While the window is hidden, or was never opened after a start with `--hidden`, a transcription that finishes, fails
+or is cancelled gives a notification, unless *Show notifications* is off. A minimised window counts as open and
+gives none.
+
+- The title is the transcription's title, never its file's name or path. Below it: *Transcribed* with the length
+  and the number of speakers, *Failed* with a short reason, or *Cancelled*. A reason that has a path, an address
+  (of a website or a computer), a file's name or what could be a key in it is replaced with where the transcription
+  stopped, since a notification can show on the lock screen.
+- A course gives one notification, about two seconds after its last lecture ended, with how many lectures were
+  transcribed, failed and were cancelled. A lecture that was tried again counts once, as it ended last.
+- A recording that Sedjem gave up at its start, because Sedjem had closed twice while it read it
+  ([what the app does](09-app.md#what-it-does)), gives one too when Sedjem started hidden.
+- A transcription run here for another computer gives one too. One that an assistant started gives none: the
+  assistant follows it.
+- A click opens that transcription, or a course's first lecture. On Windows the click works only while the
+  notification's banner shows; from the notification centre later it does nothing.
+
+### Start at sign-in
+
+*Start Sedjem when you sign in* writes a start-up entry for your own account, which starts Sedjem with `--hidden`.
+Turning it off removes the entry.
+
+| | The entry | What it starts |
+|---|---|---|
+| Windows | the value `Sedjem` under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` | `"<folder>\Sedjem.exe" --hidden`, or `app.cmd --hidden` from source (a console window can flash for a moment then) |
+| Linux | `~/.config/autostart/sedjem.desktop` (`$XDG_CONFIG_HOME/autostart` when that is set) | the build with `--hidden`, or from source Python in the project folder with `-m app.desktop --hidden` |
+
+The command holds the full path, quoted, and nothing that Windows or the desktop would expand. Each desktop
+start with the switch on writes the entry again when it is missing or points elsewhere, so it follows a Sedjem
+folder that moved. On Windows the command must be shorter than 260 characters, and Sedjem says so when the
+folder's path is too long. Task Manager's *Startup apps* lists the entry and can turn it off, and the switch in
+Sedjem then still says on. A Linux desktop's own start-up settings can turn it off the same way (`Hidden=true`
+or `X-GNOME-Autostart-enabled=false` in the file), and Sedjem leaves such an entry alone; turning the switch in
+Sedjem off and on again writes a working one. Sedjem already running when the entry starts it changes nothing:
+the second start ends at once.
+
+### What was checked, and what not yet
+
+The tests run the Linux tray, its menu and its notifications against stand-ins on a D-Bus daemon of their own, and
+the desktop app itself on it: started hidden, opened from the tray's menu, and stopped in each of its ways while a
+recording is read. On the workflows' Windows runner the tests make the real icon and run its menu by code, and the
+installer test covers `--quit` and the uninstaller.
+
+On 23 December 2026 the app ran from source in a GNOME Shell 50.1 of its own, without a screen, with Ubuntu's
+AppIndicator extension, a mouse driven by code and Brave as the window. The icon and its menu, a single and a double
+click, the window hidden and brought back, the first notice, the notifications with their click (also later, from
+GNOME's list), *Quit* with its question, the start-up entry, the desktop without the extension, the icon's return
+after the state GNOME has while the screen is locked, and an update's restart all worked.
+
+What nobody has checked yet: everything on Windows 11 (how the icon looks, a click with a real mouse, the
+notifications and their click, signing out and in with the switch on, *Startup apps*, and a shut-down while Sedjem is
+hidden); on GNOME, a real sign-out and sign-in, a real lock of the screen and a shut-down; the packaged Linux build;
+and KDE Plasma, which was not run at all.
 
 ## Where things are kept
 
@@ -75,10 +184,15 @@ app-mode browser window is used, which works just as well apart from the native 
 
 - Windows: in *Settings → Apps → Installed apps* (*Apps & features* on Windows 10), choose *Uninstall* beside
   Sedjem, or right-click Sedjem in the Start menu and choose *Uninstall*.
-  `winget uninstall MohammedElsayedAhmed.Sedjem` does the same. This removes the program and its shortcuts. The data
-  folder, `%LOCALAPPDATA%\Sedjem`, stays with the transcriptions, keys and models; delete it to remove them too.
-- Linux build: delete the unpacked `Sedjem` folder and `~/.local/share/applications/sedjem.desktop`, the menu entry
-  that Sedjem keeps. The data folder, `~/.local/share/sedjem`, stays until it is deleted.
+  `winget uninstall MohammedElsayedAhmed.Sedjem` does the same. This removes the program and its shortcuts. The
+  uninstaller first asks a Sedjem that is running to quit, also one in the tray with no window, and waits for it;
+  the transcriptions that run are stopped. It also removes the entry that starts this installation when you sign
+  in. The data folder, `%LOCALAPPDATA%\Sedjem`, stays with the transcriptions, keys and models; delete it to remove
+  them too.
+- Linux build: quit Sedjem from its tray icon, or with `Sedjem --quit`, then delete the unpacked `Sedjem` folder,
+  `~/.local/share/applications/sedjem.desktop`, the menu entry that Sedjem keeps, and
+  `~/.config/autostart/sedjem.desktop`, the start-up entry, when *Start Sedjem when you sign in* was on. The data
+  folder, `~/.local/share/sedjem`, stays until it is deleted.
 - From source: delete the project folder, which holds the data too
   ([disk space and cleanup](08-disk-and-cleanup.md)).
 
@@ -161,12 +275,16 @@ installs over the existing installation without asking anything, closes Sedjem i
 running, and starts the new version when it is done. It first removes the program files of the
 version it replaces (the `_internal` folder), so nothing of the old version is left beside the new
 one, and it never touches the data folder. A silent installation without `/UPDATE=1` still starts
-nothing. The Desktop build workflow tries this on Windows: it installs the new installer into a
+nothing. Every installation over an existing one first runs `Sedjem.exe --quit`, since Sedjem can be running in
+the tray with no window to close; a version from before the tray doesn't know the flag and ends at once.
+
+The Desktop build workflow tries this on Windows: it installs the new installer into a
 temporary folder, installs it again over itself in update mode, and checks that the old files are
-gone, the data folder is kept, Sedjem started from the installed folder and answers, and the
-uninstaller still removes the program. It then installs the newest release, starts it, and runs the new
-installer over it the way *Update now* does (setup starts in its update mode and Sedjem quits), and checks
-that the new version starts from the installed folder with the data kept.
+gone, the data folder is kept, and Sedjem started from the installed folder and answers. It checks that
+`Sedjem.exe --quit` stops a Sedjem that runs, and that the uninstaller, started while Sedjem runs with a start-up
+entry written, stops Sedjem and removes the program and the entry. It then installs the newest release, starts
+it, and runs the new installer over it the way *Update now* does (setup starts in its update mode and Sedjem
+quits), and checks that the new version starts from the installed folder with the data kept.
 
 The Nightly preview workflow ([`.github/workflows/preview.yml`](../.github/workflows/preview.yml))
 runs once a day. It takes the newest commit on main whose Tests workflow passed on Windows and Linux,
@@ -214,13 +332,16 @@ microsoft/winget-pkgs. The job runs only while the `WINGET_TOKEN` secret exists,
 ## Self-test
 
 `Sedjem --self-test [--window] [--models] [--report file.json]` checks an installation without
-touching your data. It starts the model process and has it import everything a local run needs,
+touching your data. It checks that the tray's library loads (pythonnet on Windows, jeepney on Linux), which a build
+must carry, that the icon's file is there, and reports whether this desktop has a tray; none is no failure. It
+starts the model process and has it import everything a local run needs,
 checks that the interface and API answer, then uploads a generated tone, converts it to 16 kHz FLAC
 and has it "transcribed" by a stand-in for the ElevenLabs API on 127.0.0.1. It also converts a
 generated MPEG-4 clip to the H.264 video the job page shows, which fails if the build's FFmpeg has no
 H.264 encoder. It starts the assistants' server (`Sedjem --mcp`) the way an assistant does, on a data
 folder with one transcription, and checks over pipes that it answers in both versions of the MCP
-protocol with nothing else on its output. With `--window`, a native window opens, loads the app and closes. With `--models`
+protocol with nothing else on its output. With `--window`, a native window opens, loads the app and closes, and
+where a tray exists its icon is made first and removed after. With `--models`
 (about 820 MB of downloads into a temporary folder), whisper-medium and the voiceprint model are fetched with the app's own downloader, and a
 public 11-second speech sample (JFK, from the openai/whisper repository) is transcribed with speaker
 labels. On the test laptop that gave *"and so my fellow americans, ask not what your country can do
@@ -258,8 +379,8 @@ app and closed, through Edge WebView2), and the installer (`Sedjem-0.1.0-setup.e
 first Windows run found one real bug: reading a job's status file while another thread replaced it
 failed on Windows, never on Linux. Such reads are now retried. The whole run took about 4 minutes.
 
-Not yet tested on Windows: the native open and save dialogs, and a long local transcription by
-hand.
+Not yet tested on Windows: the native open and save dialogs, a long local transcription by
+hand, and the tray by hand ([what was checked, and what not yet](#what-was-checked-and-what-not-yet)).
 
 ## Not done yet
 

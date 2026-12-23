@@ -1139,6 +1139,20 @@ class RestartTests(UpdatesCase):
             with mock.patch.object(sys, "orig_argv", argv):
                 self.assertEqual(updates.restart_command(), [sys.executable, *argv[1:]])
 
+    def test_a_start_at_sign_in_opens_its_window_after_an_update(self):
+        """The start-up entry starts Sedjem with --hidden (#155, app/startup.py). Started again by an update, it
+        opens its window, so the user sees that it is back."""
+        for argv, again in ((["/opt/Sedjem/Sedjem", "--hidden"], []),
+                            ([".venv/bin/python", "-m", "app.desktop", "--hidden"], ["-m", "app.desktop"]),
+                            (["pythonw.exe", "-m", "app.desktop", "--hidden", "--browser", "--port", "8799"],
+                             ["-m", "app.desktop", "--browser", "--port", "8799"]),
+                            (["python", "-m", "app.desktop", "--hidden-thing", "hidden"],
+                             ["-m", "app.desktop", "--hidden-thing", "hidden"])):
+            with self.subTest(argv=argv), mock.patch.object(sys, "orig_argv", argv):
+                self.assertEqual(updates.restart_command(), [sys.executable, *again])
+        from app import startup
+        self.assertEqual((updates.HIDDEN, startup.FLAG), ("--hidden", "--hidden"), "the flag the entry is written with")
+
     def test_restart_starts_it_and_quits(self):
         up = self.build("linux")
         with mock.patch.object(sys, "orig_argv", ["python", "-m", "app.desktop"]):

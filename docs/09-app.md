@@ -19,7 +19,7 @@ Local models that aren't on the computer yet can be downloaded from the app, fro
 or from *Settings → Models*. Downloads resume after a dropped connection and are checked against a
 pinned checksum.
 
-*Settings* has eight tabs. *Models* has the *Default model*, the one a new transcription starts with,
+*Settings* has nine tabs. *Models* has the *Default model*, the one a new transcription starts with,
 kept across restarts; the models on the computer, with their downloads and removal; and under *Speaker
 labels* the speaker models, with the choice of the one that labels the speakers
 ([speaker models](#speaker-models)). A default model that isn't ready yet, with no key or not downloaded,
@@ -28,7 +28,8 @@ Hugging Face*. *Hosted services* holds the API keys, *Speed* the graphics card, 
 processor threads, *Assistants* what assistants connected over MCP may see and do, how to connect them and
 what they asked ([assistants](11-assistants.md)), *Other computers* the pairing with another computer of yours that
 runs transcriptions for this one, and the switch that lets this one run them for others
-([running jobs on another computer](15-remote-runs.md)), *About* the version, the licence, the folder where
+([running jobs on another computer](15-remote-runs.md)), *Desktop* the desktop app's switches for the tray
+([the Desktop tab](#the-desktop-tab)), *About* the version, the licence, the folder where
 the app keeps its data and the switch for the anonymous usage counts ([usage counts](13-usage-counts.md)),
 and *Updates* the version that runs and what is newer ([updates](12-updates.md)).
 
@@ -39,6 +40,26 @@ its arrow, opens everything known about it: the Hugging Face repository and pinn
 come from, the file, the sizes, whether it runs on the graphics card on this computer, the project's
 measured results where there are any, and for a service its privacy terms, key and region. Values the
 app doesn't have are shown as not stated.
+
+## The Desktop tab
+
+*Settings → Desktop* has three switches for the desktop app, which keeps running in the tray:
+
+- *Start Sedjem when you sign in*, off at first. Sedjem starts in the tray, without a window, so assistants and
+  your other computers can reach it. Turning it on or off writes or removes the start-up entry at once; when that
+  fails, a message says why and the switch goes back. When the entry was removed outside Sedjem, a line under the
+  switch says so; turning the switch off and on again adds it back.
+- *Show notifications*, on at first: a notification when a transcription finishes, fails or is cancelled while
+  the window is closed. It shows the transcription's title, never its file.
+- *Keep running when the window is closed*, on at first. When it is off, closing the window quits Sedjem.
+
+On a desktop that shows no tray icons, such as GNOME without the AppIndicator extension, the switches can't be
+turned, and a line says how to get a tray. A start at sign-in that is on can still be turned off. In a browser,
+and with `--server`, the tab has only a line that says these settings are in the desktop app.
+
+*Quit* in the tray's menu while transcriptions run opens the window and asks the same question as *Quit Sedjem* in
+*Settings*, which says how many run and how many of them are for other computers. When more than one page is open,
+only one of them asks.
 
 ## What it does
 
@@ -949,6 +970,7 @@ Local jobs run one at a time. Hosted jobs have their own queue and don't wait fo
 | `app/drive.py` | Google Drive links: a file's link read and the file itself downloaded with yt-dlp's Drive extractor; a folder's audio and video files listed from Drive's embedded folder view, read with `html.parser`, in natural name order |
 | `app/courses.py` | the courses folder: each lecture's Markdown and SRT files, and `course.md` |
 | `app/desktop.py`, `app/selftest.py` | the desktop window and the installation check ([desktop app](10-desktop.md)) |
+| `app/background.py`, `app/tray_windows.py`, `app/tray_linux.py`, `app/startup.py` | the desktop app in the tray: what closing the window does and which notifications show, the icon with its menu and notifications on Windows and on Linux, and the start-up entry ([the tray](10-desktop.md#the-tray)) |
 | `app/updates.py` | checking GitHub for a newer version, *Update now* and the restart ([updates](12-updates.md)) |
 | `app/usage.py` | the anonymous usage counts and their sending to Aptabase ([usage counts](13-usage-counts.md)) |
 | `app/transcript.py` | lines from words, and the exports |
@@ -974,6 +996,9 @@ says only whether Sedjem answers.
 | `GET /api/prefs`, `PATCH /api/prefs` | the page's preferences (theme, the library's order, the video size, the YouTube form's choice to download or stream the video, the update notices), kept in `page.json` in the data folder; PATCH takes `{name: text, or null to forget it}` |
 | `GET /api/status` | models (ready, or what's missing), defaults, power profile, free space, and in `usage` the state of the usage counts ([usage counts](13-usage-counts.md)) |
 | `POST /api/settings` with `{"usage_counts": …}` | the usage counts on (`true`) or off (`false`) |
+| `POST /api/settings` with `{"start_at_sign_in": …}`, `{"notifications": …}` or `{"close_to_tray": …}` | the switches of *Settings → Desktop*, each `true` or `false`; start at sign-in writes or removes the start-up entry before the answer, and when that fails the answer is 500 with the reason and the setting stays as it was. `GET /api/status` gives in `background` whether a tray and the start-up entry exist now, or `null` in a browser and with `--server` |
+| `POST /api/show` with `{}` or `{"job": id}` | the desktop app shows its window, also one hidden in the tray, at that transcription when one of the library's ids is given (any other id is refused). The answer's `shown` says whether a window is in front now: `false` in a browser, with `--server`, and for a browser tab, which Sedjem can't see. A second start of Sedjem asks this of the copy that runs ([the tray](10-desktop.md#the-tray)) |
+| `POST /api/quit/question`, `POST /api/quit` | the question of the tray's *Quit*: `GET /api/jobs` says in `quit_question` that one waits, and in `served` how many jobs for other computers run or wait here; `{"ask": true}` goes to the first page that takes it, which asks and then quits |
 | `POST /api/settings` with `{"default_model": …}` | the model a new transcription starts with, as in *Settings → Models*: one of the `id`s that `GET /api/status` lists under `models`, or `null` for `[defaults] model`. `GET /api/status` gives the one in use as `defaults.model`, and a job that names no model gets it |
 | `POST /api/settings` with `{"speaker_model": …}` | the speaker model chosen in *Settings → Models*, one of the `id`s that `GET /api/status` lists under `speaker_models` with their downloads, the one chosen and the one used |
 | `POST /api/jobs?model=&speakers=&language=&prompt=&title=&name=&modified=&confirm_upload=` | the body is the file; `modified` is the file's modified time in milliseconds, kept as the recording's date when its tags have none |

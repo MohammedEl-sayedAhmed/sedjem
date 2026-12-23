@@ -113,6 +113,9 @@ jobs:
           SEDJEM_UI_REQUIRED: "1"
           # a failed browser test leaves its Playwright trace and a screenshot here (tests/ui_support.py)
           SEDJEM_UI_TRACES: ui-failures
+          # the Linux tray's tests (tests/test_tray_linux.py) run on a D-Bus daemon of their own, which the Linux
+          # runner has, with jeepney from the lock; fail rather than skip without them. Windows has neither
+          SEDJEM_DBUS_REQUIRED: ${{ runner.os == 'Linux' && '1' || '0' }}
 
       - name: Upload the failed browser tests' traces and screenshots
         if: failure()
