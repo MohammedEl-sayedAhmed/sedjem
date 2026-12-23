@@ -1,6 +1,7 @@
 """Sedjem's MCP server: assistants such as Claude Desktop, Claude Code, Cursor and VS Code read and search the
 transcriptions over the Model Context Protocol, on stdin and stdout, and, when the user allows it, start, follow and
-cancel transcriptions in the app.
+cancel transcriptions in the app. The running app can also answer over HTTP on this computer (app/mcp_http.py), with
+the same Server class, so with the same tools, rules and log.
 
 The assistant starts it: `python -P -m app.mcp` with the project folder on PYTHONPATH, or `Sedjem --mcp` in the
 desktop build (the commands Settings → Assistants shows, from app/assistants.py). It reads the data folder
@@ -1799,13 +1800,19 @@ def good_id(rid):
 
 class Server:
     """The answers to one assistant's messages. handle() takes a message (a dict, or a list for a batch) and
-    returns the reply, or None when there is none to send; it doesn't raise."""
+    returns the reply, or None when there is none to send; it doesn't raise.
 
-    def __init__(self, cfg=None):
+    Over stdio one Server answers a whole connection. Over HTTP each request gets one of its own (app/mcp_http.py):
+    version and client are then what an earlier initialize agreed, handshake the versions that have HTTP, and store
+    the app's own, whose lock its other threads take too."""
+
+    def __init__(self, cfg=None, version=None, client="", handshake=LEGACY, store=None):
         self.cfg = cfg or Config()
-        self.store = Store(self.cfg.storage)
-        self.version = None    # the version agreed in initialize (the earlier protocols)
-        self.client = ""  # the client that sent it
+        self.store = store or Store(self.cfg.storage)
+        self.handshake = handshake  # the versions that initialize can agree on, oldest first
+        self.supported = [v for v in SUPPORTED if v in MODERN or v in handshake]
+        self.version = version    # the version agreed in initialize (the earlier protocols)
+        self.client = client  # the client that sent it
 
     def handle_line(self, line):
         """One line from the client (bytes) → the line to answer with (bytes, without the newline) or None."""
@@ -1870,7 +1877,7 @@ class Server:
         asked = params.get("protocolVersion")
         if not isinstance(asked, str):
             raise RpcError(INVALID_PARAMS, "Invalid params: protocolVersion must be a string")
-        self.version = asked if asked in LEGACY else LEGACY[-1]
+        self.version = asked if asked in self.handshake else self.handshake[-1]
         self.client = client_name(params.get("clientInfo"))
         return {"protocolVersion": self.version, "capabilities": CAPABILITIES,
                 "serverInfo": {"name": "sedjem", "title": "Sedjem", "version": __version__},
@@ -1888,14 +1895,14 @@ class Server:
             raise RpcError(INVALID_PARAMS, f"Invalid params: {CAPABILITIES_KEY} must be an object")
         if version not in MODERN:
             raise RpcError(UNSUPPORTED_VERSION, "Unsupported protocol version",
-                           {"supported": SUPPORTED, "requested": version})
+                           {"supported": self.supported, "requested": version})
         return client_name(meta.get(CLIENT_KEY))
 
     def serve(self, method, params, client, modern):
         if method == "ping":
             return {}
         if method == "server/discover" and modern:
-            return {"supportedVersions": SUPPORTED, "capabilities": CAPABILITIES,
+            return {"supportedVersions": self.supported, "capabilities": CAPABILITIES,
                     "instructions": instructions(self.cfg.settings())}
         if method == "tools/list":
             return {"tools": [{k: v for k, v in t.items() if k not in SERVER_ONLY}
