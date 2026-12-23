@@ -36,7 +36,7 @@ from . import video
 from . import youtube
 from . import transcript as T
 from . import history
-from .config import FALLBACK_SPEAKER_MODEL, FROZEN, _read_json, power_profile, set_power_profile
+from .config import FALLBACK_SPEAKER_MODEL, FROZEN, ROOT, _read_json, power_profile, set_power_profile
 from .downloads import Downloads
 from .jobs import ACTIVE, Joined, Runner, Store, probe_seconds
 
@@ -251,10 +251,12 @@ class App:
                 and self.downloads.status("cuda")["installed"]:
             self.probe_gpu()  # the NVIDIA libraries were just downloaded: check them again
         settings = self.cfg.settings()
+        notices = ROOT / "THIRD-PARTY-NOTICES"  # the licences of what a desktop build bundles (desktop/notices.py)
         return {
             # a desktop build's stamp names its version (a nightly preview is newer than app.__version__)
             "app": "sedjem", "version": self.updates.running()["version"],
             "desktop": self.desktop, "frozen": FROZEN, "home": str(self.cfg.home),
+            "notices": str(notices) if notices.is_file() else None,
             "models": [self.model_info(m, jobs) for m in self.cfg.models.values()],
             "catalog": hub.catalog(self.cfg),  # recommended models (app/catalog.toml)
             "voiceprints": self.downloads.status("voiceprints") if "voiceprints" in items else None,  # TitaNet-small's

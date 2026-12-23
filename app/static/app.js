@@ -2455,7 +2455,8 @@ function aboutPanel() {
         </div>
         ${usageRow()}
       </div>
-      <p class="hint">Models are kept in <code class="mono">${esc(st.home)}/models</code>. The transcripts of YouTube videos and playlists are saved as files in <code class="mono">${esc(st.youtube?.courses || "")}</code>. The port, defaults and model list are set in <code class="mono">app/config.toml</code>; your own changes can go in <code class="mono">${esc(st.storage.dir)}/config.toml</code>.</p>`;
+      <p class="hint">Models are kept in <code class="mono">${esc(st.home)}/models</code>. The transcripts of YouTube videos and playlists are saved as files in <code class="mono">${esc(st.youtube?.courses || "")}</code>. The port, defaults and model list are set in <code class="mono">app/config.toml</code>; your own changes can go in <code class="mono">${esc(st.storage.dir)}/config.toml</code>.</p>
+      ${st.notices ? `<p class="hint" id="notices">The licences of the other projects in this copy of Sedjem are in <code class="mono">${esc(st.notices)}</code>.</p>` : ""}`;
 }
 
 function bindSettings(focus) {

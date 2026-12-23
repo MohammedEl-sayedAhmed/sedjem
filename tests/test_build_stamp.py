@@ -96,13 +96,17 @@ class Bundle(unittest.TestCase):
 
             pyinstaller = types.ModuleType("PyInstaller")
             pyinstaller.__main__ = types.SimpleNamespace(run=run)
+            notices = types.ModuleType("notices")  # desktop/notices.py, with its own tests in test_notices.py
+            notices.write = mock.Mock(return_value=(root / "THIRD-PARTY-NOTICES", 3))
             with mock.patch.object(build, "ROOT", root), mock.patch.object(build, "STAMP", stamp_file), \
                     mock.patch.object(build, "git", fake_git), mock.patch.object(sys, "argv", ["build.py"]), \
-                    mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__}), \
+                    mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__,
+                                                  "notices": notices}), \
                     mock.patch.dict(build.os.environ, {"SEDJEM_VERSION": "0.2.1-preview.20261021", "SEDJEM_CHANNEL": "preview"}), \
                     mock.patch("builtins.print"):
                 build.main()
             self.assertFalse(stamp_file.exists(), "a source checkout never keeps a stamp")
+            notices.write.assert_called_once_with(root / "build" / "Sedjem", root / "dist" / "Sedjem" / "_internal", root)
         opts = seen["opts"]
         self.assertIn(f"{stamp_file}{build.os.pathsep}app", [opts[i + 1] for i, o in enumerate(opts) if o == "--add-data"])
         self.assertEqual(seen["stamp"]["version"], "0.2.1-preview.20261021")
@@ -116,7 +120,8 @@ class Bundle(unittest.TestCase):
             pyinstaller.__main__ = types.SimpleNamespace(run=lambda opts: None)  # builds nothing
             with mock.patch.object(build, "ROOT", root), mock.patch.object(build, "STAMP", root / "app" / "_build.json"), \
                     mock.patch.object(build, "git", fake_git), mock.patch.object(sys, "argv", ["build.py"]), \
-                    mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__}), \
+                    mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__,
+                                                  "notices": types.ModuleType("notices")}), \
                     mock.patch.dict(build.os.environ, {"SEDJEM_VERSION": "0.3.0", "SEDJEM_CHANNEL": ""}):
                 with self.assertRaises(SystemExit) as stop:
                     build.main()

@@ -345,6 +345,7 @@ jobs:
           "1. A silent installation into $dir"
           Invoke-Setup $setup @("/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`"")
           if (-not (Test-Path $exe)) { throw "no Sedjem.exe after the installation" }
+          if (-not (Test-Path (Join-Path $dir "_internal\THIRD-PARTY-NOTICES"))) { throw "no THIRD-PARTY-NOTICES after the installation" }
           Start-Sleep -Seconds 3
           if (@(Get-Installed).Count -gt 0) { throw "a silent installation without /UPDATE=1 started Sedjem" }
           Assert-Untouched "a silent installation"

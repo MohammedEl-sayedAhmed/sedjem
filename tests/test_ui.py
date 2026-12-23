@@ -169,6 +169,16 @@ class SettingsDialog(UiTestCase):
         self.assertIn("https://github.com/MohammedEl-sayedAhmed/sedjem/discussions", links)
         self.assertIn("Watch → Custom → Releases", about.locator(".follow").inner_text())
 
+    def test_about_says_where_the_licences_of_what_is_bundled_are(self):
+        self.open()
+        self.open_settings("about")
+        self.assertEqual(self.page.locator("#notices").count(), 0, "a copy run from source bundles nothing")
+        self.page.keyboard.press("Escape")
+        self.page.evaluate("() => { S.status.notices = '/opt/Sedjem/_internal/THIRD-PARTY-NOTICES'; }")
+        self.open_settings("about")
+        self.assertEqual(self.page.locator("#notices").inner_text(), "The licences of the other projects in this copy of "
+                         "Sedjem are in /opt/Sedjem/_internal/THIRD-PARTY-NOTICES.")
+
     def test_one_tab_at_a_time_and_the_keyboard_moves_between_them(self):
         self.open()
         self.open_settings()

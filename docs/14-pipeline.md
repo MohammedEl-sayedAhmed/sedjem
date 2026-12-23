@@ -265,6 +265,10 @@ python .github/scripts/locks.py --upgrade-package urllib3           # one packag
 python .github/scripts/locks.py --upgrade                           # every package
 ```
 
+A new version of a package that has native libraries of other projects, or whose wheel has no licence file, also
+fails `tests/test_notices.py` until its entry in `desktop/licences/bundled.toml` has been looked at again
+([Third-party notices](10-desktop.md#third-party-notices)).
+
 The last line of each lock's header holds the SHA-256 of what it was made from and of the lock itself. The quick
 checks compare it (`python .github/scripts/locks.py check`), so a requirement changed without its locks, or a lock
 changed by hand, fails within a minute, with the command to run.
