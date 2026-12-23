@@ -325,7 +325,7 @@ class Tray:
             host = self._call(j.new_method_call(bus_props, "Get", "ss", (WATCHER, "IsStatusNotifierHostRegistered")))
             hosted = host.header.message_type == j.MessageType.method_return and bool(host.body[0][1])
             self._set_present(self._registered and hosted)
-        except (OSError, TimeoutError) as e:
+        except Exception as e:  # no answer, or one of another shape: no tray, and this thread goes on
             warn(f"the tray did not answer ({type(e).__name__})")
             self._registered = False
             self._set_present(False)
@@ -364,7 +364,7 @@ class Tray:
             return self._error(msg, "org.freedesktop.DBus.Error.UnknownProperty")
         if path == ITEM_PATH and iface in (ITEM_IF, None):
             if member == "ProvideXdgActivationToken":
-                self.activation_token = msg.body[0]
+                self._token(msg.body[0])
             self._reply(msg)
             if member == "Activate":  # KDE: a click; GNOME: a double click
                 self._callback(self._on_open)
@@ -428,7 +428,11 @@ class Tray:
                 if note is not None and note[1] == sender:
                     del self._notes[body[0]]
         elif iface == NOTIFY_IF and member == "ActivationToken":
-            self.activation_token = body[1]
+            self._token(body[1])
+
+    def _token(self, token):
+        if isinstance(token, str):  # any program on the bus can send one, of any type
+            self.activation_token = token
 
     def _notify_reply(self, msg, ok):
         j = sys.modules["jeepney"]

@@ -2455,10 +2455,12 @@ function desktopPanel() {
   const entry = bg.tray && set.start_at_sign_in !== bg.start_at_sign_in
     ? (set.start_at_sign_in ? "The start-up entry is missing, so Sedjem won't start when you sign in. Turn this off and on again to add it back."
       : "A start-up entry is still there, so Sedjem can start when you sign in. Turn this on and off again to remove it.") : "";
-  const rows = DESKTOP_ROWS.map(([key, title, hint]) => `<label class="set-row${bg.tray ? "" : " off"}">
+  // without a tray the switches do nothing, but a start at sign-in that is on can still be turned off
+  const off = (key) => !bg.tray && !(key === "start_at_sign_in" && set[key]);
+  const rows = DESKTOP_ROWS.map(([key, title, hint]) => `<label class="set-row${off(key) ? " off" : ""}">
         <div class="set-text"><b>${esc(title)}</b><span class="hint">${esc(hint)}</span>${key === "start_at_sign_in" && entry
           ? `<span class="hint desk-entry" id="desktopEntry">${esc(entry)}</span>` : ""}</div>
-        <input type="checkbox" class="switch" id="desk-${key}" data-setting="${key}" ${set[key] ? "checked" : ""}${bg.tray ? "" : " disabled"}>
+        <input type="checkbox" class="switch" id="desk-${key}" data-setting="${key}" ${set[key] ? "checked" : ""}${off(key) ? " disabled" : ""}>
       </label>`).join("");
   return `<h3>Desktop</h3>
       <p class="hint ai-intro" id="desktopNote">${esc(intro)}</p>
@@ -2744,8 +2746,11 @@ $("#quitBtn").onclick = () => { askQuit(); };
 
 // Settings → Quit, and Quit in the tray's menu while transcriptions run (#155): the same question, then quit
 async function askQuit() {
-  const active = S.jobs.filter((j) => ACTIVE.has(j.status)).length;
-  if (!confirm(active ? `${active} transcription${active > 1 ? "s are" : " is"} still running and will be stopped. Quit Sedjem?` : "Quit Sedjem? You can start it again with ./app.sh.")) return;
+  // the jobs run here for other computers too: they aren't in the list, and quitting stops them as well
+  const own = S.jobs.filter((j) => ACTIVE.has(j.status)).length, served = S.served || 0, active = own + served;
+  const theirs = served > 1 ? "for other computers" : "for another computer";
+  const what = `${active} transcription${active > 1 ? "s" : ""}${served && !own ? ` ${theirs}` : ""}`;
+  if (!confirm(active ? `${what} ${active > 1 ? "are" : "is"} still running and will be stopped${served && own ? `, ${served} of them ${theirs}` : ""}. Quit Sedjem?` : "Quit Sedjem? You can start it again with ./app.sh.")) return;
   try { await api.post("/api/quit"); } catch (e) { /* the server is going away */ }
   document.body.innerHTML = `<div class="welcome" style="padding-top:20vh"><h1>Sedjem has stopped</h1><p>Start it again with <code>./app.sh</code> in the project folder.</p></div>`;
 }
@@ -2868,6 +2873,7 @@ async function refreshJobs() {
   try {
     const r = await api.get("/api/jobs");
     S.jobs = r.jobs;
+    S.served = r.served;
     renderSidebar();
     renderTop();
     if (r.quit_question) setTimeout(takeQuitQuestion);  // after the page is drawn: at load, it can wait already
@@ -2877,7 +2883,7 @@ async function refreshJobs() {
 let jobsTimer = null;
 function scheduleJobs() {
   clearTimeout(jobsTimer);
-  const busy = S.jobs.some((j) => ACTIVE.has(j.status));
+  const busy = S.served || S.jobs.some((j) => ACTIVE.has(j.status));
   jobsTimer = setTimeout(async () => { await refreshJobs(); scheduleJobs(); }, busy ? 2000 : 10000);
 }
 

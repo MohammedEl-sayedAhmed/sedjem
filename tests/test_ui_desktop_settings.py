@@ -55,12 +55,16 @@ class DesktopCase(UiTestCase):
         return self.app.startup
 
     def open_desktop_tab(self):
-        """Settings, then the Desktop tab with the keyboard: from About, one step back."""
+        """Settings, then the Desktop tab with the keyboard: from About, one step back. Opening the tab reads the
+        status again and draws the panel a second time, which could come between a key's press and its release."""
         self.open()
         self.open_settings("about")
         self.page.focus("#settings #tab-about")
+        self.page.evaluate("""() => { const load = loadDesktop;
+            loadDesktop = async () => { await load(); window.desktopDrawn = true; }; }""")
         self.page.keyboard.press("ArrowUp")
         self.page.wait_for_selector("#settings #tab-desktop[aria-selected='true']")
+        self.page.wait_for_function("() => window.desktopDrawn")
         self.assertTrue(self.page.eval_on_selector("#tab-desktop", "t => t === document.activeElement"))
 
     def switch(self, key):
@@ -104,9 +108,20 @@ class Tab(DesktopCase):
         for key in KEYS:
             with self.subTest(key=key):
                 self.assertTrue(self.switch(key).is_disabled())
+        self.assertEqual(self.page.locator("#set-panel .set-row.off").count(), 3)
         self.page.click("#settings label:has(#desk-notifications)", force=True)  # a click on the row changes nothing
         self.assertTrue(self.switch("notifications").is_checked())
         self.assertIs(self.app.cfg.setting("notifications"), True)
+
+    def test_without_a_tray_a_start_at_sign_in_that_is_on_can_be_turned_off(self):
+        entry = self.desktop(tray=False, entry=Entry(True))
+        self.app.cfg.save_settings(start_at_sign_in=True)
+        self.open_desktop_tab()
+        self.assertEqual([self.switch(key).is_enabled() for key in KEYS], [True, False, False])
+        self.page.click("#settings label:has(#desk-start_at_sign_in) b")
+        self.page.wait_for_function("() => document.querySelector('#desk-start_at_sign_in').disabled")
+        self.assertFalse(self.switch("start_at_sign_in").is_checked())
+        self.assertEqual((entry.calls, self.app.cfg.setting("start_at_sign_in")), ([False], False))
 
     def test_the_missing_entry_is_told(self):
         """The user removed the start-up entry by hand: the switch still shows the choice, and a line says so."""
@@ -192,6 +207,34 @@ class QuitQuestion(DesktopCase):
             d.accept() if accept else d.dismiss()
         page.on("dialog", answer)
         return seen
+
+    def test_jobs_for_other_computers_are_named(self):
+        """They aren't in the page's list, and quitting stops them as well."""
+        self.desktop()
+        seen = self.watch(self.page, accept=False)
+
+        def served(n):
+            job = {"id": f"20260926-22000{n}-a1b2", "title": "From laptop", "status": "running", "kind": "local",
+                   "created": "2026-09-26T22:00:00+00:00", "served": {"client": "c1", "name": "laptop"}}
+            self.app.served.create(job)
+            self.addCleanup(self.app.served.delete, job["id"])
+
+        def asked():
+            seen.clear()
+            self.open()
+            self.app.ask_quit()  # as the tray's Quit
+            for _ in range(60):  # with a job for another computer, the page reads the list every 2 s too
+                if seen:
+                    return seen[0]
+                self.page.wait_for_timeout(100)
+        served(1)
+        self.assertEqual(asked(), "1 transcription for another computer is still running and will be stopped. Quit Sedjem?")
+        served(2)
+        self.assertEqual(asked(), "2 transcriptions for other computers are still running and will be stopped. Quit Sedjem?")
+        self.running(self.page)
+        self.assertEqual(asked(), "3 transcriptions are still running and will be stopped, 2 of them for other computers. "
+                                  "Quit Sedjem?")
+        self.assertEqual(self.quits, [])
 
     def test_one_page_of_two_asks_and_quits_on_yes(self):
         self.desktop()

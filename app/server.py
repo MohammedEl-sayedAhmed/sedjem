@@ -710,6 +710,7 @@ class Handler(BaseHTTPRequestHandler):
     def list_jobs(self, _params):
         """{"jobs": [...]}, newest first, each with its recording's group, whether it is the main transcript, and
         changed: when its latest version was saved (history/index.json), else when it finished or was added. With
+        "served": how many jobs for other computers run or wait here, which the page's question to quit names.
         "quit_question": whether the tray's Quit waits for the page to ask its question (App.ask_quit)."""
         store = self.app.store
         jobs = store.list()
@@ -718,7 +719,9 @@ class Handler(BaseHTTPRequestHandler):
         mains = compare.mains(jobs, groups)  # one main transcript per recording, at most
         self.json({"jobs": [{**summary(j), "group": groups[j["id"]], "main": mains.get(groups[j["id"]]) == j["id"],
                              "changed": history.latest_time(store, j["id"]) or j.get("finished") or j.get("created")}
-                            for j in jobs], "quit_question": self.app.quit_question()})
+                            for j in jobs],
+                   "served": sum(j["status"] in ACTIVE for j in self.app.served.list()),
+                   "quit_question": self.app.quit_question()})
 
     def assistant(self, p, switch=None):
         """For a request that an assistant made through the MCP server (app/mcp.py), which carries "assistant", its

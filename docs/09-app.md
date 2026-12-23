@@ -54,11 +54,12 @@ app doesn't have are shown as not stated.
 - *Keep running when the window is closed*, on at first. When it is off, closing the window quits Sedjem.
 
 On a desktop that shows no tray icons, such as GNOME without the AppIndicator extension, the switches can't be
-turned, and a line says how to get a tray. In a browser, and with `--server`, the tab has only a line that says
-these settings are in the desktop app.
+turned, and a line says how to get a tray. A start at sign-in that is on can still be turned off. In a browser,
+and with `--server`, the tab has only a line that says these settings are in the desktop app.
 
 *Quit* in the tray's menu while transcriptions run opens the window and asks the same question as *Quit Sedjem* in
-*Settings*. When more than one page is open, only one of them asks.
+*Settings*, which says how many run and how many of them are for other computers. When more than one page is open,
+only one of them asks.
 
 ## What it does
 
@@ -997,7 +998,7 @@ says only whether Sedjem answers.
 | `POST /api/settings` with `{"usage_counts": …}` | the usage counts on (`true`) or off (`false`) |
 | `POST /api/settings` with `{"start_at_sign_in": …}`, `{"notifications": …}` or `{"close_to_tray": …}` | the switches of *Settings → Desktop*, each `true` or `false`; start at sign-in writes or removes the start-up entry before the answer, and when that fails the answer is 500 with the reason and the setting stays as it was. `GET /api/status` gives in `background` whether a tray and the start-up entry exist now, or `null` in a browser and with `--server` |
 | `POST /api/show` with `{}` or `{"job": id}` | the desktop app shows its window, also one hidden in the tray, at that transcription when one of the library's ids is given (any other id is refused). The answer's `shown` says whether a window is in front now: `false` in a browser, with `--server`, and for a browser tab, which Sedjem can't see. A second start of Sedjem asks this of the copy that runs ([the tray](10-desktop.md#the-tray)) |
-| `POST /api/quit/question`, `POST /api/quit` | the question of the tray's *Quit*: `GET /api/jobs` says in `quit_question` that one waits; `{"ask": true}` goes to the first page that takes it, which asks and then quits |
+| `POST /api/quit/question`, `POST /api/quit` | the question of the tray's *Quit*: `GET /api/jobs` says in `quit_question` that one waits, and in `served` how many jobs for other computers run or wait here; `{"ask": true}` goes to the first page that takes it, which asks and then quits |
 | `POST /api/settings` with `{"default_model": …}` | the model a new transcription starts with, as in *Settings → Models*: one of the `id`s that `GET /api/status` lists under `models`, or `null` for `[defaults] model`. `GET /api/status` gives the one in use as `defaults.model`, and a job that names no model gets it |
 | `POST /api/settings` with `{"speaker_model": …}` | the speaker model chosen in *Settings → Models*, one of the `id`s that `GET /api/status` lists under `speaker_models` with their downloads, the one chosen and the one used |
 | `POST /api/jobs?model=&speakers=&language=&prompt=&title=&name=&modified=&confirm_upload=` | the body is the file; `modified` is the file's modified time in milliseconds, kept as the recording's date when its tags have none |

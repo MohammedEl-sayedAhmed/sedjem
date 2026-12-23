@@ -12,6 +12,7 @@ import io
 import json
 import os
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -318,6 +319,21 @@ class Entry:
         self.repairs += 1
 
 
+def stand_in(case, *options, joined=True):
+    """A process with these options on its command line, joined with spaces as a running Chromium has them, or apart.
+    It waits until the test ends it."""
+    name = ["chrome", "--app=about:blank", *options]
+    proc = subprocess.Popen([" ".join(name), "-c", "read x"] if joined else ["chrome", "-c", "read x", *name[1:]],
+                            executable="/bin/sh", stdin=subprocess.PIPE)
+
+    def end():
+        proc.kill()
+        proc.wait()
+        proc.stdin.close()
+    case.addCleanup(end)
+    return proc
+
+
 class WindowCase(unittest.TestCase):
     windows = False  # the tests run the same on both systems: the system is what each test says
 
@@ -529,6 +545,7 @@ class BrowserWindow(WindowCase):
         self.tray.activation_token = "token-1"
         self.assertIs(self.tray.calls["click"](JOB), True)
         self.assertEqual((len(self.browsers), self.browsers[1].token), (2, "token-1"))
+        self.assertIsNone(self.tray.activation_token, "used once")
         self.assertIn(f'name="job" value="{JOB}"', self.login())
         self.assertEqual(self.controller.state, background.SHOWN)
 
@@ -624,18 +641,36 @@ class BrowserWindow(WindowCase):
         self.assertTrue(self.browsers[0].terminated)
         self.assertEqual(self.controller.state, background.SHOWN, "its end is no close by the user")
 
-    @unittest.skipIf(os.name == "nt", "Windows has another kind of lock")
-    def test_quit_ends_a_browser_that_a_script_started(self):
-        """As Brave's: ending the script alone would leave the window open, for the next start to run into."""
-        real = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
-        self.addCleanup(lambda: (real.kill(), real.wait()))
+    def quit_with_a_lock(self, host, *options):
+        """Quit while the browser's lock names a process that runs with these options; that process."""
+        real = stand_in(self, *options)
         self.start()
         self.assertTrue(wait_for(lambda: self.browsers))
-        profile = self.cfg.storage / "browser-profile"
-        (profile / "SingletonLock").symlink_to(f"my-computer-{real.pid}")
+        (self.cfg.storage / "browser-profile" / "SingletonLock").symlink_to(f"{host}-{real.pid}")
         self.controller.quit()
-        self.assertTrue(self.browsers[0].terminated)
-        self.assertLess(real.wait(10), 0)
+        self.assertTrue(self.ended())
+        self.assertTrue(self.browsers[0].terminated, "what Sedjem started ends")
+        return real
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux only")
+    def test_quit_ends_a_browser_that_a_script_started(self):
+        """As Brave's: ending the script alone would leave the window open, for the next start to run into."""
+        real = self.quit_with_a_lock(socket.gethostname(), f"--user-data-dir={self.cfg.storage / 'browser-profile'}",
+                                     "--no-first-run")
+        self.assertEqual(real.wait(10), -signal.SIGTERM)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux only")
+    def test_quit_never_ends_another_program(self):
+        """A lock can be old: its process id can be any program's by now, or a process of another computer."""
+        this, profile = socket.gethostname(), self.cfg.storage / "browser-profile"
+        for host, options in ((this, ()), (this, (f"--user-data-dir={profile} 2", "--no-first-run")),
+                              ("old-hostname", ()), ("old-hostname", (f"--user-data-dir={profile}",))):
+            with self.subTest(host=host, options=options):
+                real = self.quit_with_a_lock(host, *options)
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    real.wait(0.5)
+                (profile / "SingletonLock").unlink()
+                self.browsers.clear()
 
     def test_a_tab_of_the_default_browser_when_there_is_no_such_browser(self):
         self.browser_works = False
@@ -663,25 +698,31 @@ class BrowserWindow(WindowCase):
 
 
 class BrowserOnProfile(unittest.TestCase):
-    @unittest.skipIf(os.name == "nt", "Windows has another kind of lock")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux only")
     def test_the_browsers_lock_says_whether_one_runs(self):
         with tempfile.TemporaryDirectory() as profile:
-            lock = Path(profile) / "SingletonLock"
+            lock, this = Path(profile) / "SingletonLock", socket.gethostname()
+            browser = stand_in(self, f"--user-data-dir={profile}", "--no-first-run")
+            early = stand_in(self, f"--user-data-dir={profile}", joined=False)  # before Chromium joins them
             self.assertIsNone(desktop.browser_on(profile), "a browser that ended took its lock away")
-            lock.symlink_to(f"my-computer-{os.getpid()}")
-            self.assertEqual(desktop.browser_on(profile), os.getpid())
-            ended = subprocess.Popen([sys.executable, "-c", ""])
-            ended.wait()
-            lock.unlink()
-            lock.symlink_to(f"my-computer-{ended.pid}")
+            for target, pid, why in ((f"{this}-{browser.pid}", browser.pid, "the browser on this profile"),
+                                     (f"{this}-{early.pid}", early.pid, "one that has just started"),
+                                     (f"{this}-{os.getpid()}", None, "another program has the id now"),
+                                     (f"old-hostname-{browser.pid}", None, "a process of another computer"),
+                                     (f"{this}-something", 0, "not known")):
+                with self.subTest(why):
+                    lock.symlink_to(target)
+                    self.assertEqual(desktop.browser_on(profile), pid)
+                    lock.unlink()
+            lock.symlink_to(f"{this}-{browser.pid}")
+            browser.kill()
+            browser.wait()
             self.assertIsNone(desktop.browser_on(profile), "one that crashed left it")
-            lock.unlink()
-            lock.symlink_to("something")
-            self.assertEqual(desktop.browser_on(profile), 0, "not known: as before")
 
-    def test_on_windows_it_isnt_known(self):
-        with mock.patch.object(desktop, "WINDOWS", True):
-            self.assertEqual(desktop.browser_on("nowhere"), 0)
+    def test_on_another_system_it_isnt_known(self):
+        for system in ("win32", "darwin"):
+            with mock.patch.object(desktop.sys, "platform", system):
+                self.assertEqual(desktop.browser_on("nowhere"), 0)
 
 
 class BrowserCommand(unittest.TestCase):
@@ -828,6 +869,24 @@ class Flags(unittest.TestCase):
             for name in ("install_launcher", "running_port", "make_server", "tray_backend"):
                 m.patches[name].assert_not_called()
         self.assertFalse(self.cfg.storage.exists(), "nothing was written")
+
+    def test_the_trays_quit_asks_while_a_job_for_another_computer_runs(self):
+        """Such a job is in a store of its own, not in the library."""
+        seen = {}
+
+        def leave(app, view):
+            app.background.refresh()
+            seen["idle"] = app.background.status
+            app.served.create({"id": JOB, "title": "From laptop", "created": "2026-12-09T10:00:03+00:00",
+                               "status": "running", "kind": "local", "model": "whisper-medium",
+                               "served": {"client": "c1", "name": "laptop"}})
+            app.background.refresh()
+            seen["busy"] = app.background.status
+            app.background.quit_asked()
+            seen["asks"] = app.quit_question()
+            app.on_quit()
+        self.run_main([], leave=leave)
+        self.assertEqual(seen, {"idle": "Sedjem", "busy": "Sedjem — 1 transcribing", "asks": True})
 
     def test_a_second_start_asks_the_running_copy_first(self):
         m = self.run_main([], running=4321, shown=True)

@@ -279,6 +279,32 @@ class TrayTests(BusCase):
         # the watcher read the item while the item waited for the watcher's answer: those calls were not dropped
         self.assertEqual(w.probes[0]["IconName"][1], ICON)
 
+    def test_a_tray_that_answers_with_another_type_is_no_tray(self):
+        """And the icon's thread goes on, so a right one is found later."""
+        class Odd(Watcher):
+            def call(self, msg, member, sender):
+                if member == "Get":
+                    return self.reply(msg, "i", (7,))
+                super().call(msg, member, sender)
+        odd = Odd(self.address)
+        self.services.append(odd)
+        tray = self.tray()
+        self.assertTrue(wait_for(lambda: odd.items))
+        self.assertFalse(wait_for(lambda: tray.present, 0.5))
+        self.assertTrue(tray._thread.is_alive())
+        odd.close()
+        self.watcher()
+        self.assertTrue(wait_for(lambda: tray.present))
+
+    def test_an_activation_token_is_a_text(self):
+        self.watcher()
+        tray = self.tray()
+        give = (tray, tray_linux.ITEM_PATH, tray_linux.ITEM_IF, "ProvideXdgActivationToken")
+        self.call(*give, "i", (7,))
+        self.assertIsNone(tray.activation_token)
+        self.call(*give, "s", ("token-1",))
+        self.assertEqual(tray.activation_token, "token-1")
+
     def test_a_tray_at_start_is_known_when_start_returns(self):
         w = self.watcher()
         tray = self.tray()

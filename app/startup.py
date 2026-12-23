@@ -42,7 +42,9 @@ Exec={exec}
 Icon={icon}
 Terminal=false
 """
-CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+# What no entry can hold: a control character, or a byte of a name that isn't UTF-8 (Python has it as half a pair)
+CONTROL = re.compile(r"[\x00-\x1f\x7f\ud800-\udfff]")
+OFF = re.compile(r"^(Hidden\s*=\s*true|X-GNOME-Autostart-enabled\s*=\s*false)\s*$", re.MULTILINE | re.IGNORECASE)
 
 
 class StartupError(Exception):
@@ -222,10 +224,14 @@ class Entry:
 
     def repair(self):
         """A desktop start with the setting on: write the entry again when it is missing or differs (Sedjem's folder
-        moved, or a newer version starts it another way). True when it was written. Never raises: a start goes on
-        without it."""
+        moved, or a newer version starts it another way). One that the desktop's own settings turned off (OFF) is
+        left alone: that is the user's choice too, and turning Sedjem's switch on writes it again. True when it was
+        written. Never raises: a start goes on without it."""
         try:
-            if self.found() == (self.command() if self.platform == "win32" else self.text()):
+            found = self.found()
+            if self.platform == "linux" and found and OFF.search(found):
+                return False
+            if found == (self.command() if self.platform == "win32" else self.text()):
                 return False
             self.write()
             return True

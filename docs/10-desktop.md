@@ -87,10 +87,10 @@ starting Sedjem again brings the window back as it was. With *Keep running when 
 the window quits Sedjem, as it did before. When Windows shuts down or signs you out, Sedjem closes without holding
 it up.
 
-*Quit* in the tray's menu quits at once when nothing runs. While transcriptions run or wait, it opens the window,
-which asks the same question as *Quit Sedjem* in *Settings*. Either way it is a proper exit, as every other way out
-is: a recording that is being read then starts again at the next start and doesn't count as a crash
-([what the app does](09-app.md#what-it-does)).
+*Quit* in the tray's menu quits at once when nothing runs. While transcriptions run or wait, those for [other
+computers](15-remote-runs.md) too, it opens the window, which asks the same question as *Quit Sedjem* in
+*Settings*. Either way it is a proper exit, as every other way out is: a recording that is being read then
+starts again at the next start and doesn't count as a crash ([what the app does](09-app.md#what-it-does)).
 
 A browser window (2 above) works the same: closing it leaves Sedjem in the tray, and the icon opens a new one. A
 tab in the default browser (3), and a browser window that an already running browser took over, are windows that
@@ -105,9 +105,9 @@ Sedjem hides when the last of its windows closes, and *Quit* closes them all, ex
 
 A Linux desktop may show no tray icons: GNOME does only with the AppIndicator extension, which Ubuntu turns on.
 Sedjem asks the desktop whether a tray exists, at the start and whenever that changes. Without one, closing the
-window quits Sedjem, as before, so that nothing is left running out of sight, and the switches in
-*Settings → Desktop* say why they can't be turned. A desktop that has only the older kind of tray (XEmbed) counts as
-having none.
+window quits Sedjem, as before, so that nothing is left running out of sight, and the switches in *Settings →
+Desktop* say why they can't be turned; a start at sign-in that is on can still be turned off. A desktop that has
+only the older kind of tray (XEmbed) counts as having none.
 
 A start with `--hidden` waits up to 30 seconds for a tray, then opens the window. When the tray goes away while the
 window is hidden, Sedjem keeps running and the icon comes back with the tray; GNOME takes the tray away while the
@@ -120,9 +120,9 @@ or is cancelled gives a notification, unless *Show notifications* is off. A mini
 gives none.
 
 - The title is the transcription's title, never its file's name or path. Below it: *Transcribed* with the length
-  and the number of speakers, *Failed* with a short reason, or *Cancelled*. A reason that has a path, an address,
-  a file's name or what could be a key in it is replaced with where the transcription stopped, since a notification
-  can show on the lock screen.
+  and the number of speakers, *Failed* with a short reason, or *Cancelled*. A reason that has a path, an address
+  (of a website or a computer), a file's name or what could be a key in it is replaced with where the transcription
+  stopped, since a notification can show on the lock screen.
 - A course gives one notification, about two seconds after its last lecture ended, with how many lectures were
   transcribed, failed and were cancelled. A lecture that was tried again counts once, as it ended last.
 - A recording that Sedjem gave up at its start, because Sedjem had closed twice while it read it
@@ -142,11 +142,14 @@ Turning it off removes the entry.
 | Windows | the value `Sedjem` under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` | `"<folder>\Sedjem.exe" --hidden`, or `app.cmd --hidden` from source (a console window can flash for a moment then) |
 | Linux | `~/.config/autostart/sedjem.desktop` (`$XDG_CONFIG_HOME/autostart` when that is set) | the build with `--hidden`, or from source Python in the project folder with `-m app.desktop --hidden` |
 
-The command holds the full path, quoted, and nothing that Windows or the desktop would expand. Each desktop start
-with the switch on writes the entry again when it is missing or points elsewhere, so it follows a Sedjem folder that
-moved. On Windows the command must be shorter than 260 characters, and Sedjem says so when the folder's path is too
-long. Task Manager's *Startup apps* lists the entry and can turn it off, and the switch in Sedjem then still says
-on. Sedjem already running when the entry starts it changes nothing: the second start ends at once.
+The command holds the full path, quoted, and nothing that Windows or the desktop would expand. Each desktop
+start with the switch on writes the entry again when it is missing or points elsewhere, so it follows a Sedjem
+folder that moved. On Windows the command must be shorter than 260 characters, and Sedjem says so when the
+folder's path is too long. Task Manager's *Startup apps* lists the entry and can turn it off, and the switch in
+Sedjem then still says on. A Linux desktop's own start-up settings can turn it off the same way (`Hidden=true`
+or `X-GNOME-Autostart-enabled=false` in the file), and Sedjem leaves such an entry alone; turning the switch in
+Sedjem off and on again writes a working one. Sedjem already running when the entry starts it changes nothing:
+the second start ends at once.
 
 ### What was checked, and what not yet
 

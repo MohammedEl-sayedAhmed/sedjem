@@ -75,6 +75,9 @@ The desktop app keeps running in the tray, can start when the user signs in, and
   rights for it. The command is Sedjem's own full path in quotes with `--hidden`; a path with a character that
   can't be quoted safely is refused, and on Linux every character the desktop would expand is escaped. A program of
   the same user could change the entry, as it could add one of its own.
+- *Quit* also ends the browser that shows the window. Its process id comes from a lock file in the browser's profile,
+  which can be old. So on Linux Sedjem signals that process only when the lock has this computer's name and the
+  process was started on this profile. Otherwise it ends only the process it started itself.
 - A notification shows a transcription's title on the screen, and on the lock screen where the system shows
   notifications there. It never has the file's name or path, and a failure's reason is shown only when it has no
   path, address, file name or key in it. *Show notifications* turns them off.

@@ -111,6 +111,15 @@ class Api(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read() or b"{}")
 
+    def test_the_list_says_how_many_jobs_for_other_computers_run(self):
+        """For the page's question to quit. They themselves are never in the list."""
+        self.assertEqual(self.call("GET", "/api/jobs")[1]["served"], 0)
+        for n, status in enumerate(("running", "preparing", "done")):
+            job = self.new_job(served={"client": "c1", "name": "laptop"})
+            self.app.served.update(job["id"], status=status)
+        status, answer = self.call("GET", "/api/jobs")
+        self.assertEqual((status, answer["served"], answer["jobs"]), (200, 2, []))
+
     # ---- the status ------------------------------------------------------------------------------
     def test_a_browser_and_server_only_have_no_background(self):
         status, st = self.call("GET", "/api/status")

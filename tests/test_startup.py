@@ -210,6 +210,34 @@ class AutostartFile(unittest.TestCase):
         self.assertIs(self.entry.repair(), True, "a missing one is written")
         self.assertTrue(self.entry.exists())
 
+    def test_one_that_the_desktops_settings_turned_off_stays_off(self):
+        self.entry.write()
+        written = self.entry.file().read_text(encoding="utf-8")
+        moved = Entry("linux", folder=self.folder, command='"/home/you/Apps/Sedjem/Sedjem" --hidden')
+        for line in ("Hidden=true", "X-GNOME-Autostart-enabled=false", "X-GNOME-Autostart-enabled = false"):
+            with self.subTest(line=line):
+                off = f"{written}{line}\n"
+                self.entry.file().write_text(off, encoding="utf-8")
+                for entry in (self.entry, moved):
+                    self.assertIs(entry.repair(), False)
+                self.assertEqual(self.entry.file().read_text(encoding="utf-8"), off)
+                self.entry.apply(True)  # Sedjem's own switch
+                self.assertEqual(self.entry.file().read_text(encoding="utf-8"), written)
+        for line in ("Hidden=false", "X-GNOME-Autostart-enabled=true"):  # on, so it is mended
+            self.entry.file().write_text(f"{written}{line}\n", encoding="utf-8")
+            self.assertIs(moved.repair(), True)
+
+    def test_a_folder_whose_name_isnt_utf_8(self):
+        """Python has such a name with halves of a pair, which no file in UTF-8 can hold."""
+        odd = os.fsdecode(b"/home/you/S\xe9djem/Sedjem") if LINUX else "/home/you/S\udce9djem/Sedjem"
+        entry = Entry("linux", folder=self.folder)
+        with mock.patch.object(startup, "linux_command", lambda: startup.desktop_quote(odd)):
+            with self.assertRaises(StartupError) as refused:
+                entry.apply(True)
+            self.assertIn("a character that a start-up entry can't have", str(refused.exception))
+            self.assertIs(entry.repair(), False, "a start goes on without it")
+        self.assertFalse(entry.exists())
+
     def test_a_folder_that_cant_be_written(self):
         self.folder.parent.mkdir(parents=True)
         self.folder.write_text("a file where the folder should be", encoding="utf-8")

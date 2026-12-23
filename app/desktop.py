@@ -29,7 +29,6 @@ From source:   .venv/bin/python -m app.desktop        (Windows: .venv\\Scripts\\
 Desktop build: Sedjem / Sedjem.exe (see desktop/build.py)
 """
 import argparse
-import contextlib
 import json
 import os
 import queue
@@ -383,17 +382,42 @@ def app_mode_browser(url, profile, token=None):
 
 def browser_on(profile):
     """The process id of the Chromium-family browser that runs on this profile now, as its lock there says: a link to
-    <host>-<pid>. None when none runs, and 0 where that can't be told (Windows has another kind of lock)."""
-    if WINDOWS:
+    <host>-<pid>. None when none runs, and 0 where that can't be told (Windows has another kind of lock). A lock can
+    be old: of a browser that crashed, whose id another program has now, or of a computer that has this folder too.
+    So the lock must have this computer's name, and the process must have been started on this profile."""
+    if not sys.platform.startswith("linux"):
         return 0
     try:
-        pid = int(os.readlink(Path(profile) / "SingletonLock").rpartition("-")[2])
-        os.kill(pid, 0)  # (0 only asks whether it runs)
+        host, _, pid = os.readlink(Path(profile) / "SingletonLock").rpartition("-")
+        if host != socket.gethostname():
+            return None
+        line = Path(f"/proc/{int(pid)}/cmdline").read_bytes()
     except (FileNotFoundError, ProcessLookupError):
         return None
     except (OSError, ValueError):
         return 0
-    return pid
+    # A running Chromium has put its arguments together with spaces there. So another option or the end must follow the
+    # path, or the profile "x 2" would pass for "x"
+    return int(pid) if os.fsencode(f" --user-data-dir={profile} --") in line.replace(b"\0", b" ") + b"--" else None
+
+
+def end_browser(profile):
+    """Ask the browser on this profile to end, and never another program. The handle keeps to one process, so the id
+    can't pass to another one between the check and the signal."""
+    pid = browser_on(profile)
+    if not pid:
+        return
+    try:
+        handle = os.pidfd_open(pid)
+    except (AttributeError, OSError):  # it ended, or a system without handles
+        return
+    try:
+        if browser_on(profile) == pid:
+            signal.pidfd_send_signal(handle, signal.SIGTERM)
+    except OSError:
+        pass  # it ended
+    finally:
+        os.close(handle)
 
 
 class NoTray:
@@ -494,13 +518,10 @@ class Window:
         if view is not None:
             view.destroy()  # comes back through closing, which the controller lets go on now
         if browser is not None and browser.poll() is None:
-            # Brave is started by a script that waits for the browser, and ending the script alone leaves the window.
-            # (The lock is this browser's own, since it still runs)
-            pid = browser_on(self.profile)
+            # Brave is started by a script that waits for the browser, and ending the script alone leaves the window
+            if browser_on(self.profile) != browser.pid:
+                end_browser(self.profile)
             browser.terminate()
-            if pid and pid != browser.pid:
-                with contextlib.suppress(OSError):
-                    os.kill(pid, signal.SIGTERM)
 
     # ---- the native window --------------------------------------------------------------------------
     def front(self, job=None):
@@ -560,7 +581,10 @@ class Window:
         transcription when one is given: whether one opened."""
         login = self.app.session.login_page(self.port, job=job)  # a browser is let in by this page, not by its address
         self.profile.mkdir(parents=True, exist_ok=True)
-        browser = app_mode_browser(login.as_uri(), self.profile, getattr(self.tray, "activation_token", None))
+        token = getattr(self.tray, "activation_token", None)
+        if token:
+            self.tray.activation_token = None  # it is for one window
+        browser = app_mode_browser(login.as_uri(), self.profile, token)
         if not browser:
             return bool(webbrowser.open(login.as_uri()))
         if self.browser is None or self.browser.poll() is not None:
@@ -734,8 +758,8 @@ def main(argv=None):
                 cfg.save_settings(**values)
 
         controller = window.controller = background.Controller(
-            tray, window, settings=cfg.settings, save=save, jobs=app.store.list, ask_quit=app.ask_quit,
-            on_quit=window.quit, locked=locked)
+            tray, window, settings=cfg.settings, save=save, jobs=lambda: app.store.list() + app.served.list(),
+            ask_quit=app.ask_quit, on_quit=window.quit, locked=locked)
         app.background, app.startup = controller, startup.Entry()
         app.on_show, app.on_quit = controller.open, controller.quit
         if cfg.settings().get("start_at_sign_in") is True:

@@ -350,6 +350,13 @@ class Quit(Case):
         self.assertEqual((self.quits, self.tray.stops, self.c.quitting), ([1], 1, True))
         self.assertEqual((self.asked, self.window.calls), ([], []))
 
+    def test_quit_asks_while_a_job_for_another_computer_runs(self):
+        self.jobs[:] = [job(1), job(2, "running", served={"client": "c1", "name": "laptop"})]
+        self.hidden()
+        self.tray.calls["quit"]()
+        self.assertEqual((self.asked, self.window.calls, self.quits), ([1], [("show", None)], []))
+        self.assertEqual(self.c.status, "Sedjem — 1 transcribing")
+
     def test_closing_goes_on_once_sedjem_quits(self):
         """Quit closes the window, and that close comes back through closing(): it must not hide the window."""
         self.c.start()
@@ -603,10 +610,26 @@ class Texts(unittest.TestCase):
                       "could not reach api.example.com",
                       "write to you@example.com for help",
                       "~ is not a folder",
+                      "office-pc is at 203.0.113.5, which isn't a private address on your network",
+                      "no answer from localhost:8080", "no answer from office-pc:8080", "no route to fe80::1",
+                      "no route to 2001:db8:0:1:0:0:0:7", "no answer from office-pc.internal",
+                      "lecture.3gp is damaged", "Lecture.3GP is damaged", "lecture.3g2 is damaged",
                       "it stopped " + "for a long time " * 20):
             with self.subTest(error=error):
                 summary, body = B.failed_text(job(3, "failed", error=error), "hosted")
                 self.assertEqual((summary, body), ("Lecture 3", "Failed: the service returned no transcript."))
+
+    def test_times_and_numbers_in_a_reason_are_shown(self):
+        for error in ("the recording ends at 12:30", "it stopped at 00:12:30", "it needs 2.5 GB and 1.2 GB are free",
+                      "ElevenLabs: HTTP 401 — the API key was rejected"):
+            with self.subTest(error=error):
+                self.assertTrue(B.failed_text(job(3, "failed", error=error), "hosted")[1].startswith(f"Failed: {error}"))
+
+    def test_a_title_has_no_control_characters(self):
+        """A NUL would make the bus close the connection, and the tray with it."""
+        self.assertEqual(B.title_of(job(3, title="Lec\0ture\x1b 3\x7f\ud800")), "Lec ture 3")
+        self.assertEqual(B.title_of(job(3, title="\0")), "Untitled")
+        self.assertEqual(B.title_of(job(3, title=AR)), AR)
 
     def test_a_failure_without_a_reason(self):
         failed = job(3, "failed")

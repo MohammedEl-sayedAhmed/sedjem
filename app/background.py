@@ -60,9 +60,13 @@ NOTICE = {"windows": "Transcriptions keep going. Its icon is beside the clock, o
 STOPPED = {"read": "the recording couldn't be read", "download": "the download didn't work",
            "model": "the model stopped with an error", "hosted": "the service returned no transcript"}
 # What an error text must not have to be shown in a notification, which can show on a lock screen: a path or an
-# address (a slash, a backslash, ~), an e-mail address, the name of a file or a host (x.m4a, example.com), or what
-# could be a key (a long run of letters and digits)
-UNSAFE = re.compile(r"[/\\~@]|\S\.[A-Za-z][A-Za-z0-9]{1,4}\b|[A-Za-z0-9_+=-]{32,}")
+# address (a slash, a backslash, ~), an e-mail address, the name of a file or a host (x.m4a, x.3gp, example.com), an
+# IP address, a host with its port (localhost:8080; a time such as 12:30 is none), or what could be a key (a long run
+# of letters and digits)
+UNSAFE = re.compile(r"[/\\~@]|\S\.(?:[A-Za-z][A-Za-z0-9]+|3[Gg][Pp2])\b|\d+\.\d+\.\d+\.\d+|::|(?:[0-9A-Fa-f]{1,4}:){3}"
+                    r"|[^\W\d][\w-]*:\d+\b|[A-Za-z0-9_+=-]{32,}")
+# Control characters and halves of a pair: a text with a NUL makes the bus close the connection
+UNPRINTED = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
 KEY_LIKE = re.compile(r"[A-Za-z0-9_+=-]{16,}")
 
 
@@ -75,7 +79,7 @@ def units(text):
 
 def clip(text, limit):
     """text in at most `limit` UTF-16 units, with … at the end of one that was cut."""
-    text = " ".join(str(text).split())
+    text = " ".join(UNPRINTED.sub(" ", str(text)).split())
     if units(text) <= limit:
         return text
     out, used = [], 1  # (the …)
@@ -197,9 +201,10 @@ class Controller:
     """The state of the window and the tray, and what follows from each event (this module's opening comment).
 
     backend, window: see the opening comment. settings(): the settings now, as a dict. save(**values): saves
-    settings. jobs(): the library's jobs. ask_quit(): has the page ask whether to quit. on_quit(): ends the app
-    (closes the window, stops the server). locked(): whether the screen is locked. timer(seconds, fn): calls fn
-    after that long, and can be cancelled. system: "windows" or "linux", for the wording of the first notice."""
+    settings. jobs(): the library's jobs and those run for other computers. ask_quit(): has the page ask whether to
+    quit. on_quit(): ends the app (closes the window, stops the server). locked(): whether the screen is locked.
+    timer(seconds, fn): calls fn after that long, and can be cancelled. system: "windows" or "linux", for the wording
+    of the first notice."""
 
     def __init__(self, backend, window, *, settings, save, jobs, ask_quit, on_quit, locked=None, timer=None,
                  system=None):
@@ -257,6 +262,7 @@ class Controller:
         return value if isinstance(value, bool) else default
 
     def library(self):
+        """The jobs, those run for other computers too (they have "served"): quitting stops them as well."""
         try:
             return [j for j in self.jobs() if isinstance(j, dict)]
         except Exception as e:  # noqa: BLE001
@@ -483,7 +489,7 @@ class Controller:
         since their end asks again. Else one notification for the course, or the lecture's own when it was the only
         one."""
         cid = course["id"]
-        lectures = [j for j in self.library() if (j.get("course") or {}).get("id") == cid]
+        lectures = [j for j in self.library() if (j.get("course") or {}).get("id") == cid and not j.get("served")]
         with self.lock:
             self.timers.pop(("course", cid), None)
             ended = self.courses.get(cid, {})
