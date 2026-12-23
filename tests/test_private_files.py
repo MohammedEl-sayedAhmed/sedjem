@@ -1,7 +1,8 @@
 """Tests for the files that only the user may read (app/config.py, app/session.py write_private): the mode of
 secrets.json and settings.json on Linux and macOS, also when an older version left them open, and on Windows, where
-the mode is ignored, the access list that secrets.json really gets in the user's profile. remote/computers.json is
-checked with the rest of the pairing in tests/test_remote.py.
+the mode is ignored, the access list that secrets.json really gets in the user's profile. Also the temporary files
+of a stopped write, which a later save of a key deletes. remote/computers.json is checked with the rest of the pairing in
+tests/test_remote.py.
 Run: .venv/bin/python -m unittest tests.test_private_files -v
 """
 import os
@@ -11,6 +12,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import uuid
 from pathlib import Path
@@ -69,6 +71,37 @@ class Modes(unittest.TestCase):
                 name.chmod(0o644)
         self.save()
         self.check()
+
+
+class Leftovers(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(prefix="sedjem-private-"))
+        self.addCleanup(shutil.rmtree, self.home, ignore_errors=True)
+        self.cfg = Config(home=self.home)
+
+    def leave(self, name, age):
+        """A file in the data folder that was written `age` seconds ago."""
+        path = self.cfg.storage / name
+        path.write_text('{"elevenlabs": "removed-key"}', encoding="utf-8")
+        os.utime(path, (time.time() - age,) * 2)
+        return path
+
+    def test_saving_or_removing_a_key_deletes_what_a_stopped_write_left(self):
+        for key in ("test-key", ""):
+            with self.subTest(key=key):
+                self.cfg.storage.mkdir(parents=True, exist_ok=True)
+                self.leave("secrets.tmp", 120)  # an older version's
+                self.leave("secrets.json.ab12cd34.tmp", 120)
+                other = self.leave("settings.json.ab12cd34.tmp", 120)
+                self.cfg.save_key("elevenlabs", key)
+                self.assertEqual(sorted(p.name for p in self.cfg.storage.iterdir()), ["secrets.json", other.name])
+                self.assertEqual(self.cfg.secrets(), {"elevenlabs": key} if key else {})
+
+    def test_the_file_another_sedjem_is_writing_now_stays(self):
+        self.cfg.storage.mkdir(parents=True)
+        writing = [self.leave("secrets.tmp", 0), self.leave("secrets.json.ab12cd34.tmp", 0)]
+        self.cfg.save_key("elevenlabs", "test-key")
+        self.assertEqual([p.exists() for p in writing], [True, True])
 
 
 class AccessLists(unittest.TestCase):

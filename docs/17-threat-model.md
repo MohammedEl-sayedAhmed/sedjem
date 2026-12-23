@@ -63,9 +63,10 @@ were checked when they were downloaded, or models already in the Hugging Face ca
   Sedjem deletes the uploaded file or the transcript afterwards where the service's API can (ElevenLabs, Speechmatics,
   Google Gemini, AssemblyAI). Each service's own terms say what it keeps ([privacy policy](privacy.md)).
 - The API keys come from environment variables or from `secrets.json` in the data folder, which only its owner can
-  read on Linux and macOS. On Windows the profile folder's permissions protect it: only the user, the system and the
-  computer's administrators can read it. A test checks that on Windows, for the installed app's data folder; a data
-  folder that `SEDJEM_HOME` puts elsewhere has that place's permissions.
+  read on Linux and macOS. On Windows the folder's permissions protect it. The installed app keeps it in the user's
+  profile, where by default only the user, the system and the computer's administrators can read it; a test checks
+  this on a Windows CI computer. A data folder elsewhere has that place's permissions: the project folder when Sedjem
+  runs from source, or a folder set with `SEDJEM_HOME` or `[storage] dir`.
 - The data folder's `config.toml` can change where a service is reached, but only someone who can already write the
   user's files can change it.
 

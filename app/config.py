@@ -245,6 +245,14 @@ class Config:
             secrets.pop(model_id, None)
         from .session import write_private  # (it imports this module)
         write_private(self.secrets_path, json.dumps(secrets))  # mode is ignored on Windows, where the folder is per-user
+        # A write that was stopped leaves its temporary file, secrets.tmp in older versions, maybe with a key removed
+        # since. One written in the last minute can be another Sedjem's, still being saved: that takes a few seconds
+        for left in (self.secrets_path.with_suffix(".tmp"), *self.storage.glob(f"{self.secrets_path.name}.*.tmp")):
+            try:
+                if time.time() - left.stat().st_mtime > 60:
+                    left.unlink()
+            except OSError:
+                pass  # none, or in use on Windows: the next save tries again
 
     def whisper_source(self, model):
         """What to pass as --whisper-model: the model folder if downloaded, else a faster-whisper
