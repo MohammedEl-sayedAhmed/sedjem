@@ -57,6 +57,20 @@ class RunAgain(UiTestCase):
             || e.childNodes[e.childNodes.length - 1].textContent.trim(), e.querySelector('.sub')?.innerText.trim() || '',
             e.getAttribute('href') || ''])""")
 
+    def test_a_recording_that_could_not_be_read_is_tried_again_on_the_same_page(self):
+        """With no audio made yet, Try again reads the same job's recording again (app/server.py, retry_job)."""
+        folder = self.app.store.dir(FAILED)
+        audio, source = folder / "audio.flac", folder / "source.wav"
+        audio.rename(source)
+        self.addCleanup(source.rename, audio)
+        self.addCleanup(self.app.store.update, FAILED, status="failed", error="stand-in failure")
+        self.open(f"#/job/{FAILED}")
+        with mock.patch.object(self.app.runner, "submit",
+                               side_effect=lambda jid: self.app.store.update(jid, status="preparing", stage="waiting")):
+            self.page.click(".error-card [data-rerun]")
+            self.page.wait_for_selector("#progressCard")
+        self.assertEqual(self.page.locator(".error-card").count(), 0)
+
     def test_models_that_ran_link_to_their_transcripts_and_the_others_are_offered(self):
         self.job_page(A)
         self.open_menu()

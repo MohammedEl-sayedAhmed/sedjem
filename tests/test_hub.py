@@ -222,6 +222,7 @@ class LinkTests(unittest.TestCase):
 class GgufHeaderTests(unittest.TestCase):
     def test_architecture_first(self):
         self.assertEqual(hub.gguf_architecture(gguf_header("cohere_asr")), "cohere_asr")
+        self.assertEqual(hub.gguf_architecture(gguf_header("cohere_v2")), "cohere_v2")  # Cohere Transcribe 2
 
     def test_architecture_after_other_keys(self):
         before = [(b"general.alignment", 4, struct.pack("<I", 32)), (b"general.name", 8, pack_string(b"x")),
@@ -524,7 +525,8 @@ class CatalogTests(unittest.TestCase):
             for field in ("name", "good_for", "evidence", "licence"):
                 self.assertTrue(c.get(field), (c, field))
                 self.assertNotIn("—", c[field], "plain sentences, no em dashes")
-            self.assertTrue(c["evidence"].startswith("In the project's tests" if c.get("builtin") else "Not tested by the project"), c)
+            tested = c["evidence"].startswith("In the project's tests")
+            self.assertTrue(tested or not c.get("builtin") and c["evidence"].startswith("Not tested by the project"), c)
             self.assertIn(c["gpu"], ("any", "nvidia"))
             if c.get("builtin"):
                 self.assertIn(c["builtin"], self.cfg.models)

@@ -1,0 +1,9 @@
+{
+ "engine": "gguf",
+ "model": "cohere-transcribe-2.0-nano-Q8_0",
+ "language": "ar",
+ "prompt": null,
+ "mode": "pipeline",
+ "threads": 10,
+ "code": "5aa5f52"
+}
