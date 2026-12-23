@@ -130,8 +130,10 @@ Safeguards added during testing:
   doesn't spend time decoding it.
 - If Whisper stops early inside a chunk, with more than 2 s of speech left, the rest is transcribed
   separately.
-- If Cohere's decoder loops until its length cap, the chunk is split at its quietest point and
-  retried.
+- If the decoder of a model that runs with transcribe.cpp loops until its length cap, the chunk is split at its quietest point and
+  retried. In a piece of 4 s or less, the repeats at the end are kept once.
+- Words that such a model writes 8 or more times in a row are kept once, because its decoder was most likely stuck. Words
+  that somebody really says that often, such as a long laugh or a row of zeros, are shortened too.
 - Cohere's notes such as `(تأتأة)` ("stutter") are removed.
 
 ## Forced alignment (experimental)

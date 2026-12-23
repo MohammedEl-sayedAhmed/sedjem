@@ -257,7 +257,7 @@ engine = "cohere"
 cohere_model = "models/cohere-transcribe-arabic-07-2026-gguf/cohere-transcribe-arabic-07-2026-Q4_K_M.gguf"
 title = "Cohere Transcribe Arabic"
 maker = "Cohere"               # Cohere Labs; the GGUF build is handy-computer's
-tagline = "Arabic-heavy meetings, fastest"
+tagline = "Arabic-heavy meetings, fastest built-in"
 facts = ["13.4% WER on the public Egyptian set", "43.8% different from ElevenLabs on real meetings",
          "Fewest errors on Arabic words", "English kept: 77% / 46%"]
 rtf = 0.3

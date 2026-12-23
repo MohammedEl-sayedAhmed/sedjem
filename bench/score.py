@@ -53,6 +53,7 @@ CHAR_MAP = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": 
 
 MODEL_NAMES = {
     "cohere-transcribe-arabic-07-2026-Q4_K_M": "Cohere Transcribe Arabic (Q4)",
+    "cohere-transcribe-2.0-nano-Q8_0": "Cohere Transcribe 2 Nano (Q8)",
     "whisper-whisper-medium-arabic-codeswitched-ct2": "whisper-medium code-switching fine-tune",
     "whisper-large-v3": "Whisper large-v3",
     "Audar-ASR-V1-Turbo-Q4_K_M": "Audar-ASR-V1-Turbo (Q4)",

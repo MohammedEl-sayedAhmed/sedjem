@@ -53,6 +53,35 @@ class Timeline:
         return [3.0] if a < 3 < b else []
 
 
+class StuckDecoderTests(unittest.TestCase):
+    """A decoder that repeats itself: the words are kept once (transcribe.trim_loop and collapse_loops)."""
+
+    def test_repeats_at_the_end_are_cut(self):
+        self.assertEqual(transcribe.trim_loop("so we " + "go " * 40), "so we go")
+        self.assertEqual(transcribe.trim_loop("well " + "I think so " * 9), "well I think so")
+
+    def test_the_cap_can_stop_inside_a_repeat(self):
+        self.assertEqual(transcribe.trim_loop("so we " + "going " * 40 + "goi"), "so we going")
+        self.assertEqual(transcribe.trim_loop("well " + "I think so " * 9 + "I thi"), "well I think so")
+        self.assertEqual(transcribe.trim_loop("well " + "I think so " * 9 + "I"), "well I think so")
+
+    def test_other_words_at_the_end_are_no_loop(self):
+        for text in ("we go home", "no no", "go go go home", "a b a b c", "one", ""):
+            self.assertEqual(transcribe.trim_loop(text), text)
+
+    def test_repeats_in_the_middle_are_kept_once(self):
+        self.assertEqual(transcribe.collapse_loops("so we " + "go " * 400 + "home now"), "so we go home now")
+        self.assertEqual(transcribe.collapse_loops("well " + "I think so " * 8 + "yes"), "well I think so yes")
+
+    def test_words_that_a_speaker_repeats_stay(self):
+        for text in ("no no no no no", "la " * 7 + "end", "yes  yes", ""):
+            self.assertEqual(transcribe.collapse_loops(text), text)
+
+    def test_a_long_text_without_loops_is_unchanged(self):
+        text = " ".join(f"w{i % 97}" for i in range(5000))
+        self.assertEqual(transcribe.collapse_loops(text), text)
+
+
 class AlignedTest(unittest.TestCase):
     def test_spread(self):
         self.assertEqual(align.Aligner.spread("a b c", 3.0), [(0.0, 1.0, "a"), (1.0, 2.0, "b"), (2.0, 3.0, "c")])

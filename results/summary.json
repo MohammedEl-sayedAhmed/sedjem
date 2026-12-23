@@ -534,6 +534,25 @@
  {
   "set": "perle",
   "audio": "wav16k",
+  "model": "cohere-transcribe-2.0-nano-Q8_0",
+  "config": "ar",
+  "label": "Arabic forced",
+  "clips": 40,
+  "wer": 0.345679012345679,
+  "wer_ci": [
+   0.30294106282389305,
+   0.3850750903865764
+  ],
+  "cer": 0.2664389410760034,
+  "ar_err": 0.05583756345177665,
+  "en_err": 0.76953125,
+  "en_kept": 0.2737430167597765,
+  "latin_share": 0.08547008547008547,
+  "rtf": 0.08645909317771719
+ },
+ {
+  "set": "perle",
+  "audio": "wav16k",
   "model": "cohere-transcribe-arabic-07-2026-Q4_K_M",
   "config": "ar-clip",
   "label": "Arabic forced",
