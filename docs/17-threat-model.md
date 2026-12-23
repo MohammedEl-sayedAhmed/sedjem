@@ -6,10 +6,9 @@ tampering, repudiation, information disclosure, denial of service, elevation of 
 data crosses from one side to another. [How Sedjem fits together](16-architecture.md) shows the parts. The part on
 assistants was brought up to date on 20 November 2026, when they could start transcriptions.
 
-Three changes would make Sedjem harder to attack, and each has an issue:
-[#125](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/125) (the page and the local server),
-[#126](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/126) (code from outside) and
-[#127](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/127) (file permissions and one parser). A security
+Two changes would make Sedjem harder to attack, and each has an issue:
+[#125](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/125) (the page and the local server) and
+[#126](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/126) (code from outside). A security
 problem that this page misses goes privately to the maintainer, as [the security policy](../SECURITY.md) says.
 
 ## The local server and its page
@@ -64,8 +63,9 @@ were checked when they were downloaded, or models already in the Hugging Face ca
   Sedjem deletes the uploaded file or the transcript afterwards where the service's API can (ElevenLabs, Speechmatics,
   Google Gemini, AssemblyAI). Each service's own terms say what it keeps ([privacy policy](privacy.md)).
 - The API keys come from environment variables or from `secrets.json` in the data folder, which only its owner can
-  read on Linux and macOS. On Windows only the profile folder's permissions protect it; checking that is part of
-  [#127](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/127).
+  read on Linux and macOS. On Windows the profile folder's permissions protect it: only the user, the system and the
+  computer's administrators can read it. A test checks that on Windows, for the installed app's data folder; a data
+  folder that `SEDJEM_HOME` puts elsewhere has that place's permissions.
 - The data folder's `config.toml` can change where a service is reached, but only someone who can already write the
   user's files can change it.
 
