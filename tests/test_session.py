@@ -164,6 +164,25 @@ class KeyFile(unittest.TestCase):
         if POSIX:
             self.assertEqual(stat.S_IMODE(os.stat(page).st_mode), 0o600)
 
+    def test_the_login_page_can_name_a_transcription_to_open(self):
+        """A click on a notification (#155). Only an id goes in; anything else is left out."""
+        s = Session(self.dir)
+        text = s.login_page(8765, job="20261209-101500-ab12").read_text(encoding="utf-8")
+        self.assertIn('<input type="hidden" name="job" value="20261209-101500-ab12">', text)
+        self.assertIn(f'value="{s.secret}"', text)
+        plain = s.login_page(8765).read_text(encoding="utf-8")
+        self.assertNotIn('name="job"', plain)
+        for bad in ("", "x", '20261209-101500-ab12"><script>', "20261209-101500-ab12\n", "../x", 7, ["a"]):
+            with self.subTest(bad=bad):
+                self.assertEqual(s.login_page(8765, job=bad).read_text(encoding="utf-8"), plain)
+
+    def test_the_landing_page_goes_on_to_that_transcription(self):
+        s = Session(self.dir)
+        self.assertIn('location.replace("/#/job/20261209-101500-ab12")', s.landing_page("20261209-101500-ab12"))
+        for bad in (None, "", "//evil.example", "20261209-101500-ab12/../../x", '");alert(1);("', 7):
+            with self.subTest(bad=bad):
+                self.assertEqual(s.landing_page(bad), s.landing_page())
+
     def test_the_landing_page_stores_the_secret_for_the_page_and_goes_on(self):
         s = Session(self.dir)
         text = s.landing_page()
@@ -320,6 +339,22 @@ class Server(unittest.TestCase):
         self.assertEqual(headers["Cache-Control"], "no-store")
         self.assertNotIn("Set-Cookie", headers)
         self.assertEqual(body.decode(), self.app.session.landing_page())
+
+    def test_login_goes_on_to_a_transcription_only_when_the_library_has_it(self):
+        """The login page of a click on a notification names the transcription (#155). The address is made by the
+        server from an id of its own library; any other id, or anything else, opens the app as always."""
+        form = {"Content-Type": "application/x-www-form-urlencoded", "Origin": "null"}
+        job = self.app.runner.new_job(title="Lecture 3", source_name="l3.wav", model_id="whisper-medium", options={})
+        self.addCleanup(self.app.store.delete, job["id"])
+        secret = self.app.session.secret
+        status, _, body = self.call("POST", "/api/login", f"secret={secret}&job={job['id']}", form)
+        self.assertEqual((status, body.decode()), (200, self.app.session.landing_page(job["id"])))
+        self.assertIn(f'location.replace("/#/job/{job["id"]}")', body.decode())
+        for other in ("20200101-000000-0000", "nope", "%2F%2Fevil.example", job["id"] + "%2F..", ""):
+            with self.subTest(job=other):
+                status, _, body = self.call("POST", "/api/login", f"secret={secret}&job={other}", form)
+                self.assertEqual((status, body.decode()), (200, self.app.session.landing_page()))
+        self.assertEqual(self.call("POST", "/api/login", f"secret=nope&job={job['id']}", form)[0], 401)
 
     def test_login_refuses(self):
         form = {"Content-Type": "application/x-www-form-urlencoded"}

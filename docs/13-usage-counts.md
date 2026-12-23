@@ -56,6 +56,8 @@ request, so it ties together only the events sent together.
 | `speaker_model` | `titanet_small`, `titanet_large`, `campp`, `nemotron`, `other` | the speaker model chosen in *Settings → Models*: TitaNet-small, TitaNet-large, 3D-Speaker CAM++, Nemotron-3-Diarization, or one added to the config |
 | `device` | `auto`, `cpu` | whether the graphics card may be used (*Settings → Speed*) |
 | `mcp_write` | `on`, `off` | whether assistants may save versions (*Settings → Assistants*) |
+| `start_at_sign_in` | `on`, `off` | whether the desktop app starts when you sign in to the computer (*Settings → Desktop*); `off` until it is turned on |
+| `notifications` | `on`, `off` | whether the desktop app shows a notification when a transcription ends (*Settings → Desktop*); `on` until it is turned off, also for a copy that runs in a browser tab, which shows none |
 | `cpu` | `intel`, `amd`, `arm`, `other` | the processor's maker, `arm` for any ARM processor |
 | `gpu` | `nvidia`, `amd`, `intel`, `other`, `none` | the maker of the graphics card that Sedjem's own check found and can use, NVIDIA first, then AMD, then Intel when there are several; `none` when it found none or couldn't look |
 | `gpu_vram` | `none`, `under 4`, `4-8`, `8-16`, `over 16` | the memory of the best dedicated graphics card in GB: a card with 4, 6 or 8 GB counts as `4-8`, one with 12 or 16 GB as `8-16`; `none` without a dedicated card, since integrated graphics share the computer's memory |

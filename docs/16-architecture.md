@@ -51,6 +51,17 @@ assistant starts; it reads the data folder directly, so reading works while the 
 assistants start transcriptions, the MCP server asks the running app for them through its local API, after the app
 has proved that it knows the secret ([AgDR 22](agdr/AgDR-0022-assistants-start-jobs-through-the-running-app.md)).
 
+The desktop app keeps running in the tray after its window is closed ([the tray](10-desktop.md#the-tray)). Four
+modules do that. `app/background.py` holds the state of the window and the tray and decides what closing the window
+does, when the window opens again and which ends of a transcription give a notification; it makes no system call,
+so the tests run it with stand-ins. `app/tray_windows.py` (`NotifyIcon` through pythonnet) and `app/tray_linux.py`
+(StatusNotifierItem and notifications over D-Bus, through jeepney) are the icon, its menu and the notifications,
+each on one thread of its own, which also carries the clicks back.
+`app/startup.py` writes and removes the entry that starts Sedjem at sign-in. `app/desktop.py` joins them: it makes
+the window on the main thread, hides and shows it for the controller, and gives the server the calls for a second
+start (`POST /api/show`) and for *Quit*
+([AgDR 27](agdr/AgDR-0027-tray-icon-and-notifications-on-windows-and-linux.md)).
+
 ```mermaid
 flowchart TB
   you(["You"])
@@ -61,6 +72,7 @@ flowchart TB
 
   subgraph sedjem["Sedjem"]
     window["Window<br/>pywebview, or a browser in app mode"]
+    tray["Tray icon and notifications<br/>NotifyIcon on Windows, D-Bus on Linux,<br/>on a thread of its own"]
     ui["Web UI<br/>HTML, CSS and JavaScript, no build step"]
     server["Local server<br/>Python http.server on 127.0.0.1,<br/>a new port at each start"]
     runner["Job runner<br/>six queues on Python threads"]
@@ -71,6 +83,9 @@ flowchart TB
   end
 
   you -->|"uses"| window
+  you -->|"opens the window, quits"| tray
+  tray -->|"shows and hides"| window
+  runner -->|"a job's end, for a notification"| tray
   window -->|"shows"| ui
   ui -->|"API calls and polling (HTTP)"| server
   server -->|"queues jobs"| runner
@@ -94,7 +109,7 @@ flowchart TB
   classDef part fill:#438dd5,stroke:#2e6295,color:#fff
   classDef external fill:#8a8a8a,stroke:#5e5e5e,color:#fff
   class you person
-  class window,ui,server,runner,worker,remote,mcp,data part
+  class window,tray,ui,server,runner,worker,remote,mcp,data part
   class assistant,other,internet,files external
 ```
 

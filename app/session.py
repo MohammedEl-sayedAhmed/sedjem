@@ -46,6 +46,7 @@ KEY_FILE = "session.key"
 PORT_FILE = "port"  # the port of the copy that is running on this data folder, for a second start
 LOGIN_FILE = "open-sedjem.html"
 HEX64 = re.compile(r"[0-9a-f]{64}")
+JOB = re.compile(r"\d{8}-\d{6}-[0-9a-f]{4}")  # a transcription's id (app/jobs.py)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -175,17 +176,21 @@ class Session:
         return (found.get("app") == "sedjem" and isinstance(proof, str) and HEX64.fullmatch(proof) is not None
                 and hmac.compare_digest(proof.encode(), self.proof(nonce, port).encode()))
 
-    def login_page(self, port):
+    def login_page(self, port, job=None):
         """Write <storage>/open-sedjem.html, a page only this user can read that posts the secret to the server on
-        this port, and return its path, for a browser to open."""
+        this port, and return its path, for a browser to open. job: the id of a transcription for the app to open
+        on (a click on its notification, app/background.py); the server takes it only when the library has it, and
+        anything that isn't an id is left out here."""
         action = html.escape(f"http://127.0.0.1:{int(port)}/api/login")
+        known = isinstance(job, str) and JOB.fullmatch(job)
+        which = f'<input type="hidden" name="job" value="{job}">\n' if known else ""
         page = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Opening Sedjem</title>
 <meta name="referrer" content="no-referrer"></head>
 <body><p>Opening Sedjem…</p>
 <form id="open" method="post" action="{action}">
 <input type="hidden" name="secret" value="{html.escape(self.secret)}">
-<noscript><button type="submit">Open Sedjem</button></noscript>
+{which}<noscript><button type="submit">Open Sedjem</button></noscript>
 </form>
 <script>document.getElementById("open").submit();</script>
 </body></html>
@@ -194,12 +199,14 @@ class Session:
         write_private(path, page)
         return path
 
-    def landing_page(self):
-        """What /api/login answers, from the app's own origin: store the secret for this tab, then go to the app."""
+    def landing_page(self, job=None):
+        """What /api/login answers, from the app's own origin: store the secret for this tab, then go to the app, to
+        the transcription with the id `job` when one is given. The address is made here from the id alone."""
         value = json.dumps(self.secret)
         key = json.dumps(STORAGE_KEY)
+        to = json.dumps(f"/#/job/{job}" if isinstance(job, str) and JOB.fullmatch(job) else "/")
         return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Sedjem</title><meta name="referrer" content="no-referrer"></head>
 <body><script>try {{ sessionStorage.setItem({key}, {value}); }} catch (e) {{}}
-location.replace("/");</script></body></html>
+location.replace({to});</script></body></html>
 """

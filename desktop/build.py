@@ -108,6 +108,20 @@ def version_resource(version):
             "  ])\n")
 
 
+def tray_options(platform, sep=os.pathsep):
+    """What the tray needs in the build (app/background.py): its modules, two of which are imported only on their
+    own system; on Windows the icon's file, desktop/sedjem.ico, which the .exe's own icon doesn't give to
+    NotifyIcon; on Linux jeepney, which is imported only when the tray starts. The Linux icon is
+    app/static/icon-512.png, which every build has with the interface."""
+    opts = ["--hidden-import", "app.background", "--hidden-import", "app.startup",
+            "--hidden-import", "app.tray_linux", "--hidden-import", "app.tray_windows"]
+    if platform == "win32":
+        opts += ["--add-data", f"{ROOT / 'desktop' / 'sedjem.ico'}{sep}desktop"]
+    elif platform.startswith("linux"):
+        opts += ["--hidden-import", "jeepney.io.blocking"]
+    return opts
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--console", action="store_true", help="keep a console window (debugging)")
@@ -151,6 +165,7 @@ def main():
         "--exclude-module", "tkinter", "--exclude-module", "matplotlib", "--exclude-module", "IPython",
         "--exclude-module", "pytest", "--exclude-module", "hf_xet",
     ]
+    opts += tray_options(sys.platform, sep)
     icon = ROOT / "desktop" / "sedjem.ico"
     if sys.platform == "win32" and icon.exists():
         opts += ["--icon", str(icon)]

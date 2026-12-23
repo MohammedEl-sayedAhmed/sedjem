@@ -137,7 +137,12 @@ class Config:
                 # anonymous usage counts (app/usage.py): on by default, but None (nothing counted or sent) until the
                 # first-start dialog has said so
                 "usage_counts": None,
-                "remote_serve": False}  # Run jobs for other computers (app/remote.py): off until the user turns it on
+                "remote_serve": False,  # Run jobs for other computers (app/remote.py): off until the user turns it on
+                # the desktop app in the tray (app/background.py): start when the user signs in (app/startup.py keeps
+                # the start-up entry), notifications when a transcription ends while the window is hidden, and
+                # whether closing the window keeps Sedjem running; tray_notice_shown: the notice of the first close
+                # has been shown (no row in Settings)
+                "start_at_sign_in": False, "notifications": True, "close_to_tray": True, "tray_notice_shown": False}
 
     def saved_settings(self):
         return _read_json(self.settings_path)
@@ -181,7 +186,8 @@ class Config:
                     continue
             if key in ("update_check", "usage_counts") and (value is None or isinstance(value, bool)):
                 continue
-            if key == "remote_serve" and isinstance(value, bool):
+            if key in ("remote_serve", "start_at_sign_in", "notifications", "close_to_tray", "tray_notice_shown") \
+                    and isinstance(value, bool):
                 continue
             if key == "update_channel" and value in ("stable", "latest"):
                 continue
@@ -191,10 +197,8 @@ class Config:
                     continue
             raise ValueError(f"bad value for {key}: {value!r}")
         saved = {**self.saved_settings(), **values}
-        self.storage.mkdir(parents=True, exist_ok=True)
-        tmp = self.settings_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(saved, indent=1), encoding="utf-8")
-        replace_file(tmp, self.settings_path)
+        from .session import write_private  # (it imports this module)
+        write_private(self.settings_path, json.dumps(saved, indent=1))  # as the keys: it has the switches
         return self.settings()
 
     def apply_installer_choice(self, path=None):
@@ -245,12 +249,16 @@ class Config:
             secrets[model_id] = key
         else:
             secrets.pop(model_id, None)
-        self.storage.mkdir(parents=True, exist_ok=True)
-        tmp = self.secrets_path.with_suffix(".tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # mode is ignored on Windows,
-        with os.fdopen(fd, "w", encoding="utf-8") as f:                    # where the folder is per-user
-            json.dump(secrets, f)
-        replace_file(tmp, self.secrets_path)
+        from .session import write_private  # (it imports this module)
+        write_private(self.secrets_path, json.dumps(secrets))  # mode is ignored on Windows, where the folder is per-user
+        # A write that was stopped leaves its temporary file, secrets.tmp in older versions, maybe with a key removed
+        # since. One written in the last minute can be another Sedjem's, still being saved: that takes a few seconds
+        for left in (self.secrets_path.with_suffix(".tmp"), *self.storage.glob(f"{self.secrets_path.name}.*.tmp")):
+            try:
+                if time.time() - left.stat().st_mtime > 60:
+                    left.unlink()
+            except OSError:
+                pass  # none, or in use on Windows: the next save tries again
 
     def whisper_source(self, model):
         """What to pass as --whisper-model: the model folder if downloaded, else a faster-whisper

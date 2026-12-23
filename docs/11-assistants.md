@@ -230,6 +230,8 @@ are still waiting or running, and with ids any transcription that assistants may
 
 These tools, except `list_models`, need Sedjem to be open. The MCP server never starts it: when the app isn't
 running, each of them answers that Sedjem isn't open, and the assistant asks the user to open it and try again.
+The desktop app counts as open while it runs in the tray with its window closed, also after a start at sign-in
+([the tray](10-desktop.md#the-tray)); a transcription that an assistant starts gives no notification.
 `list_models` and reading work as before.
 
 The MCP server is then one more client of the app's local API on this computer, and the API needs the secret that
