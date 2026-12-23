@@ -4,15 +4,20 @@ switches (kept after a reload), the switch that lets assistants save versions an
 folder picker in the desktop window, and removed, by keyboard too), what is hidden one by one and Show again, the four
 connection snippets and Copy, and what assistants asked (written here with assistants.log, as app/mcp.py does, a saved
 version standing out) and Clear; hiding a transcription from its page and a course from a lecture's course bar, and a
-page that says an assistant started it; the dark theme and a narrow window. Headless Chromium against a Sedjem server
+page that says an assistant started it; the dark theme and a narrow window. The connection over HTTP (OverHttp): the
+switch, the token hidden, shown, copied and replaced, a port in use, and Settings drawn again meanwhile. Headless Chromium against a Sedjem server
 with demo transcripts (see tests/ui_support.py).
 Run: .venv/bin/python -m unittest discover -s tests -p "test_ui_assistants.py" -v
 """
+import json
+import socket
+import threading
 import unittest
+from unittest import mock
 
 from ui_support import UiTestCase  # (puts the project on the path)
 
-from app import assistants
+from app import assistants, mcp_http
 
 MEETING, INTRO, LOOPS, TALK = "20261019-100000-a001", "20261019-110000-c001", "20261019-110000-c002", "20261019-090000-d001"
 GONE = "20261001-090000-eeee"  # a transcription deleted since
@@ -56,10 +61,12 @@ class Assistants(UiTestCase):
         self.assertEqual(self.texts("#settings .ai-sec h4"),
                          ["What assistants can see", "What assistants can do", "Hidden from assistants",
                           "Connect an assistant", "What assistants asked"])
+        self.assertNotIn("closed", self.page.inner_text("#settings .ai-intro"))
         self.assertEqual(self.texts("#settings .ai-sec .set-row .set-text b"),
                          ["Courses and YouTube videos", "Meetings and other recordings",
                           "Let assistants save new versions of transcripts", "Start jobs from YouTube and Google Drive links",
-                          "Transcribe files in these folders", "Use hosted models (uploads the recording)"])
+                          "Transcribe files in these folders", "Use hosted models (uploads the recording)",
+                          "Let assistants connect over HTTP"])
         self.assertTrue(self.page.is_checked("#settings [data-setting=mcp_courses]"))
         self.assertTrue(self.page.is_checked("#settings [data-setting=mcp_recordings]"))
         for key in ("mcp_write", "mcp_links", "mcp_files", "mcp_hosted"):
@@ -333,6 +340,299 @@ class Assistants(UiTestCase):
         self.assertEqual(self.page.evaluate("() => getComputedStyle(document.getElementById('aiPanel')).backgroundColor"),
                          "rgb(22, 26, 32)")
         self.assertTrue(self.page.is_visible(".course-bar #aiCourse"))
+
+
+COPIES = """window.__copied = [];
+    document.addEventListener('copy', (e) => window.__copied.push(e.target.value));
+    navigator.clipboard.writeText = () => Promise.reject(new Error('not allowed'));"""
+
+
+class OverHttp(UiTestCase):
+    jobs = ({"jid": MEETING, "title": "Sprint planning"},)
+    config = "[assistants]\nhttp_port = 0\n"  # any free port, never the real one
+
+    def setUp(self):
+        super().setUp()
+        self.endpoint = self.app.mcp_http
+        self.addCleanup(self.turn, False)
+
+    def turn(self, on):
+        self.app.cfg.save_settings(mcp_http=on)
+        self.endpoint.apply()
+
+    def open_tab(self, on=True):
+        """The tab, with the switch as given."""
+        self.turn(on)
+        self.open()
+        self.open_settings("assistants")
+        self.page.wait_for_selector("#aiHttpShow" if on else "#settings .ai-http")
+
+    def show(self):
+        self.page.click("#aiHttpShow")
+        self.page.wait_for_selector("#aiHttpToken[type=text]")
+
+    def focus(self):
+        return self.page.evaluate("() => document.activeElement.id")
+
+    def in_page(self, text):
+        """Whether a text is anywhere in the page: its markup, or what its fields and scripts hold."""
+        return self.page.evaluate("""(t) => document.documentElement.outerHTML.includes(t) || JSON.stringify(AI).includes(t)
+            || [...document.querySelectorAll('input, textarea')].some((e) => e.value.includes(t))
+            || JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).includes(t)""", text)
+
+    def codes(self):
+        return self.page.eval_on_selector_all(".ai-http .ai-code", "els => els.map((e) => e.textContent)")
+
+    def toast(self, text):
+        self.page.wait_for_selector(f".toast >> text={text}")
+
+    def slow_token(self):
+        """The token's answer waits until the event is set."""
+        go, real = threading.Event(), self.endpoint.token
+        patched = mock.patch.object(self.endpoint, "token", lambda new=False: (go.wait(20), real(new))[1])
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.addCleanup(go.set)
+        return go
+
+    def test_the_switch(self):
+        self.open_tab(on=False)
+        self.assertFalse(self.page.is_checked("[data-setting=mcp_http]"), "off unless the user turns it on")
+        self.assertEqual(self.page.locator(".ai-http :is(button, .ai-snippet, .ai-http-sub)").count(), 0, "the switch only")
+        self.page.click("[data-setting=mcp_http]")
+        self.page.wait_for_selector("#aiHttpShow")
+        url = self.endpoint.view()["url"]
+        self.toast(f"Listening on {url}")
+        self.assertTrue(self.page.evaluate("() => document.activeElement.dataset.setting === 'mcp_http'"), "the focus stays")
+        self.assertTrue(self.app.cfg.settings()["mcp_http"])
+        self.assertEqual(self.page.input_value("#aiHttpUrl"), url)
+        self.assertEqual(self.page.eval_on_selector_all(".ai-http .ai-snippet b", "els => els.map((e) => e.textContent)"),
+                         ["Claude Code", "Cursor", "VS Code"])
+        self.assertIn("Claude Desktop can't connect", self.page.inner_text(".ai-http-note"))
+        self.show()
+        self.page.click("[data-setting=mcp_http]")
+        self.toast("Stopped listening")
+        self.page.wait_for_selector("#aiHttpShow", state="detached")
+        self.assertFalse(self.endpoint.view()["listening"])
+        self.assertFalse(self.in_page(self.endpoint.token()), "a token that was shown has gone")
+
+    def test_the_token_is_hidden_until_it_is_shown(self):
+        self.open_tab()
+        token = self.endpoint.token()
+        self.assertFalse(self.in_page(token), "not even in the hidden field")
+        self.assertEqual(self.page.get_attribute("#aiHttpToken", "type"), "password")
+        self.assertEqual([c.count("••••••••") for c in self.codes()], [1, 1, 0])
+        self.show()
+        self.assertEqual(self.page.input_value("#aiHttpToken"), token)
+        self.assertEqual([c.count(f"Bearer {token}") for c in self.codes()], [1, 1, 0], "VS Code asks for it")
+        json.loads(self.codes()[1])
+        self.assertEqual((self.focus(), self.page.get_attribute("#aiHttpShow", "aria-label")), ("aiHttpShow", "Hide the token"))
+        self.page.click("#aiHttpShow")
+        self.page.wait_for_selector("#aiHttpToken[type=password]")
+        self.assertEqual(self.focus(), "aiHttpShow")
+        self.assertFalse(self.in_page(token))
+
+    def test_another_tab_and_closing_settings_drop_the_token(self):
+        self.open_tab()
+        token = self.endpoint.token()
+        for leave in (lambda: self.page.click("#tab-models"), lambda: self.page.keyboard.press("Escape"),
+                      lambda: self.page.click("#settings [data-close] >> nth=0")):
+            self.show()
+            self.assertTrue(self.in_page(token))
+            leave()
+            self.page.wait_for_function("() => AI.token === null")
+            self.assertFalse(self.in_page(token))
+            if self.page.evaluate("() => document.getElementById('settings').open"):
+                self.page.keyboard.press("Escape")
+            self.open_settings("assistants")
+            self.page.wait_for_selector("#aiHttpToken[type=password]")
+
+    def test_an_answer_that_comes_after_closing_is_not_shown(self):
+        self.open_tab()
+        token, go = self.endpoint.token(), self.slow_token()
+        with self.page.expect_response("**/api/assistants/http/token"):
+            self.page.click("#aiHttpShow")
+            self.page.keyboard.press("Escape")
+            go.set()
+        self.open_settings("assistants")
+        self.page.wait_for_selector("#aiHttpToken[type=password]")
+        self.assertFalse(self.in_page(token))
+
+    def test_settings_drawn_again(self):
+        """The progress of a download draws Settings again (#230, #235)."""
+        self.page.add_init_script(COPIES)
+        self.open_tab()
+        token = self.endpoint.token()
+        draw = lambda: self.page.evaluate("() => renderSettings()")  # noqa: E731
+        self.show()
+        for button in ("aiHttpShow", "aiHttpTokenCopy", "aiHttpNew", "aiHttpUrlCopy"):
+            self.page.focus(f"#{button}")
+            draw()
+            self.assertEqual((self.focus(), self.page.input_value("#aiHttpToken")), (button, token))
+        self.page.focus("[data-ai-http-copy='1']")
+        draw()
+        self.assertEqual(self.page.evaluate("() => document.activeElement.dataset.aiHttpCopy"), "1")
+
+        def press(selector, key):  # drawn between the press and the release, by pointer and by Space
+            if key:
+                self.page.focus(selector)
+                self.page.keyboard.down(" ")
+                draw()
+                self.page.keyboard.up(" ")
+            else:
+                box = self.page.locator(selector).bounding_box()
+                self.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                self.page.mouse.down()
+                draw()
+                self.page.mouse.up()
+        for key in (False, True):
+            self.page.locator("#aiHttpShow").scroll_into_view_if_needed()
+            press("#aiHttpShow", key)
+            self.page.wait_for_selector("#aiHttpToken[type=password]")
+            press("#aiHttpShow", key)
+            self.page.wait_for_selector("#aiHttpToken[type=text]")
+            self.page.evaluate("() => { __copied.length = 0; }")
+            press("#aiHttpTokenCopy", key)
+            self.page.wait_for_function("() => __copied.length === 1")
+            self.assertEqual(self.page.evaluate("() => __copied"), [token])
+            self.page.once("dialog", lambda d: d.accept())
+            press("#aiHttpNew", key)
+            self.page.wait_for_function("(old) => document.getElementById('aiHttpToken').value !== old", arg=token)
+            token = self.endpoint.token()
+            self.assertEqual(self.page.input_value("#aiHttpToken"), token)
+
+    def test_copy(self):
+        self.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=self.base)
+        self.open_tab()
+        token, url = self.endpoint.token(), self.endpoint.view()["url"]
+        texts = [s["text"].replace("<token>", token) for s in assistants.http_snippets(url)]
+        for selector, said, text in (("#aiHttpUrlCopy", "Address copied", url), ("#aiHttpTokenCopy", "Token copied", token),
+                                     ("[data-ai-http-copy='0']", "Copied for Claude Code", texts[0]),
+                                     ("[data-ai-http-copy='1']", "Copied for Cursor", texts[1]),
+                                     ("[data-ai-http-copy='2']", "Copied for VS Code", texts[2])):
+            self.page.click(selector)
+            self.toast(said)
+            self.assertEqual(self.page.evaluate("() => navigator.clipboard.readText()"), text)
+            self.assertFalse(self.in_page(token), "copied, and still hidden")
+
+    def test_copy_after_a_slow_answer(self):
+        self.page.add_init_script(COPIES)  # the clipboard refused, as it can be so long after the press
+        self.open_tab()
+        token, go = self.endpoint.token(), self.slow_token()
+        self.page.click("[data-ai-http-copy='1']")
+        self.page.wait_for_timeout(1500)
+        self.assertEqual(self.page.evaluate("() => __copied"), [])
+        self.page.evaluate("() => renderSettings()")
+        go.set()
+        self.toast("Copied for Cursor")
+        copied = self.page.evaluate("() => __copied")
+        self.assertEqual([json.loads(c)["mcpServers"]["sedjem"]["headers"]["Authorization"] for c in copied], [f"Bearer {token}"])
+        self.assertEqual(self.page.evaluate("() => document.activeElement.dataset.aiHttpCopy"), "1")
+        self.assertFalse(self.in_page(token), "the text box is gone too")
+
+        self.page.evaluate("() => { document.execCommand = () => false; }")  # and the copy command as well
+        self.page.click("#aiHttpTokenCopy")
+        self.toast("Could not copy: the browser doesn't allow it so long after the press; press Copy again")
+        self.assertIsNone(self.page.get_attribute("#aiHttpTokenCopy", "aria-disabled"), "ready for the next press")
+
+    def test_a_new_token(self):
+        self.open_tab()
+        old, asked = self.endpoint.token(), []
+        self.page.once("dialog", lambda d: (asked.append(d.message), d.dismiss()))
+        self.page.click("#aiHttpNew")
+        self.assertIn("The token in use now stops working at once", asked[0])
+        self.assertEqual(self.endpoint.token(), old, "nothing without a yes")
+        self.page.once("dialog", lambda d: d.accept())
+        self.page.click("#aiHttpNew")
+        self.toast("New token made. Copy each assistant's setting again.")
+        new = self.endpoint.token()
+        self.assertNotEqual(new, old)
+        self.assertFalse(self.in_page(new), "hidden before, so hidden now")
+        self.assertEqual(self.focus(), "aiHttpNew")
+        with mock.patch.object(self.endpoint, "token", side_effect=OSError(28, "No space left on device")):
+            self.page.once("dialog", lambda d: d.accept())
+            self.page.click("#aiHttpNew")
+            self.toast("The new token couldn't be saved")
+        self.errors = [e for e in self.errors if "500" not in e]  # the failed request, as the browser logs it
+
+    def test_a_port_in_use(self):
+        with socket.socket() as other:
+            other.bind(("127.0.0.1", 0))
+            other.listen()
+            port = other.getsockname()[1]
+            self.addCleanup(self.app.cfg.data.__setitem__, "assistants", self.app.cfg.data["assistants"])
+            self.app.cfg.data["assistants"] = {"http_port": port}
+            self.open_tab(on=False)
+            self.page.click("[data-setting=mcp_http]")
+            said = f"Not listening: port {port} is in use by another program"
+            self.toast(said)
+            alert = self.page.inner_text(".ai-http .rm-error[role=alert]")
+            for part in (f"{said}.", "Close that program, then try again.", f"{self.app.cfg.storage}/config.toml",
+                         "Then use Quit Sedjem in Settings, start it again with"):
+                self.assertIn(part, alert)
+            self.assertEqual(self.page.locator(".ai-http :is(input[readonly], .ai-snippet)").count(), 0,
+                             "no address that wouldn't answer")
+            self.page.click("#aiHttpRetry")
+            self.page.wait_for_function("() => document.querySelectorAll('.toast').length > 1")
+            self.assertEqual(self.focus(), "aiHttpRetry")
+            old = self.endpoint.token()  # which assistants may have sent to the program that has the port
+            self.assertIn("If you don't know that program", self.page.inner_text("#aiHttpNewHint"))
+            self.page.once("dialog", lambda d: d.accept())
+            self.page.click("#aiHttpNew")
+            self.toast("New token made")
+            self.assertNotEqual(self.endpoint.token(), old)
+            self.assertEqual(self.focus(), "aiHttpNew")
+        self.page.click("#aiHttpRetry")
+        self.toast(f"Listening on http://127.0.0.1:{port}/mcp")
+        self.assertEqual(self.focus(), "ai-http-h", "the button has gone")
+
+    def test_other_reasons_for_not_listening(self):
+        self.open_tab(on=False)
+        for fix, text, here, not_here in (("port", "http_port in config.toml must be a port number", "Set another port", "Close"),
+                                          ("token", "the token couldn't be saved", "until this is solved", "http_port")):
+            with mock.patch.object(self.endpoint, "listen", side_effect=mcp_http.Trouble(fix, text)):
+                self.turn(True)
+            self.page.evaluate("() => loadAssistants()")
+            self.page.wait_for_selector(f".ai-http .rm-error >> text=Not listening: {text}")
+            self.assertIn(here, self.page.inner_text(".ai-http .rm-error"))
+            self.assertNotIn(not_here, self.page.inner_text(".ai-http .rm-error p"))
+            self.assertEqual(self.page.locator("#aiHttpNew").count(), 0, "no other program was asked")
+            self.turn(False)
+
+    def test_copies_of_a_transcription_have_no_token(self):
+        self.page.add_init_script(COPIES + "navigator.clipboard.writeText = async (t) => { window.__copied.push(t); };")
+        self.turn(True)
+        token = self.endpoint.token()
+        self.open(f"#/job/{MEETING}")
+        self.page.wait_for_selector("#aiPanel")
+        self.open_settings("assistants")
+        self.page.wait_for_selector("#aiHttpShow")
+        self.show()
+        self.page.keyboard.press("Escape")
+        for selector in ("#copyDetails", "#copyBtn"):
+            self.page.eval_on_selector(selector, "e => e.click()")
+        self.page.wait_for_function("() => __copied.length === 2")
+        self.assertIn("Sprint planning", self.page.evaluate("() => __copied[0]"))
+        self.assertNotIn(token, json.dumps(self.page.evaluate("() => __copied")))
+
+    def test_dark_and_narrow(self):
+        self.page.set_viewport_size({"width": 390, "height": 800})
+        self.page.emulate_media(color_scheme="dark")
+        self.open_tab()
+
+        def wide():
+            return max(self.page.evaluate("""() => [document.documentElement.scrollWidth - innerWidth,
+                ...[...document.querySelectorAll('#set-panel, #set-panel :is(.ai-http, .ai-http-sub, .ai-http-row, .ai-snippet, .ai-code, .rm-error)')]
+                    .map((e) => e.scrollWidth - e.clientWidth)]"""))
+        self.assertLessEqual(wide(), 0, "no sideways scrolling")
+        self.show()
+        self.assertLessEqual(wide(), 0, "with the token shown")
+        self.turn(False)
+        with mock.patch.object(self.endpoint, "listen", side_effect=mcp_http.Trouble("program", "port 8767 is in use by another program")):
+            self.turn(True)
+        self.page.evaluate("() => loadAssistants()")
+        self.page.wait_for_selector("#aiHttpRetry")
+        self.assertLessEqual(wide(), 0, "not listening")
 
 
 if __name__ == "__main__":
