@@ -15,8 +15,8 @@ status: executed
 
 - Issue [#53](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/53) asks for mypy or pyright in the `checks` job,
   not strict, pinned the way ruff is.
-- None of the 1,483 functions in the app and the scripts it is built with has type annotations, so a checker must work
-  from what it can infer.
+- The app and the scripts it is built with have about 1,500 functions, and none of them has type annotations. So a
+  checker must work from what it can infer.
 - Every program the workflows run is pinned by hash
   ([ADR 14](../adr/0014-everything-the-builds-install-is-pinned-by-hash.md)). The `checks` job installs the pipeline's
   tools and none of the app's packages.
@@ -45,8 +45,8 @@ status: executed
 | mypy | Python packages only, pinned by hash like ruff; the fastest of the three; also checks the code behind `os.name == "nt"` on Linux | Reports a call such as `f(*pair, x)` as having too many arguments, and knows Windows' own functions only on Windows |
 | pyright, from PyPI | Infers a little more; understands `os.name` | Runs whichever Node.js the computer has, or downloads one when it starts, so no lock pins it; skips folders that start with a dot, also when its settings name them, so it can't check `.github/scripts/`; on Linux it skips the code for Windows |
 | pyright with its `nodejs` extra, or basedpyright | As pyright, with Node.js from a lock | Four to five times mypy's size; the rest as pyright |
-| The None checks on | Would find a None that the code forgot | 95 more findings to mark at the start, and no real one among them |
-| The tests checked too | Wrong calls in the tests | About 2,000 findings, nearly all of them attributes that a `setUpClass` sets |
+| The None checks on | Would find a None that the code forgot | 115 more findings in the 75 files to mark at the start, and no real one among them |
+| The tests checked too | Wrong calls in the tests | About 1,600 findings, nearly all of them attributes that a `setUpClass` sets |
 
 ## Decision
 
