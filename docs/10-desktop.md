@@ -94,8 +94,12 @@ is: a recording that is being read then starts again at the next start and doesn
 
 A browser window (2 above) works the same: closing it leaves Sedjem in the tray, and the icon opens a new one. A
 tab in the default browser (3), and a browser window that an already running browser took over, are windows that
-Sedjem can't see, so it can neither bring them to the front nor learn that they were closed. They count as open
-until *Quit*, and no notification shows meanwhile.
+Sedjem can't see, so it can't learn that they were closed. They count as open until *Quit*, and no notification
+shows meanwhile.
+
+Sedjem can't bring any browser window to the front. So while one is open, perhaps behind other windows, a click on
+the icon or *Open Sedjem* opens one more; within 5 seconds of the last one it doesn't, so a double click opens one.
+Sedjem hides when the last of its windows closes, and *Quit* closes them all, except the default browser's tabs.
 
 ### Without a tray
 

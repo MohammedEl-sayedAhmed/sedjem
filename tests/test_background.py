@@ -9,6 +9,7 @@ import io
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -276,6 +277,43 @@ class Open(Case):
         self.window.can_activate = False
         self.assertIs(self.c.open(), False)
         self.assertEqual((self.c.state, self.window.calls), (B.SHOWN, [("activate", None)]))
+
+    def test_the_icon_opens_one_more_when_the_open_one_cant_come_to_the_front(self):
+        """A browser's window behind others: a click that does nothing looks broken."""
+        self.window.can_activate = False
+        with mock.patch.object(B.time, "monotonic", return_value=100.0) as clock:
+            self.c.start()
+            clock.return_value += B.JUST_OPENED
+            self.assertIs(self.tray.calls["open"](), True)
+            self.assertEqual((self.c.state, self.window.calls), (B.SHOWN, [("activate", None), ("show", None)]))
+
+    def test_the_icon_opens_no_other_when_the_open_one_comes_to_the_front(self):
+        with mock.patch.object(B.time, "monotonic", return_value=100.0) as clock:
+            self.c.start()
+            clock.return_value += 3600
+            self.assertIs(self.tray.calls["open"](), True)
+        self.assertEqual(self.window.calls, [("activate", None)])
+
+    def test_a_double_click_opens_one_window(self):
+        """Some trays pass each click of the two on, and a browser takes a moment to show."""
+        self.window.can_activate = False
+        with mock.patch.object(B.time, "monotonic", return_value=100.0) as clock:
+            self.hidden()
+            clock.return_value += 3600
+            self.tray.calls["open"]()
+            clock.return_value += 0.2
+            self.assertIs(self.tray.calls["open"](), False)
+            self.assertEqual(self.window.calls, [("show", None), ("activate", None)])
+            clock.return_value += B.JUST_OPENED  # and one more window counts as just opened too
+            self.tray.calls["open"]()
+            self.tray.calls["open"]()
+        self.assertEqual(self.window.calls.count(("show", None)), 2)
+
+    def test_the_icon_asks_once_for_a_hidden_window_that_cant_open(self):
+        self.hidden()
+        self.window.can_show = False
+        self.assertIs(self.tray.calls["open"](), False)
+        self.assertEqual((self.c.state, self.window.calls), (B.HIDDEN, [("show", None)]))
 
     def test_a_click_on_a_notification_opens_its_transcription(self):
         self.hidden()

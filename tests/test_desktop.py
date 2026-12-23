@@ -379,6 +379,24 @@ class WindowCase(unittest.TestCase):
 
 
 class NativeWindow(WindowCase):
+    def test_the_icon_never_makes_a_second_one(self):
+        with mock.patch.object(background, "JUST_OPENED", 0):
+            self.start()
+            self.assertTrue(wait_for(lambda: self.views and self.views[0].events.shown))
+            self.assertIs(self.tray.calls["open"](), True)
+        self.assertEqual((len(self.views), self.browsers), (1, []))
+
+    def test_a_click_while_it_is_being_made_waits_for_nothing(self):
+        """The main thread makes the first window, so a second one would be asked for behind it."""
+        window = desktop.Window(self.app, self.url, self.tray)
+        window.controller = background.Controller(self.tray, window, settings=dict, save=dict, jobs=list,
+                                                  ask_quit=lambda: None, on_quit=window.quit)
+        with mock.patch.object(background, "JUST_OPENED", 0):
+            window.controller.start()
+            self.addCleanup(window.controller.stop)
+            self.assertIs(self.tray.calls["open"](), True)
+        self.assertTrue(window.asks.empty())
+
     def test_its_close_hides_it_and_the_tray_brings_it_back(self):
         self.start()
         self.assertTrue(wait_for(lambda: self.views and self.views[0].events.shown))
@@ -541,6 +559,32 @@ class BrowserWindow(WindowCase):
             self.assertEqual(len(self.browsers), 2)
             self.controller.quit()
             self.assertTrue(self.ended())
+
+    def test_the_icon_opens_one_more_and_only_the_last_close_hides_sedjem(self):
+        with mock.patch.object(desktop, "HANDED_OVER", 60), mock.patch.object(background, "JUST_OPENED", 0), \
+                mock.patch.object(desktop, "browser_on", return_value=4321) as on:
+            self.start()
+            self.assertTrue(wait_for(lambda: self.browsers))
+            self.assertIs(self.tray.calls["open"](), True)
+            self.assertEqual(len(self.browsers), 2)
+            self.browsers[1].ended.set()  # the browser that runs took the second window, and either one can close
+            time.sleep(0.2)
+            self.assertEqual(self.controller.state, background.SHOWN)
+            on.return_value = None
+            self.browsers[0].ended.set()  # it ends with its last window
+            self.assertTrue(wait_for(lambda: self.controller.state == background.HIDDEN))
+            self.assertFalse(self.window.over.is_set())
+
+    def test_quit_with_two_windows_ends_the_browser_that_has_them(self):
+        with mock.patch.object(desktop, "HANDED_OVER", 60), mock.patch.object(background, "JUST_OPENED", 0), \
+                mock.patch.object(desktop, "browser_on", return_value=0):
+            self.start()
+            self.assertTrue(wait_for(lambda: self.browsers))
+            self.tray.calls["open"]()
+            self.browsers[1].ended.set()
+            self.controller.quit()
+            self.assertTrue(self.ended())
+            self.assertTrue(self.browsers[0].terminated)
 
     def test_one_closed_at_once_hides_sedjem_too(self):
         """A look at a finished transcription can take two seconds. No browser is left on the profile then."""

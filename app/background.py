@@ -12,7 +12,8 @@ once Sedjem quits, nothing is hidden or shown any more.
                                the first time a notice says that Sedjem still runs and how to quit it. Else Sedjem
                                quits, as it always did: nothing is left running out of sight
   open                         a click on the icon, Open Sedjem, a second start (POST /api/show) or a click on a
-                               notification, which opens that transcription
+                               notification, which opens that transcription. The icon and Open Sedjem open one more
+                               when a window is open that Sedjem can't bring to the front (a browser's)
   Quit in the tray's menu      quits at once when nothing runs. While transcriptions run, the window opens and its page
                                asks first, as Settings → Quit does (app/server.py, App.ask_quit)
   no tray, window not shown    after a start with --hidden the window opens when no tray came within 30 seconds; when
@@ -35,6 +36,7 @@ when it is shown, each at that transcription when one is given and each returnin
 import re
 import sys
 import threading
+import time
 
 NONE, SHOWN, HIDDEN = "none", "shown", "hidden"  # the window
 RUNNING, WAITING = ("running",), ("preparing", "queued")  # a job's status (app/jobs.py ACTIVE), as the icon counts it
@@ -42,6 +44,7 @@ START_WAIT = 30    # seconds a start with --hidden waits for a tray before it op
 GONE_WAIT = 120    # seconds without a tray, the window not shown, before the window opens
 BUSY_EVERY = 3     # seconds between two looks at the jobs for the icon's text, while some run
 IDLE_EVERY = 20    # and while none does
+JUST_OPENED = 5    # seconds after a window opened in which a click on the icon opens no other: a browser is slow to show
 COURSE_WAIT = 2    # seconds after a lecture's end before its course is told of: two can end at the same moment
 NAME = "Sedjem"    # the icon's text while nothing runs
 TIP_LIMIT = 63     # NotifyIcon.Text on .NET Framework takes no more, and raises on a longer text
@@ -209,6 +212,7 @@ class Controller:
         self.lock = threading.RLock()     # the state below; never held while the backend or the window is called
         self.opening = threading.Lock()   # one open at a time, so that two clicks never make two windows
         self.state = SHOWN
+        self.opened = 0.0        # when the newest window opened (time.monotonic)
         self.quitting = False
         self.failed = False      # the backend failed to start: as no tray
         self.stopped = False
@@ -274,8 +278,9 @@ class Controller:
         within START_WAIT seconds, the window opens. Else the desktop app opens its window itself, as always."""
         with self.lock:
             self.state = NONE if hidden else SHOWN
+            self.opened = time.monotonic()
         try:
-            self.backend.start(self.open, self.quit_asked, self.clicked, self.tray_changed)
+            self.backend.start(self.open_asked, self.quit_asked, self.clicked, self.tray_changed)
         except Exception as e:  # noqa: BLE001
             self.failed = True
             self.report("the tray icon", e)
@@ -350,7 +355,8 @@ class Controller:
                     return False
                 was = self.state
             try:
-                done = bool(self.window.activate(job) if was == SHOWN and not another else self.window.show(job))
+                front = was == SHOWN and not another
+                done = bool(self.window.activate(job) if front else self.window.show(job))
             except Exception as e:  # noqa: BLE001
                 self.report("opening the window", e)
                 done = False
@@ -358,8 +364,21 @@ class Controller:
                 with self.lock:
                     if not self.quitting:
                         self.state = SHOWN
+                        if not front:
+                            self.opened = time.monotonic()
         self.watch()
         return done
+
+    def open_asked(self):
+        """A click on the icon, or Open Sedjem. When the window that is open can't be brought to the front (a browser's),
+        one more opens, since a click that does nothing looks broken. Not when one has only just opened: a double
+        click gives two clicks on some trays, and an impatient user clicks again."""
+        if self.open():
+            return True
+        with self.lock:
+            if self.state != SHOWN or time.monotonic() - self.opened < JUST_OPENED:
+                return False
+        return self.open(another=True)
 
     def clicked(self, key=None):
         """A click on a notification: its transcription opens, or just the window for one without."""

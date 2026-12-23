@@ -479,7 +479,9 @@ class Window:
         brought there, so False, but a transcription that was asked for opens in one more window or tab."""
         if self.view is not None:
             return self.front(job)
-        return self.browser_window(job) if job else False
+        if job:
+            return self.browser_window(job)
+        return self.native  # the first native window is still being made: it comes to the front by itself
 
     def hide(self):
         if self.view is not None:

@@ -100,6 +100,7 @@ options side by side, since the pick sets what both desktop builds carry.
 - Sedjem owns the code for two D-Bus protocols. A test runs it against a stand-in tray on a private bus.
 - On GNOME a single click opens the menu and a double click opens the window. GNOME shows no tooltip.
 - A Linux desktop with no StatusNotifierItem tray counts as no tray. The X quits there, as before.
+- Sedjem can't bring a browser's window to the front. So the icon and *Open Sedjem* open one more when one is open.
 - On Windows a click on a notification opens its transcription only while the banner shows.
 - The user can turn the start-up entry off in Task Manager. The setting then still says on.
 - macOS would need a third backend. The issue puts macOS out of scope.
