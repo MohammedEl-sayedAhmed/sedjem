@@ -12,7 +12,10 @@ corrected version of a transcript, when the user asks for that change and agrees
 version](#saving-a-version)). Nothing it does deletes anything: every earlier version stays. When the user turns
 it on, an assistant can also start transcriptions of YouTube and Google Drive links and of recordings in the
 folders the user chose, follow them and cancel them, while Sedjem is open ([starting
-transcriptions](#starting-transcriptions)). A connection over HTTP, and ChatGPT, are planned later
+transcriptions](#starting-transcriptions)).
+
+Most assistants start Sedjem's server themselves. One that connects to an address instead can use Sedjem over HTTP on
+the same computer, when the user turns that on ([over HTTP](#over-http)). ChatGPT is planned later
 ([issue #10](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/10)).
 
 ## How it works
@@ -20,7 +23,7 @@ transcriptions](#starting-transcriptions)). A connection over HTTP, and ChatGPT,
 The assistant starts Sedjem's MCP server itself and talks to it over the server's standard input and
 output, the way MCP's stdio transport works. In the desktop build the server is the same program,
 started as `Sedjem --mcp`. From source it is `python -P -m app.mcp`, with the project folder on
-`PYTHONPATH`. Either way:
+`PYTHONPATH`. ([Over HTTP](#over-http) has what differs there.) Either way:
 
 - It reads the data folder directly, so it works while the app is closed, and it opens no network port. The tools
   that start, follow and cancel transcriptions are the exception: the app runs the transcriptions, so these tools
@@ -112,6 +115,82 @@ Configuration* opens it). Its form has `servers` at the top and says the server 
 ```
 
 The tools are used by Copilot Chat in agent mode.
+
+### Over HTTP
+
+Some assistants connect to an address instead of starting a program. For them Sedjem can answer over HTTP on this
+computer, at `http://127.0.0.1:8767/mcp`. It is off by default. The settings above are the better choice where they
+work, since they need no token and also work while Sedjem is closed.
+
+To set it up:
+
+1. Turn on *Let assistants connect over HTTP* in *Settings → Assistants*, under *Connect an assistant*.
+2. Press *Copy* next to the setting for Claude Code, Cursor or VS Code.
+3. Put the setting where the line above it says. It takes the place of the assistant's setting from above.
+4. Restart the assistant, or reload its servers.
+
+| Assistant | The setting | Where the token is kept |
+|---|---|---|
+| Claude Code | a command, `claude mcp add --transport http …` | in Claude Code's own settings, and in the terminal's history |
+| Cursor | an entry with `url` and `headers` in `mcp.json` | in that file |
+| VS Code | an entry with `"type": "http"` in `mcp.json` | in VS Code, which asks for it once; the file doesn't hold it |
+
+Claude Desktop can't use this. Its connectors over HTTP start from its maker's servers, which can't reach an address on
+this computer, so it keeps its setting above.
+
+The connection works while Sedjem is open, and the tray is enough. The address stays the same after Sedjem was closed
+and opened again, so an assistant is set up once. The tools, the switches, what is hidden and the log are the same as
+over standard input and output, because the same code answers.
+
+#### The token
+
+Each request needs a token, which Sedjem makes when the connection is first turned on. It is 32 random bytes, kept in
+`secrets.json` in the data folder next to the API keys. Settings shows it only after *Show*, and *Copy* puts it into a
+copied setting. *Make a new token* replaces it at once, and every assistant that connects over HTTP then needs the new
+one. All of them share the one token.
+
+Whoever has the token can do what the switches let assistants do, from this computer and while Sedjem is open. On a computer that
+other people sign in to, keep this connection off. While Sedjem is closed, a program of another account can take the
+port and get the token from an assistant that connects.
+
+#### Another port
+
+When another program has the port, Settings says so, and Sedjem never moves to another port by itself. Close the other
+program and press *Try again*, or choose another port in the data folder's `config.toml`:
+
+```toml
+[assistants]
+http_port = 8770
+```
+
+Then quit Sedjem, start it again and copy each assistant's setting again.
+
+When you don't know the program that has the port, press *Make a new token* as well. Assistants may have sent it the old
+one.
+
+#### For a client of your own
+
+The transport is MCP's Streamable HTTP, in the versions 2025-03-26, 2025-06-18, 2025-11-25 and 2026-07-28. The older
+HTTP transport of 2024-11-05 isn't there. Every answer is one JSON message, and there is no event stream, so `GET` and
+`DELETE` get 405. The checks run in this order, and a request that fails one gets a JSON-RPC error with a short text:
+
+| Status | When |
+|---|---|
+| 403 | `Host` isn't `127.0.0.1` with the port (`localhost` is refused too), or the request comes from a web page: it has an `Origin`, or the browser's marks of one |
+| 404 | another path than `/mcp` |
+| 401 | no token, or a wrong one, in `Authorization: Bearer <token>` |
+| 405 | another method than `POST` |
+| 415, 406 | the body isn't `application/json`, or `Accept` doesn't allow it in the answer |
+| 411, 413 | no `Content-Length`, or a body over 8 MB |
+
+In the versions up to 2025-11-25, `initialize` answers with an `Mcp-Session-Id`, which every later request sends back. A
+session goes on after Sedjem was closed and opened again. After a new token its id gets 404, and the client starts with
+`initialize` again. In 2026-07-28 the headers `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` must say the same as
+the body. At most 16 connections are open at one time, and a request has 60 seconds to arrive.
+
+[AgDR 31](agdr/AgDR-0031-assistants-over-http-with-one-token.md) records these choices.
+
+### After connecting
 
 Once connected, a first question such as "which courses do I have in Sedjem?" shows that the assistant
 can reach it.
@@ -342,6 +421,10 @@ line, and cut back to the newest 2,000 entries whenever it grows past 2,500.
 - A tool that starts, follows or cancels a transcription says that Sedjem isn't open when the app isn't running on
   the data folder the server reads. When the app runs on another folder (`SEDJEM_HOME`), copy the snippet again from
   that app, so that both read the same folder.
+- Over HTTP, Sedjem must be open, and *Settings → Assistants* must say *Listening*.
+- An assistant that reports 401 over HTTP has an old token, or none. Copy its setting again.
+- One that reports 403 uses `localhost` or another name in the address, or sends its requests from a web page, as the
+  MCP Inspector does without its proxy. Use the address as Settings shows it.
 
 ## How it is tested
 
@@ -359,17 +442,24 @@ is taken only inside a folder, and refused through `..`, a symbolic link that le
 and another extension; hosted models only when allowed; a cancel only of an assistant's transcription, which the
 app's server refuses by itself too; the answer when Sedjem isn't open; and a program on the app's port that can't
 prove it is Sedjem, with a made-up proof or the real one passed on, never gets the secret.
+`tests/test_mcp_http.py` tests the connection over HTTP on a free port, never the real one: each check with its status
+and their order, a request from a web page, the headers and statuses of each version, sessions that were changed or
+belong to an old token, the switch with connections open, a port in use, slow and too many connections, and the same
+switches, hiding and log as above. The official SDK connects there too, in 2026-07-28 and 2025-11-25.
+`tests/test_assistants_api.py` looks for the token in the answer of every other route of the app, in the exports and in
+the log, and `tests/test_ui_assistants.py` tests the part in Settings.
 `tests/test_branches.py` checks that the lock on a transcription's history holds across processes.
 
 The self-test (`Sedjem --self-test`, see [the desktop notes](10-desktop.md#self-test)) starts the
 server exactly as an assistant would, with the command from the snippets and only the environment an
-assistant passes on, and checks both protocol versions over pipes. The desktop build workflow runs it
-in the built app on Windows and Linux.
+assistant passes on, and checks both protocol versions over pipes. It also connects over HTTP in both, on a free port.
+The desktop build workflow runs it in the built app on Windows and Linux.
 
 On Linux, the self-test of a desktop build made with `desktop/build.py` passes, and the build's
 `Sedjem --mcp` answered the official SDK's client in both protocol versions, with its first answer
 about 0.2 seconds after it was started. Claude Code 2.1, connected from source with a configuration
 like the snippet, answered a question about the Prompt Engineering course through the server: it listed
 the courses, searched in English and then in Arabic letters, read the outline and a piece of lecture 4,
-and gave the link at the moment the teacher explains tokenizers. Claude Desktop, Cursor and VS Code have
-not been tried yet.
+and gave the link at the moment the teacher explains tokenizers. Over HTTP, `claude mcp list` of Claude Code 2.1.357
+connected with the copied command, in version 2026-07-28, and after a new token it reported that the token is wrong.
+Claude Desktop, Cursor and VS Code have not been tried yet.
