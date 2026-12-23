@@ -616,8 +616,8 @@ class Security(unittest.TestCase):
         for name in ("faster-whisper", "av", "sherpa-onnx", "transcribe-cpp"):
             self.assertIn(name, engines)
         self.assertEqual(actions["groups"]["github-actions"]["patterns"], ["*"], "CodeQL's init and analyze together")
-        # the PyAV ceiling in requirements.txt is kept
-        self.assertIn("av>=11,<19", (ROOT / "requirements.txt").read_text(encoding="utf-8"))
+        # the PyAV floor and ceiling in requirements.txt are kept
+        self.assertIn("av>=18.1.1,<19", (ROOT / "requirements.txt").read_text(encoding="utf-8"))
         self.assertEqual(pip["ignore"], [{"dependency-name": "av", "versions": [">=19"]}])
         # titles with an area, as the release notes group them
         self.assertEqual((pip["commit-message"]["prefix"], actions["commit-message"]["prefix"]), ("Dependencies", "Workflows"))

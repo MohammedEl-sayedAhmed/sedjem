@@ -158,7 +158,7 @@ microsoft/winget-pkgs if it is still open; once it is merged, the next version's
   soundfile, ONNX Runtime) come in a pull request of their own, any kind of release: the tests use stand-ins for the
   models, so a passing run says nothing about the transcripts, and that pull request is merged only after the
   models have run on real recordings with the new versions. It
-  leaves a range such as `av>=11,<19` alone while new releases fit it, and never proposes PyAV 19, which
+  leaves a range such as `av>=18.1.1,<19` alone while new releases fit it, and never proposes PyAV 19, which
   faster-whisper 1.2.1 can't use. Its pull requests change the requirement files, not the locks, so their quick
   checks fail until the locks are made again on their branch ([Locks](#locks)).
 - pip-audit looks up every package of every lock, those that only Windows installs too, in the Python Packaging
