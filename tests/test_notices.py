@@ -80,6 +80,7 @@ class Table(unittest.TestCase):
                         "GNU General Public License v2 (GPLv2)", "GPL version 3, or any later version",
                         "GPL-2.0 WITH Classpath-exception-2.0 AND GPL-3.0-only", "BSD-3-Clause, and GPL-2.0 for parts",
                         "GPL version 2 or (at your option) any later version", "GPLv3 or newer", "GPLv3 or any higher version",
+                        "GPL v2 or a later version", "GPLv2 or (at your choice) any later version", "GPL v2 or v3", "GPL 2 or 3",
                         "GNU General Public Licence", "GNU General\n   Public License"):
             self.assertTrue(notices.gpl_only(licence), licence)
         for licence in ("MIT", "", "LGPL-2.1-or-later", "GNU Lesser General Public License v2 or later (LGPLv2+)",

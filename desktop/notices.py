@@ -38,8 +38,8 @@ LIBRARY = re.compile(r"(?<!\.abi3)\.so(\.\d+)*$|\.dll$|\.dylib$", re.I)
 EXTENSION = re.compile(r"\.(cpython-|cp\d+-|abi3)[^/]*$", re.I)
 GPL = re.compile(r"(?<!L)GPL|(?<!Lesser )(?<!Library )General Public Licen[cs]e", re.I)
 LGPL = re.compile(r"LGPL|(?:Lesser|Library) General Public Licen[cs]e", re.I)
-# "or" before another licence to choose, and not before a later version of the same one
-OR = re.compile(r"\sor\s(?!\(?(?:at your option|(?:any )?(?:later|newer|higher|greater|above))\b)", re.I)
+# "or" before another licence to choose, and not before another version of the same one
+OR = re.compile(r"\sor\s(?!\(?(?:at your (?:option|choice)|(?:any |a )?(?:later|newer|higher|greater|above)|v?\d))", re.I)
 RULE = "=" * 100
 
 
