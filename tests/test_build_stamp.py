@@ -2,11 +2,14 @@
 which the app reads for updates. The version and channel come from SEDJEM_VERSION and SEDJEM_CHANNEL or from
 app/__init__.py, the commit and its date from git; a wrong version or a channel that contradicts the version
 stops the build. The stamp is bundled, removed from the source tree afterwards, and never committed.
+Also what the build leaves out, and that a package only the tests need stops it.
 PyInstaller is not run: its entry point is replaced.
 Run: .venv/bin/python -m unittest discover -s tests -v
 """
 import importlib.util
 import json
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -98,6 +101,7 @@ class Bundle(unittest.TestCase):
             pyinstaller.__main__ = types.SimpleNamespace(run=run)
             notices = types.ModuleType("notices")  # desktop/notices.py, with its own tests in test_notices.py
             notices.write = mock.Mock(return_value=(root / "THIRD-PARTY-NOTICES", 3))
+            notices.bundled = mock.Mock(return_value={"numpy", "pyinstaller"})
             with mock.patch.object(build, "ROOT", root), mock.patch.object(build, "STAMP", stamp_file), \
                     mock.patch.object(build, "git", fake_git), mock.patch.object(sys, "argv", ["build.py"]), \
                     mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__,
@@ -105,14 +109,29 @@ class Bundle(unittest.TestCase):
                     mock.patch.dict(build.os.environ, {"SEDJEM_VERSION": "0.2.1-preview.20261021", "SEDJEM_CHANNEL": "preview"}), \
                     mock.patch("builtins.print"):
                 build.main()
-            self.assertFalse(stamp_file.exists(), "a source checkout never keeps a stamp")
-            notices.write.assert_called_once_with(root / "build" / "Sedjem", root / "dist" / "Sedjem" / "_internal", root)
+                self.assertFalse(stamp_file.exists(), "a source checkout never keeps a stamp")
+                notices.write.assert_called_once_with(root / "build" / "Sedjem", root / "dist" / "Sedjem" / "_internal", root)
+                # the same build, from an environment that has the test tools
+                shutil.rmtree(root / "dist")
+                notices.bundled.return_value = {"numpy", "pyinstaller", "mcp", "pydantic-core"}
+                with self.assertRaises(SystemExit) as stop:
+                    build.main()
+                self.assertIn("only the tests need: mcp, pydantic-core. Build in", str(stop.exception.code))
+                notices.bundled.assert_called_with(root / "build" / "Sedjem")
         opts = seen["opts"]
         self.assertIn(f"{stamp_file}{build.os.pathsep}app", [opts[i + 1] for i, o in enumerate(opts) if o == "--add-data"])
-        # mypy is in the build's lock and pydantic, which the tests' MCP SDK brings, imports it: 4 MB nobody uses
-        self.assertIn(("--exclude-module", "mypy"), list(zip(opts, opts[1:])))
+        # mypy, which a developer's environment may have, and NumPy imports; and Python's modules for a prompt and dbm files
+        for module in ("mypy", "readline", "_gdbm", "_dbm"):
+            self.assertIn(("--exclude-module", module), list(zip(opts, opts[1:])))
         self.assertEqual(seen["stamp"]["version"], "0.2.1-preview.20261021")
         self.assertEqual(set(seen["stamp"]), {"version", "commit", "date", "channel", "built"})
+
+    def test_the_packages_that_only_the_tests_need(self):
+        found = build.tests_only()
+        self.assertLessEqual({"mcp", "pydantic", "pydantic-core", "starlette", "uvicorn", "opentelemetry-api", "jsonschema",
+                              "playwright", "coverage", "ruff", "mypy", "pywin32"}, found)
+        self.assertFalse(found & {"pyyaml", "anyio", "numpy", "pyinstaller", "pywebview"}, "the app or its build needs them")
+        self.assertEqual(found, {re.sub(r"[-_.]+", "-", name).lower() for name in found}, "spelled as notices.bundled() does")
 
     def test_a_build_without_its_stamp_fails(self):
         with tempfile.TemporaryDirectory() as d:

@@ -20,6 +20,10 @@ so a copy run from source never has one.
 Every build also gets THIRD-PARTY-NOTICES beside Sedjem's LICENSE: the licences of all it bundles, made by
 notices.py from what PyInstaller put in. A build with something in it that has no licence entry fails.
 
+A build with a package that only the tests need fails too. PyInstaller follows every import it can, also the ones
+that a library makes only when the other package is there, so build in an environment without
+requirements-dev.txt's packages.
+
 On Windows, Sedjem.exe also gets a version resource (PyInstaller's --version-file, written to build/), which
 Windows shows in the file's properties: Sedjem as the product and the description, the author as the company, the
 copyright, Sedjem.exe as the original file name, the version in full as the product version
@@ -36,6 +40,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STAMP = ROOT / "app" / "_build.json"  # bundled into app/, beside config.toml; git-ignored
+LOCKS = ROOT / ".github" / "locks"
 # a release, or a nightly preview of the next patch: 0.2.1-preview.20261021, then .2, .3 the same day
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:-preview\.\d{8}(?:\.[1-9]\d*)?)?")
 AUTHOR = "Mohammed El-sayed Ahmed"
@@ -122,6 +127,13 @@ def tray_options(platform, sep=os.pathsep):
     return opts
 
 
+def tests_only(locks=LOCKS):
+    """The packages that only the tests need: in their lock, ci.txt, and not in the app's own, source.txt."""
+    tests, own = (set(re.findall(r"^([\w.-]+)==", (locks / name).read_text(encoding="utf-8"), re.M))
+                  for name in ("ci.txt", "source.txt"))
+    return tests - own
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--console", action="store_true", help="keep a console window (debugging)")
@@ -164,6 +176,8 @@ def main():
         # not used; keeps the build smaller
         "--exclude-module", "tkinter", "--exclude-module", "matplotlib", "--exclude-module", "IPython",
         "--exclude-module", "pytest", "--exclude-module", "mypy", "--exclude-module", "hf_xet",
+        # Python's own, for a prompt (with GNU Readline) and for dbm files: the app has neither
+        "--exclude-module", "readline", "--exclude-module", "_gdbm", "--exclude-module", "_dbm",
     ]
     opts += tray_options(sys.platform, sep)
     icon = ROOT / "desktop" / "sedjem.ico"
@@ -186,7 +200,13 @@ def main():
         ok = False
     if not ok:
         sys.exit(f"desktop/build.py: the build has no stamp, or another one, at {bundled}")
-    listed, projects = notices.write(ROOT / "build" / "Sedjem", ROOT / "dist" / "Sedjem" / "_internal", ROOT)
+    work = ROOT / "build" / "Sedjem"
+    unwanted = sorted(notices.bundled(work) & tests_only())
+    if unwanted:
+        sys.exit(f"desktop/build.py: the build has packages that only the tests need: {', '.join(unwanted)}. Build in "
+                 "an environment with the packages of requirements.txt and requirements-desktop.txt alone "
+                 "(docs/10-desktop.md, Build it)")
+    listed, projects = notices.write(work, ROOT / "dist" / "Sedjem" / "_internal", ROOT)
     exe = ROOT / "dist" / "Sedjem" / ("Sedjem.exe" if sys.platform == "win32" else "Sedjem")
     print(f"\nbuilt {exe}: Sedjem {info['version']} ({info['channel']}), commit {info['commit'] or 'unknown'}")
     print(f"with the licences of the {projects} other projects in it, in {listed}")
