@@ -8,7 +8,8 @@
 3. server    the interface and the API answer
 4. job       a generated tone is uploaded, converted to 16 kHz FLAC and "transcribed" by a stand-in
              for the ElevenLabs API on 127.0.0.1 (nothing leaves the computer)
-5. video     a generated MPEG-4 clip is converted to the job page's H.264 video (app/video.py)
+5. video     a generated MPEG-4 clip is converted to the job page's video (app/video.py): H.264, or VP9 on a
+             Linux where no H.264 encoder works
 6. mcp       the assistants' server (app/mcp.py) is started as an assistant starts it (Sedjem --mcp, or
              python -m app.mcp from source) on a data folder with one transcription, and answers over
              real pipes: the 2026-07-28 discover and a search, then the initialize handshake and the tools
@@ -173,8 +174,8 @@ def check_server_and_job(tmp, results, window):
 
 
 def check_video(tmp):
-    """The H.264 encoder that the job page's video is made with, tried on a clip made with FFmpeg's own
-    MPEG-4 encoder (in every build)."""
+    """The encoder that the job page's video is made with (app/video.py), tried on a clip made with FFmpeg's own
+    MPEG-4 encoder (in every build). Windows and macOS have an H.264 encoder; on Linux VP9 is right too."""
     import av
 
     from . import video
@@ -190,7 +191,8 @@ def check_video(tmp):
     shown = video.make(clip, out, lambda t: None, lambda: False)
     with av.open(str(out)) as c:
         codec = c.streams.video[0].codec_context.name
-    return {"ok": shown == {"width": 64, "height": 48} and codec == "h264", "encoder": video.encoder(), "codec": codec}
+    right = ("h264", "vp9") if sys.platform.startswith("linux") else ("h264",)
+    return {"ok": shown == {"width": 64, "height": 48} and codec in right, "encoder": video.encoder(), "codec": codec}
 
 
 def check_mcp(tmp):

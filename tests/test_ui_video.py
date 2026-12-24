@@ -4,16 +4,20 @@ line, the keys), on a wide and a narrow screen. Audio-only transcriptions look a
 Run: .venv/bin/python -m unittest discover -s tests -p "test_ui_video.py" -v
 """
 import unittest
+from pathlib import Path
+from unittest import mock
 
+from app import video
 from media import make_clip
 from ui_support import UiTestCase
 
 VIDEO, AUDIO, LATER = "20260925-240000-a1b2", "20260925-240100-b2c3", "20260925-240200-c3d4"
+VP9 = "20260925-240300-d4e5"
 
 
 class VideoPage(UiTestCase):
     jobs = ({"jid": VIDEO, "title": "Design review", "video": (320, 180)}, {"jid": AUDIO, "title": "Phone call"},
-            {"jid": LATER, "title": "Still converting"})
+            {"jid": LATER, "title": "Still converting"}, {"jid": VP9, "title": "Made without H.264"})
 
     def job_page(self, jid=VIDEO):
         self.open(f"#/job/{jid}")
@@ -124,6 +128,24 @@ class VideoPage(UiTestCase):
         x, y = video["x"] + video["width"] / 2, video["y"] + video["height"] / 2
         self.assertTrue(self.page.evaluate("([x, y]) => !!document.elementFromPoint(x, y).closest('#videoPanel')", [x, y]),
                         "nothing is drawn over it")
+
+    def test_a_video_made_without_an_h264_encoder_plays_and_seeks(self):
+        """VP9 and Opus in the same video.mp4 (app/video.py). Every Chromium plays them, so this never skips for it."""
+        folder = Path(self.app.store.dir(VP9))
+        clip = make_clip(folder / "clip.webm", vcodec="libvpx-vp9", acodec="libopus", seconds=21.0)
+        with mock.patch.object(video, "_found", ["libvpx-vp9"]):
+            shown = video.make(clip, folder / "video.mp4", lambda t: None, lambda: False)
+        self.app.store.update(VP9, video=shown)
+        self.job_page(VP9)
+        self.page.wait_for_function("() => video.readyState >= 1")
+        self.assertEqual(self.page.evaluate("() => [video.videoWidth, video.videoHeight]"), [320, 180])
+        self.assertAlmostEqual(self.page.evaluate("() => video.duration"), 21.0, delta=0.1)
+        self.page.click(".line[data-i='2'] .ts")  # 0:08
+        self.page.wait_for_function("() => !video.paused && video.currentTime > 8.2")
+        self.page.evaluate("() => { video.pause(); video.currentTime = 16; }")
+        self.page.wait_for_function("() => !video.seeking && video.readyState >= 2")
+        self.assertAlmostEqual(self.media()["time"], 16.0, delta=0.1)
+        self.assertIsNone(self.page.evaluate("() => video.error && video.error.message"))
 
     def test_a_job_without_video_is_as_before(self):
         self.job_page(AUDIO)
