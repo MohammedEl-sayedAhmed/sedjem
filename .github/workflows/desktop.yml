@@ -139,9 +139,10 @@ jobs:
       # versions. The app is built in the second, without the test tools: huggingface_hub imports the MCP SDK when it
       # is there, and PyInstaller would bundle it. So what the build bundles can't change without a commit that
       # changes the app's lock. pip can take the second one's files from its downloads for the first, and checks
-      # their SHA-256 again.
-      # One step, with these first lines and the id after them: CodeQL's finding about this step is known on main, and
-      # the ratchet knows it by the step's first characters (AgDR-0032)
+      # their SHA-256 again. Not so for proxy-tools: the second takes the wheel that pip built for the first, from the
+      # checked source code, and no test has run in between.
+      # One step, with these first lines, and its id (and an env, if it gets one) after the run block: CodeQL's finding
+      # about this step is known on main, and the ratchet knows it by the step's first characters (AgDR-0032)
       - name: Install
         run: |
           python -m pip install --require-hashes -r .github/locks/setuptools.txt

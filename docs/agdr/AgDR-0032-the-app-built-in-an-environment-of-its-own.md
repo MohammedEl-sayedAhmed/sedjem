@@ -47,8 +47,12 @@ when the tests before it fail.
 - One step, `Install`, makes both environments, before the tests, and its first lines are the ones it had. A step of its
   own for the second would be one more finding of the kind that was triaged, and a new name for the first would make the
   known one look new. Both would fail the ratchet, with nothing new to look at.
-- pip may use the files that the same job downloaded for the tests. It checks their hashes again, and nothing comes
-  from an earlier run.
+- Made before the tests, the second environment is one that they could change. A step after the tests would rule that
+  out. That is given up, because it would protect little: the tests run in the checkout that the build packs.
+- pip may use the files that the same job downloaded for the first environment, and checks their hashes again. The one
+  exception is proxy-tools, which comes only as source code: pip builds a wheel from the checked archive for the first
+  environment, keeps it, and installs it in the second without another check. Both installs are in one step, so no test
+  runs in between. Nothing comes from an earlier run.
 - `desktop/build.py` compares the packages in the finished build with the two locks, and stops when one is in `ci.txt`
   alone. This also covers a build on a developer's computer. `desktop/notices.py` tells it which packages are in the
   build, from PyInstaller's records.
@@ -60,12 +64,11 @@ when the tests before it fail.
 
 - A build from an environment that has the test tools fails at the end, with the names of the packages.
 - The check knows only the packages in the locks. Any other package on a developer's computer that a library imports
-  still gets in.
+  still gets in. So does a test package of Debian or Ubuntu, in an environment made with `--system-site-packages`:
+  those have no list of their files, so the check doesn't recognise them. The workflow's builds have neither.
 - CodeQL shows one finding for both installs. It no longer reports the self-test from source and the build, probably
   because they run a Python whose path is in a variable. They still run the checkout's code, as before, so what was
   decided in #58 still applies to them.
-- The tests run before the build in the same checkout, as before, so the separate environment is no protection against
-  a test that changes files.
 - The tests don't run with exactly the packages of the build. The self-tests, from source and of the build, are what
   shows that the app needs none of the 27.
 - The table of licences no longer has pywin32, which only the MCP SDK needs.

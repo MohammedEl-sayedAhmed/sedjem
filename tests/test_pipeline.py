@@ -491,6 +491,11 @@ class DesktopBuild(unittest.TestCase):
                       text("desktop.yml"))
         self.assertIn('python -m venv "$RUNNER_TEMP/build-env"\n', install["run"])
         self.assertNotIn("--system-site-packages", install["run"])
+        # the new environment's Python on each system, and nothing else, is what the later steps get
+        self.assertEqual(re.findall(r"\bbuild_python=(.*?)(?:;|$)", install["run"], re.M),
+                         ['"$RUNNER_TEMP/build-env/bin/python"', '"$RUNNER_TEMP/build-env/Scripts/python.exe"',
+                          '$build_python" >> "$GITHUB_OUTPUT"'])
+        self.assertIn('if [ "$RUNNER_OS" = Windows ]; then build_python=', install["run"])
         self.assertEqual(re.findall(r"^(\S+) -m pip install .*-r (\S+)$", install["run"], re.M),
                          [("python", f"{LOCKS}/setuptools.txt"), ("python", f"{LOCKS}/ci.txt"),
                           ('"$build_python"', f"{LOCKS}/setuptools.txt"), ('"$build_python"', f"{LOCKS}/source.txt")])

@@ -241,7 +241,8 @@ and the assistants' MCP server (`Sedjem --mcp`).
 
 Build in an environment without the packages of `requirements-dev.txt`. PyInstaller follows every import it can:
 with the tests' MCP SDK installed, huggingface_hub would bring it into the app, with pydantic, starlette and others.
-The build stops, with their names, when it has a package that only the tests need. It also leaves out Python's
+The build stops, with their names, when it has a package that only the tests need. It doesn't recognise the ones that
+Debian or Ubuntu installed, which an environment made with `--system-site-packages` can use. It also leaves out Python's
 modules for a prompt (`readline`, with GNU Readline) and for dbm files (`_gdbm` and `_dbm`), which the app doesn't use.
 
 The Tests workflow ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)) runs the tests on

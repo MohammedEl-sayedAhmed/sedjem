@@ -263,10 +263,11 @@ locks, with `pip install --require-hashes`, which refuses any file whose hash is
 | `setuptools.txt` | setuptools, at `ci.txt`'s version | the jobs that install `ci.txt` or `source.txt`, first |
 | `tools.txt` | ruff and mypy at `requirements-dev.txt`'s versions, uv and pip-audit at those in `tools.in` | the quick checks, the Security workflow, and `windows-source` for uv |
 
-The Desktop build uses two of them, each in an environment of its own. It runs the tests with `ci.txt`, and then
-builds the app with `source.txt`, so that the test tools' packages can't get into the app
-([AgDR-0032](agdr/AgDR-0032-the-app-built-in-an-environment-of-its-own.md)). Both have the same versions, so the app
-is built from what was tested. `desktop/build.py` stops when a package that is in `ci.txt` alone is in the build.
+The Desktop build uses three of them, and has two environments, each with `setuptools.txt` first. It runs the tests in
+the one with `ci.txt`, and then builds the app in the one with `source.txt`, so that the test tools' packages can't
+get into the app ([AgDR-0032](agdr/AgDR-0032-the-app-built-in-an-environment-of-its-own.md)). Both have the same
+versions, so the app is built from what was tested. `desktop/build.py` stops when a package that is in `ci.txt` alone
+is in the build.
 One step makes both environments. Its first lines must stay as they are, since the CodeQL ratchet knows a finding by
 them.
 
