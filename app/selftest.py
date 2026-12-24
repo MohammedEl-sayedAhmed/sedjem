@@ -13,8 +13,10 @@
 6. mcp       the assistants' server (app/mcp.py) is started as an assistant starts it (Sedjem --mcp, or
              python -m app.mcp from source) on a data folder with one transcription, and answers over
              real pipes: the 2026-07-28 discover and a search, then the initialize handshake and the tools
-7. window    (--window) a native window opens, loads the app and closes
-8. models    (--models, downloads about 820 MB) whisper-medium and the voiceprint model are
+7. mcp_http  assistants over HTTP (app/mcp_http.py), listening in this process on a free port of 127.0.0.1, never
+             the real one: a search in each version of the protocol, and a request without the token is refused
+8. window    (--window) a native window opens, loads the app and closes
+9. models    (--models, downloads about 820 MB) whisper-medium and the voiceprint model are
              downloaded with the app's own downloader, and a public 11 s speech sample (JFK, from
              the openai/whisper repository) is transcribed with speaker labels through the app
 
@@ -30,6 +32,7 @@ import tempfile
 import threading
 import time
 import traceback
+import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -42,6 +45,7 @@ from .config import FROZEN, ROOT, Config
 from .downloads import Downloads
 from .engines import worker_command
 from .server import make_server
+from .session import LOCAL
 
 SAMPLE = "https://github.com/openai/whisper/raw/main/tests/jfk.flac"
 
@@ -195,13 +199,9 @@ def check_video(tmp):
     return {"ok": shown == {"width": 64, "height": 48} and codec in right, "encoder": video.encoder(), "codec": codec}
 
 
-def check_mcp(tmp):
-    """The assistants' server on a data folder with one transcription, started with the command and environment
-    the connection snippets give an assistant (assistants.launch) and only the variables an assistant passes on,
-    and talked to over pipes. Each run sends its messages and closes stdin: the server must answer each one with
-    a line of JSON, print nothing else on stdout, and exit."""
-    from . import mcp
-    home, jid = Path(tmp) / "mcp-home", "20260101-120000-abcd"
+def one_transcription(home):
+    """A data folder with one transcription, for the checks of the assistants' server: its id."""
+    jid = "20260101-120000-abcd"
     folder = home / "app_data" / "jobs" / jid
     folder.mkdir(parents=True)
     (folder / "job.json").write_text(json.dumps({
@@ -210,6 +210,17 @@ def check_mcp(tmp):
         encoding="utf-8")
     said = {"start": 0.5, "end": 2.0, "speaker": "1", "text": "تمام، the self-test deadline is today"}
     (folder / "transcript.json").write_text(json.dumps({"lines": [said]}, ensure_ascii=False), encoding="utf-8")
+    return jid
+
+
+def check_mcp(tmp):
+    """The assistants' server on a data folder with one transcription, started with the command and environment
+    the connection snippets give an assistant (assistants.launch) and only the variables an assistant passes on,
+    and talked to over pipes. Each run sends its messages and closes stdin: the server must answer each one with
+    a line of JSON, print nothing else on stdout, and exit."""
+    from . import mcp
+    home = Path(tmp) / "mcp-home"
+    jid = one_transcription(home)
     command, args, extra = assistants.launch(Config(home=home))
     passed = ("APPDATA", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "PATH", "PATHEXT", "PROCESSOR_ARCHITECTURE",
               "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "USERNAME", "USERPROFILE") if os.name == "nt" else \
@@ -253,6 +264,58 @@ def check_mcp(tmp):
     out["logged"] = bool(logged) and logged[0]["action"] == "search" and logged[0]["ids"] == [jid]
     out["ok"] = out["modern"]["ok"] and out["legacy"]["ok"] and out["logged"]
     return out
+
+
+def check_mcp_http(tmp):
+    """Assistants over HTTP on a data folder with one transcription: the listener that the app starts, with a port
+    of its own instead of the real one, and a search in each version of the protocol, sent as an assistant does."""
+    from . import mcp
+    from .jobs import Store
+    from .mcp_http import Endpoint
+    home = Path(tmp) / "mcp-http-home"
+    jid = one_transcription(home)
+    (home / "app_data" / "config.toml").write_text("[assistants]\nhttp_port = 0\n", encoding="utf-8")
+    cfg = Config(home=home)
+    cfg.save_settings(mcp_http=True)
+    endpoint = Endpoint(cfg, Store(cfg.storage))
+    client = {"name": "sedjem-self-test", "version": __version__}
+    search = {"name": "search", "arguments": {"query": "deadline"}}
+
+    def post(method, params, headers=None, token=True):
+        """(status, answer, headers) of one message."""
+        data = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+        auth = {"Authorization": f"Bearer {endpoint.token()}"} if token else {}
+        request = urllib.request.Request(endpoint.view()["url"], data=data, headers={
+            "Content-Type": "application/json", "Accept": "application/json, text/event-stream", **auth, **(headers or {})})
+        try:
+            with LOCAL.open(request, timeout=60) as r:
+                return r.status, json.loads(r.read()), r.headers
+        except urllib.error.HTTPError as e:
+            return e.code, {}, e.headers
+
+    def found(answer):
+        result = answer.get("result") or {}
+        return "self-test deadline" in (result.get("content") or [{}])[0].get("text", "")
+
+    try:
+        endpoint.start()
+        out = {**endpoint.view()}
+        if not out["listening"]:
+            return {**out, "ok": False}
+        meta = {mcp.VERSION_KEY: "2026-07-28", mcp.CAPABILITIES_KEY: {}, mcp.CLIENT_KEY: client}
+        out["modern"] = found(post("tools/call", {**search, "_meta": meta}, {
+            "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "search"})[1])
+        _, hello, headers = post("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": client})
+        agreed = (hello.get("result") or {}).get("protocolVersion") == "2025-06-18"
+        session = {"Mcp-Session-Id": headers.get("Mcp-Session-Id") or "", "MCP-Protocol-Version": "2025-06-18"}
+        out["legacy"] = agreed and found(post("tools/call", search, session)[1])
+        out["without_token"] = post("ping", {}, token=False)[0]
+        log = assistants.read_log(cfg)
+        out["logged"] = [e["ids"] for e in log] == [[jid], [jid]] and log[0]["client"] == f"sedjem-self-test {__version__}"
+        out["ok"] = out["modern"] and out["legacy"] and out["without_token"] == 401 and out["logged"]
+        return out
+    finally:
+        endpoint.stop()
 
 
 def check_window(url):
@@ -336,7 +399,8 @@ def run(window=False, report=None, models=False):
                   ("server", lambda: check_server_and_job(tmp, results, window)),
                   ("tray", lambda: remove_icons(results, icons)),
                   ("video", lambda: results.__setitem__("video", check_video(tmp))),
-                  ("mcp", lambda: results.__setitem__("mcp", check_mcp(tmp)))]
+                  ("mcp", lambda: results.__setitem__("mcp", check_mcp(tmp))),
+                  ("mcp_http", lambda: results.__setitem__("mcp_http", check_mcp_http(tmp)))]
         if models:
             checks.append(("models", lambda: results.__setitem__("models", check_models(tmp))))
         for name, fn in checks:
