@@ -6,6 +6,7 @@ stand-in that writes media made with PyAV (tests/youtube_support.py), so nothing
 Run: .venv/bin/python -m unittest tests.test_youtube -v
 """
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -355,6 +356,56 @@ class CourseFiles(unittest.TestCase):
         self.assertEqual(courses.paragraphs({"speaker_names": {"2": "Omar"}}, two)[-1], "[00:10] Omar: A question.")
 
 
+class HeldCourseFiles(unittest.TestCase):
+    """On Windows another program, such as a virus scanner, can hold a file for a moment. Replacing or removing the file
+    is refused then (#251)."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="sedjem-courses-"))
+        self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+        self.path = self.folder / "course.md"
+        courses._write(self.path, "one")
+
+    def names(self):
+        return sorted(p.name for p in self.folder.iterdir())
+
+    def test_held_for_a_moment(self):
+        real, refused = os.replace, []
+
+        def replace(src, dst):
+            if len(refused) < 2:
+                refused.append(dst)
+                raise PermissionError(13, "Permission denied", str(dst))
+            return real(src, dst)
+
+        with mock.patch.object(os, "replace", replace):
+            courses._write(self.path, "two")
+        self.assertEqual((self.path.read_text(encoding="utf-8"), len(refused)), ("two", 2))
+        self.assertEqual(self.names(), ["course.md"])
+
+    def test_held_for_long(self):
+        with mock.patch.object(os, "replace", side_effect=PermissionError(13, "Permission denied")), \
+                mock.patch.object(time, "sleep"), self.assertRaises(PermissionError):
+            courses._write(self.path, "two")
+        self.assertEqual(self.path.read_text(encoding="utf-8"), "one")
+        self.assertEqual(self.names(), ["course.md"], "no temporary file is left in the user's folder")
+
+    def test_an_old_title_that_is_held_stops_nothing(self):
+        courses._sync(self.folder, {"01 - Old.md": "a"}, "01 - *")
+        real = Path.unlink
+
+        def unlink(path, *args, **kwargs):
+            if path.name == "01 - Old.md":
+                raise PermissionError(13, "Permission denied", str(path))
+            return real(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "unlink", unlink):
+            courses._sync(self.folder, {"01 - New.md": "a"}, "01 - *")
+        self.assertEqual(self.names(), ["01 - New.md", "01 - Old.md", "course.md"])
+        courses._sync(self.folder, {"01 - New.md": "a"}, "01 - *")
+        self.assertEqual(self.names(), ["01 - New.md", "course.md"], "it goes once nothing holds it")
+
+
 class CourseFilesStayInside(unittest.TestCase):
     """Titles and ids are parts of file and folder names: whatever they hold (.., slashes, a drive, a name
     Windows reserves, a job.json changed by hand), every file lands in a folder directly in the courses folder."""
@@ -477,9 +528,15 @@ class Api(unittest.TestCase):
         return self.call("POST", "/api/youtube", {"url": url, "model": "elevenlabs", "confirm_upload": True, **body})
 
     def settled(self, check, timeout=30):
-        """Wait until check() is true: a job's history and course files are written just after it says it is done."""
+        """Wait until check() is true: a job's history and course files are written just after it says it is done.
+        On Windows a file can't be read while the app replaces it, so a refused read means: not yet (#251)."""
         end = time.time() + timeout
-        while not check():
+        while True:
+            try:
+                if check():
+                    return
+            except PermissionError:
+                pass
             if time.time() > end:
                 self.fail("the files never caught up with the jobs")
             time.sleep(0.05)
