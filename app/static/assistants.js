@@ -149,8 +149,9 @@ function aiHttpSettings(snippets) {
   const token = AI.token !== null ? esc(AI.token) : '<span class="ai-mask" role="img" aria-label="hidden token">••••••••</span>';
   const blocks = snippets.map((s, i) => {
     const holds = s.text.includes("<token>"), command = s.kind === "command";
-    const then = holds ? `The ${command ? "command" : "file then"} holds the token.` : `${s.client} asks for the token once: paste it then. `
-      + "After a new token, point at the stars after \"sedjem-token\" in that file, press Edit, paste it, and restart the server.";
+    const then = command ? "The command holds the token." : holds ? "The file then holds the token. After a new token, copy it again."
+      : `${s.client} asks for the token once: paste it then. After a new token, press Cancel if it asks for a client ID. Then point `
+        + "at the stars after \"sedjem-token\" in that file, press Edit, paste the new token, and restart the server.";
     return `<div class="ai-snippet">
       <div class="ai-snippet-head"><div class="set-text"><b>${esc(s.client)}</b>
         <span class="hint">${command ? "Run it in" : "Add it to"} ${esc(s.where)}. ${esc(then)}${aiRemoveFirst(s)}</span></div>
@@ -277,7 +278,7 @@ function bindAiHttp() {
   });
   click("#aiHttpTokenCopy", (b) => aiCopyToken(b, (token) => token, "Token copied"));
   click("#aiHttpNew", (b) => {
-    if (confirm("Make a new token? The token in use now stops working at once. Every assistant connected over HTTP has to get the new one: copy its setting again, as the line above it says.")) aiBusy(b, aiNewToken);
+    if (confirm("Make a new token? The token in use now stops working at once. Every assistant connected over HTTP has to get the new one: the line above its setting says how.")) aiBusy(b, aiNewToken);
   });
   $$("#settings [data-ai-http-copy]").forEach((b) => (b.onclick = () => {
     const s = AI.data.http.snippets[+b.dataset.aiHttpCopy], said = `Copied for ${s.client}`;
@@ -321,7 +322,7 @@ async function aiNewToken() {
   try { token = await aiAskToken(true); } catch (e) { toast(e.message, "error"); return false; }
   if (AI.token !== null) AI.token = token;  // shown stays shown, hidden stays hidden
   redrawTab("assistants");
-  toast("New token made. Copy each assistant's setting again, as the line above it says.");
+  toast("New token made. The line above each setting says how that assistant gets it.");
   return true;
 }
 

@@ -418,9 +418,9 @@ class OverHttp(UiTestCase):
         self.assertIn("Claude Desktop can't connect", self.page.inner_text(".ai-http-note"))
         hints = self.page.eval_on_selector_all(".ai-http .ai-snippet .hint", "els => els.map((e) => e.innerText.replace(/\\s+/g, ' ').trim())")
         self.assertEqual(hints[0], f"Run it in a terminal. The command holds the token. {REMOVE_FIRST}")
-        self.assertEqual(hints[1], "Add it to ~/.cursor/mcp.json. The file then holds the token.")
-        self.assertTrue(hints[2].endswith('After a new token, point at the stars after "sedjem-token" in that file, press Edit, '
-                                          'paste it, and restart the server.'), hints[2])
+        self.assertEqual(hints[1], "Add it to ~/.cursor/mcp.json. The file then holds the token. After a new token, copy it again.")
+        self.assertTrue(hints[2].endswith('After a new token, press Cancel if it asks for a client ID. Then point at the stars after '
+                                          '"sedjem-token" in that file, press Edit, paste the new token, and restart the server.'), hints[2])
         self.show()
         self.page.click("[data-setting=mcp_http]")
         self.toast("Stopped listening")
@@ -556,7 +556,7 @@ class OverHttp(UiTestCase):
         self.assertEqual(self.endpoint.token(), old, "nothing without a yes")
         self.page.once("dialog", lambda d: d.accept())
         self.page.click("#aiHttpNew")
-        self.toast("New token made. Copy each assistant's setting again, as the line above it says.")
+        self.toast("New token made. The line above each setting says how that assistant gets it.")
         new = self.endpoint.token()
         self.assertNotEqual(new, old)
         self.assertFalse(self.in_page(new), "hidden before, so hidden now")
