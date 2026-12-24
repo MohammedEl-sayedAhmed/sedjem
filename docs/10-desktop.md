@@ -247,11 +247,11 @@ modules for a prompt (`readline`, with GNU Readline) and for dbm files (`_gdbm` 
 
 On Linux the build also removes the debug symbols that many packages leave in their libraries, with PyInstaller's
 `--strip`. That takes about 150 MB off the folder and 45 MB off the download. The code in the libraries stays the same,
-but a debugger shows fewer function names when one of them crashes. CTranslate2's library stays exactly as its package
-has it, because the licences of Intel's MKL and NVIDIA's CUDA runtime, which are inside it, allow no change. Stripping
-it would save less than 1 MB of the download. `strip` can also leave a library in a state that Linux refuses to load.
-The self-test wouldn't notice it in a library that only other processors or graphics cards need, so the build checks
-every library, and stops with the names of the broken ones.
+but a debugger shows fewer function names when one of them crashes. One file, `libctranslate2`, stays exactly as its
+package has it, because the licences of Intel's MKL and NVIDIA's CUDA runtime, which are inside it, allow no change.
+Stripping it would save less than 1 MB of the download. `strip` can also leave a library in a state that Linux refuses
+to load. The self-test wouldn't notice it in a library that only other processors or graphics cards need, so the build
+checks every library, and stops with the names of the broken ones.
 
 The Tests workflow ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)) runs the tests on
 Windows and Linux for every push to main and pull request, and on Windows also sets Sedjem up from source

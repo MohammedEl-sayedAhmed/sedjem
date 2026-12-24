@@ -25,7 +25,7 @@ that a library makes only when the other package is there, so build in an enviro
 requirements-dev.txt's packages.
 
 On Linux, the libraries in the build lose their debug symbols, which many packages leave in: about a quarter of the
-app. CTranslate2's library stays as its package has it (UNCHANGED). A build with a library that Linux wouldn't load
+app. libctranslate2 stays as its package has it (UNCHANGED). A build with a library that Linux wouldn't load
 afterwards fails.
 
 On Windows, Sedjem.exe also gets a version resource (PyInstaller's --version-file, written to build/), which
@@ -51,8 +51,8 @@ LOCKS = ROOT / ".github" / "locks"
 # a release, or a nightly preview of the next patch: 0.2.1-preview.20261021, then .2, .3 the same day
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:-preview\.\d{8}(?:\.[1-9]\d*)?)?")
 AUTHOR = "Mohammed El-sayed Ahmed"
-# a package, and its library with Intel's MKL and NVIDIA's CUDA runtime inside: their licences let it be passed on only
-# as it is (desktop/licences/mkl and cuda)
+# a package, and its file with Intel's MKL and NVIDIA's CUDA runtime inside: their licences let it be passed on only as
+# it is (desktop/licences/mkl and cuda)
 UNCHANGED = ("ctranslate2", "ctranslate2.libs/libctranslate2-*")
 
 
