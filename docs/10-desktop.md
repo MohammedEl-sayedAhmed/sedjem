@@ -239,15 +239,21 @@ included, and the app downloads them when asked. The same executable
 runs the model worker (`Sedjem --transcribe …`), so each transcription still gets its own process,
 and the assistants' MCP server (`Sedjem --mcp`).
 
+Build in an environment without the packages of `requirements-dev.txt`. PyInstaller follows every import it can:
+with the tests' MCP SDK installed, huggingface_hub would bring it into the app, with pydantic, starlette and others.
+The build stops, with their names, when it has a package that only the tests need. It also leaves out Python's
+modules for a prompt (`readline`, with GNU Readline) and for dbm files (`_gdbm` and `_dbm`), which the app doesn't use.
+
 The Tests workflow ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)) runs the tests on
 Windows and Linux for every push to main and pull request, and on Windows also sets Sedjem up from source
 exactly as above, in PowerShell: with pip, checking that `.\app.cmd` starts it, and with uv, checking
 that its self-test passes. [The pipeline](14-pipeline.md) describes all the workflows.
 
 The GitHub Actions workflow [`.github/workflows/desktop.yml`](../.github/workflows/desktop.yml)
-builds and checks the app on Windows and Linux. It runs the unit tests, a self-test from source, the
-build, and a self-test of the build; on Windows also the real-model test, a native-window test and
-the installer, which it uploads and keeps for 7 days. It runs when started by hand
+builds and checks the app on Windows and Linux. It runs the unit tests, then, in a new environment
+without the test tools ([locks](14-pipeline.md#locks)), a self-test from source and the build, and a
+self-test of the build; on Windows also the real-model test, a native-window test and the installer,
+which it uploads and keeps for 7 days. It runs when started by hand
 (*Actions → Desktop build → Run workflow*, or `gh workflow run desktop.yml`), for a pull request that
 changes how the app is built or started, for a release from the Release workflow
 ([cutting a release](14-pipeline.md#cutting-a-release)) or a version tag pushed by hand, and for the
@@ -291,8 +297,8 @@ onnxruntime does.
 
 These are left out:
 
-- the Rust crates inside tokenizers, cryptography, pydantic-core and rpds-py, and the C and C++ code that the crates
-  bring: Oniguruma and esaxx in tokenizers. OpenSSL in cryptography is listed;
+- the Rust crates inside tokenizers and cryptography, and the C and C++ code that the crates bring: Oniguruma and
+  esaxx in tokenizers. OpenSSL in cryptography is listed;
 - headers that only describe something outside the build, such as those of Vulkan, CUDA, MPI and Windows. The
   nv-codec-headers and AMD's AMF headers in FFmpeg are listed, since its build downloads each as a project;
 - what a compiler or a generator adds to its output, such as GCC and Cython;
