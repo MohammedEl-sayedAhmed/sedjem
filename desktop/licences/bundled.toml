@@ -5,7 +5,7 @@
 # [packages.NAME], NAME as on PyPI, in lower case with hyphens:
 #   version    the version all of this was checked at. The build and tests/test_notices.py stop at any other, so
 #              that somebody looks again: at the libraries in the new wheel, at their versions and at their licences
-#   licence    the package's licence, where its metadata is wrong or too long for a line
+#   licence    the package's licence, where its metadata names none, a wrong one, or one too long for a line
 #   only       for a package with parts under the GPL alone, which can't be in a build: the paths of the other parts
 #   texts      the licence's text, for a wheel that has none
 #   source     the address of the source, which everything under the LGPL needs: at this version, or, where nobody can
@@ -16,9 +16,9 @@
 #              compiled into the package's own); texts, or none when the package's own licence files have it; note,
 #              which also names the smaller projects inside a library, whose texts are among its texts; source
 # [[libraries]]  the same, for files that come from anywhere
-# [system]       the licence of each library that a Linux build takes from Ubuntu, by its source package without the
-#                number at its end (gcc-14 is gcc). Only for the library: Ubuntu's own file, which goes into the
-#                notices, also has the licences of the package's programs. One that isn't here stops the build
+# [system]       the licence of each library that a Linux build takes from Ubuntu, by the name of its file. Ubuntu's own
+#                list, which goes into the notices, also has the licences of the package's programs and of its other
+#                libraries. A library that isn't here stops the build
 # [texts]        each text in this folder, word for word, and where it is from
 
 [packages.python]
@@ -431,6 +431,8 @@ licence = "GPL-2.0-or-later for the standard hooks, Apache-2.0 for the run-time 
 only = ["*/_pyinstaller_hooks_contrib/rthooks/*"]
 
 [packages.clr-loader]
+version = "0.3.1"
+licence = "MIT"  # its metadata names none, and its licence file is the MIT licence
 own = ["clrloader.dll"]
 
 [packages.pythonnet]
@@ -683,16 +685,18 @@ texts = ["microsoft-runtime/crtlicense.txt"]
 note = "The text is the one Python for Windows gives for the same files."
 
 [system]
-bzip2 = "bzip2-1.0.6"
-gcc = "GPL-3.0-or-later WITH GCC-exception-3.1"
-glibc = "LGPL-2.1-or-later"
-libffi = "MIT"
-openssl = "Apache-2.0"
-sqlite3 = "public domain"
-util-linux = "BSD-3-Clause"  # libuuid
-vulkan-loader = "Apache-2.0"
-xz-utils = "public domain"  # liblzma, before 5.6
-zlib = "Zlib"
+"libbz2.so.*" = "bzip2-1.0.6"
+"libcrypto.so.*" = "Apache-2.0"
+"libffi.so.*" = "MIT"
+"libgcc_s.so.*" = "GPL-3.0-or-later WITH GCC-exception-3.1"
+"liblzma.so.*" = "0BSD, or public domain before 5.6"
+"libmvec.so.*" = "LGPL-2.1-or-later"
+"libsqlite3.so.*" = "public domain"
+"libssl.so.*" = "Apache-2.0"
+"libstdc++.so.*" = "GPL-3.0-or-later WITH GCC-exception-3.1"
+"libuuid.so.*" = "BSD-3-Clause"
+"libvulkan.so.*" = "Apache-2.0"
+"libz.so.*" = "Zlib"
 
 [texts]
 "alsa-lib/COPYING.txt" = "https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.16.1.tar.bz2, COPYING (the same file in 1.2.12)"

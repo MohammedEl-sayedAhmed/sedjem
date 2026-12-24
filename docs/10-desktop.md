@@ -226,7 +226,8 @@ API key.
 ## Build it
 
 ```sh
-pip install -r requirements.txt -r requirements-desktop.txt
+pip install --require-hashes -r .github/locks/setuptools.txt
+pip install --require-hashes --no-build-isolation -r .github/locks/source.txt
 python desktop/build.py              # dist/Sedjem/ (Sedjem.exe on Windows); --console to debug
 dist/Sedjem/Sedjem --self-test     # on Windows add --report selftest.json (a windowed app has no console)
 iscc desktop/installer.iss           # Windows only (Inno Setup 6): dist/Sedjem-<version>-setup.exe
@@ -238,6 +239,9 @@ transcribe.cpp with its CPU and Vulkan backends, numpy); models and NVIDIA's CUD
 included, and the app downloads them when asked. The same executable
 runs the model worker (`Sedjem --transcribe …`), so each transcription still gets its own process,
 and the assistants' MCP server (`Sedjem --mcp`).
+
+The two locks are made for Python 3.12 and have the packages of the released app. A setup from source with `requirements.txt`
+can't build it, because PyAV's own wheel has x264 and x265 ([FFmpeg in PyAV](#ffmpeg-in-pyav)).
 
 Build in an environment without the packages of `requirements-dev.txt`. PyInstaller follows every import it can:
 with the tests' MCP SDK installed, huggingface_hub would bring it into the app, with pydantic, starlette and others.
@@ -255,7 +259,7 @@ checks every library, and stops with the names of the broken ones.
 
 The Tests workflow ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)) runs the tests on
 Windows and Linux for every push to main and pull request, and on Windows also sets Sedjem up from source
-exactly as above, in PowerShell: with pip, checking that `.\app.cmd` starts it, and with uv, checking
+with the two locks, in PowerShell: with pip, checking that `.\app.cmd` starts it, and with uv, checking
 that its self-test passes. [The pipeline](14-pipeline.md) describes all the workflows.
 
 The GitHub Actions workflow [`.github/workflows/desktop.yml`](../.github/workflows/desktop.yml)
@@ -290,7 +294,8 @@ The build stops, with a list, when it finds one of these:
 - a native library that `bundled.toml` doesn't name;
 - a package at another version than the one its entry was checked at;
 - a package, a library in one, or a library of the Linux system, that is under the GPL alone, with no exception and no
-  other licence to choose. A library of the system also needs its licence in `bundled.toml`, under `[system]`;
+  other licence to choose. A package whose metadata names no licence needs one in `bundled.toml`, and so does every
+  library of the system, under `[system]`;
 - a package, or a library in one, that is under the LGPL and has no address for its source in `bundled.toml`;
 - a part of PyInstaller that its exception for programs isn't for. `bundled.toml` lists the folders that can be in a build.
 

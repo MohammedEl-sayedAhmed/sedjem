@@ -126,8 +126,8 @@ a run with another model shares the file as it shares the audio. When the video 
 encoder that works, not enough disk space, a file it can't convert, or one that stopped the app
 twice), the transcription goes on without it, and the job's log and the Video line under *More details* say why.
 
-A setup from source has libx264, which comes with PyAV's own packages. The Windows and Linux builds of Sedjem don't have
-it ([why](10-desktop.md#ffmpeg-in-pyav)).
+A setup from source with `requirements.txt` has libx264, which comes with PyAV's own packages. The Windows and Linux
+builds of Sedjem don't have it ([why](10-desktop.md#ffmpeg-in-pyav)).
 When FFmpeg has no libx264, the video is converted with OpenH264 if FFmpeg has that, or else with the system's own
 H.264 encoder, which Windows and macOS normally have. Where no H.264 encoder works, the same `video.mp4` gets
 VP9 video and Opus sound. Chromium plays that, and so does GTK WebKit on a Linux desktop without an H.264

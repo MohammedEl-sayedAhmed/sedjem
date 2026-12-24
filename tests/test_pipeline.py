@@ -988,6 +988,17 @@ class Locks(unittest.TestCase):
         self.assertRegex(out.stdout, r"(?m)^av==[\d.]+$", "the version that PyPI and the advisories know")
         self.assertNotIn(";", out.stdout)
 
+    def test_the_pins_have_one_version_of_a_package_from_our_own_wheels(self):
+        """An upgrade can move the line for the other systems alone, and pip-audit stops at two versions of a package."""
+        with tempfile.TemporaryDirectory() as tmp:
+            lock = Path(tmp) / "ci.txt"
+            lock.write_text(f"av==18.9.0 ; sys_platform != 'win32' \\\n    --hash=sha256:{'0' * 64}\n"
+                            f"av @ {WHEELS}18.1.1-1/av-18.1.1%2Blgpl1-cp311-abi3-win_amd64.whl ; sys_platform == 'win32' \\\n"
+                            f"    --hash=sha256:{'1' * 64}\nnumpy==2.5.5 \\\n    --hash=sha256:{'2' * 64}\n", encoding="utf-8")
+            out = subprocess.run([sys.executable, str(ROOT / ".github" / "scripts" / "locks.py"), "pins", str(lock)],
+                                 capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.stdout.split(), ["av==18.1.1", "numpy==2.5.5"], out.stderr)
+
     def test_what_each_system_needs_is_added(self):
         """make() resolves the inputs for each system with the universal lock's versions, and adds what the
         universal resolution missed, as sherpa-onnx's wheels need sherpa-onnx-core."""

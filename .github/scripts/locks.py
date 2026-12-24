@@ -27,7 +27,8 @@ the packages those need in turn, for Linux and Windows on Python 3.12 (the workf
          workflow run this, to fail fast when a requirement file changed without its lock. Standard library only.
   pins   a lock's packages as NAME==VERSION, without markers and hashes: those of every system, not only the one
          it runs on. The Security workflow gives them to pip-audit. A wheel of our own (18.1.1+lgpl1) is there as the
-         version it was built from (18.1.1), since pip-audit passes over a version that PyPI doesn't have.
+         version it was built from (18.1.1), since pip-audit passes over a version that PyPI doesn't have. The
+         package's line for other systems is left out: pip-audit takes one version of each package.
 
     python .github/scripts/locks.py
     python .github/scripts/locks.py --upgrade-package numpy
@@ -286,7 +287,9 @@ def main(argv=None):
         print(f"The locks in {FOLDER}/ match the files they were made from.")
     elif args.command == "pins":
         found = packages(args.lock.read_text(encoding="utf-8"))
-        for pin in dict.fromkeys(f"{name}=={version.split('+')[0]}" for name, version, _, _ in found):
+        ours = {name for name, version, _, _ in found if "+" in version}
+        for pin in dict.fromkeys(f"{name}=={version.split('+')[0]}" for name, version, _, _ in found
+                                 if "+" in version or name not in ours):
             print(pin)
     else:
         make(args.upgrade, args.upgrade_package)

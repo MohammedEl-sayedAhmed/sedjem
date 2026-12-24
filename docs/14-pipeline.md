@@ -373,7 +373,8 @@ Setups from source and *Update now* still install the requirement files
 ([AgDR-0014](agdr/AgDR-0014-source-setups-keep-the-requirement-files.md)), so a setup from source gets the newest
 versions of the dependencies' dependencies, as before. A setup from source on Windows gets the versions of the
 checks instead with `.venv\Scripts\pip install --require-hashes -r .github/locks/setuptools.txt`, then
-`.venv\Scripts\pip install --require-hashes --no-build-isolation -r .github/locks/source.txt`.
+`.venv\Scripts\pip install --require-hashes --no-build-isolation -r .github/locks/source.txt`. Its PyAV is then the one
+without x264 and x265.
 
 What the repository doesn't pin is the runner's own software: Python with its pip, Node.js, Chrome, shellcheck, gh,
 and Inno Setup when the image has it, which GitHub updates with the image. The speech models that the Desktop

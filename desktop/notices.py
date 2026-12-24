@@ -36,8 +36,10 @@ NOT_TEXT = re.compile(r"\.(py|pyc|pyi|pyd|so|dll|js|json|toml)$", re.I)
 # a native library, but not a package's extension module, which is the package's own code
 LIBRARY = re.compile(r"(?<!\.abi3)\.so(\.\d+)*$|\.dll$|\.dylib$", re.I)
 EXTENSION = re.compile(r"\.(cpython-|cp\d+-|abi3)[^/]*$", re.I)
-GPL = re.compile(r"(?<!L)GPL|(?<!Lesser )General Public License", re.I)
-LGPL = re.compile(r"LGPL|(?:Lesser|Library) General Public License", re.I)
+GPL = re.compile(r"(?<!L)GPL|(?<!Lesser )(?<!Library )General Public Licen[cs]e", re.I)
+LGPL = re.compile(r"LGPL|(?:Lesser|Library) General Public Licen[cs]e", re.I)
+# "or" before another licence to choose, and not before a later version of the same one
+OR = re.compile(r"\sor\s(?!\(?(?:at your option|(?:any )?(?:later|newer|higher|greater|above))\b)", re.I)
 RULE = "=" * 100
 
 
@@ -112,17 +114,21 @@ def licence_name(meta):
 def gpl_only(licence):
     """Whether a licence, as a name or in a few words, is the GPL (or the AGPL) for all or a part of a project, with
     no other licence to choose and no exception for programs that contain it. The LGPL isn't meant."""
-    for part in re.split(r",|;|\band\b", licence, flags=re.I):
-        choices = re.split(r"\sor\s(?!(?:any )?later)", part, flags=re.I)
-        if all(GPL.search(c) and not re.search(r"\bWITH\s+\S*exception", c, re.I) for c in choices):
+    for part in re.split(r",|;|\band\b", " ".join(licence.split()), flags=re.I):
+        if all(GPL.search(c) and not re.search(r"\bWITH\s+\S*exception", c, re.I) for c in OR.split(part)):
             return True
     return False
 
 
-def statements(meta):
-    """All that a package's metadata says of its licence, for gpl_only: a long statement too, and the classifiers."""
-    said = (meta.get("License-Expression") or meta.get("License") or "").strip()
-    return "; ".join([said, *(c for c in meta.get_all("Classifier") or [] if c.startswith("License ::"))])
+def statements(meta, texts):
+    """All that a package says of its licence, for gpl_only: a long statement too, the classifiers, and, when they name
+    neither the GPL nor the LGPL ("see COPYING"), a text that opens with the GPL. Empty when its metadata names none."""
+    stated = (meta.get("License-Expression") or meta.get("License") or "").strip()
+    classes = [c for c in meta.get_all("Classifier") or [] if c.startswith("License ::")]
+    said = "; ".join(s for s in (stated, *classes) if s and s.upper() != "UNKNOWN")
+    if said and not GPL.search(said) and not LGPL.search(said):
+        said = "; ".join([said, *(top for _, text in texts if GPL.search(top := " ".join(text[:200].split())))])
+    return said
 
 
 def no_source(title, licence, source):
@@ -173,12 +179,15 @@ def package(dist, files, known, problems):
     texts = [(n, t) for n, t in texts if t] + from_table(known.get("texts", []))
     if not texts:
         problems.append(f"{name} {version}: no licence text, in the package or in licences/bundled.toml")
-    licence = known.get("licence") or licence_name(dist.metadata)
-    if gpl_only(known.get("licence") or statements(dist.metadata)) and "only" not in known:
+    licence, said = known.get("licence") or licence_name(dist.metadata), known.get("licence") or statements(dist.metadata, texts)
+    if not said:
+        problems.append(f"{name} {version}: its metadata names no licence. Read its text, and name the licence in "
+                        "licences/bundled.toml")
+    if gpl_only(said) and "only" not in known:
         problems.append(f"{name} {version}: under the GPL ({licence}). Leave it out of the build, or name the parts "
                         "that can be in one in licences/bundled.toml")
     source = known.get("source", "")
-    problems += no_source(f"{name} {version}", known.get("licence") or statements(dist.metadata), source)
+    problems += no_source(f"{name} {version}", said, source)
     return with_libraries(Entry(name, version, licence, texts=texts, source=source), files, known, problems)
 
 
@@ -236,13 +245,16 @@ def system_source(name, version):
 
 
 def system(name, version, packages, files, problems, known, root=Path("/usr/share")):
-    """The entry of a system's source package: its licence by known, the table's list of them, its copyright file, and
-    the common licences that file refers to. The file also has the licences of the package's programs and tests, so it
-    can't tell the library's: a package that known doesn't have is a problem."""
-    texts, licence = [], known.get(re.sub(r"-[\d.]+$", "", name), "")  # gcc-14 is gcc
-    if not licence or gpl_only(licence):
-        problems.append(f"{name} {version}, from the Linux system: " + (f"under the GPL ({licence})" if licence else
-                        "its licence isn't in licences/bundled.toml, [system]") + f". For {', '.join(sorted(files))}")
+    """The entry of a system's source package: the licences of its libraries by known, the table's list of them, its
+    copyright file, and the common licences that file refers to. The file also has the licences of the package's
+    programs, tests and other libraries, so it can't tell a library's: one that known doesn't have is a problem."""
+    texts, licences = [], []
+    for path in sorted(files):
+        licence = next((lic for pattern, lic in known.items() if matches(Path(path).name, [pattern])), "")
+        licences += [licence] if licence not in licences else []
+        if not licence or gpl_only(licence):
+            problems.append(f"{path}, from {name} {version} of the Linux system: " + (f"under the GPL ({licence})"
+                            if licence else "its licence isn't in licences/bundled.toml, [system]"))
     for pkg in sorted(packages):
         path = root / "doc" / pkg / "copyright"
         if not path.is_file():
@@ -253,7 +265,7 @@ def system(name, version, packages, files, problems, known, root=Path("/usr/shar
     texts += [(c, read(root / "common-licenses" / c)) for c in sorted(common)
               if (root / "common-licenses" / c).is_file()]
     where = "from the Linux system the build ran on: " + ", ".join(sorted({Path(f).name for f in files}))
-    return Entry(name, version, licence, where, texts=texts, source=system_source(name, version))
+    return Entry(name, version, ", ".join(licences), where, texts=texts, source=system_source(name, version))
 
 
 def installed_files():

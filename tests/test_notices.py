@@ -78,12 +78,15 @@ class Table(unittest.TestCase):
     def test_which_licences_are_the_gpl_alone(self):
         for licence in ("GPL-2.0-or-later", "GPL-3.0-only", "AGPL-3.0-or-later", "MIT AND GPL-2.0-or-later",
                         "GNU General Public License v2 (GPLv2)", "GPL version 3, or any later version",
-                        "GPL-2.0 WITH Classpath-exception-2.0 AND GPL-3.0-only", "BSD-3-Clause, and GPL-2.0 for parts"):
+                        "GPL-2.0 WITH Classpath-exception-2.0 AND GPL-3.0-only", "BSD-3-Clause, and GPL-2.0 for parts",
+                        "GPL version 2 or (at your option) any later version", "GPLv3 or newer", "GPLv3 or any higher version",
+                        "GNU General Public Licence", "GNU General\n   Public License"):
             self.assertTrue(notices.gpl_only(licence), licence)
         for licence in ("MIT", "", "LGPL-2.1-or-later", "GNU Lesser General Public License v2 or later (LGPLv2+)",
-                        "LGPL-3.0-or-later OR GPL-2.0-or-later", "MIT or GPL", "GPL-3.0-or-later WITH GCC-exception-3.1"):
+                        "LGPL-3.0-or-later OR GPL-2.0-or-later", "MIT or GPL", "GPL-3.0-or-later WITH GCC-exception-3.1",
+                        "GNU Library General Public Licence", "GPL v2 or later or MIT"):
             self.assertFalse(notices.gpl_only(licence), licence)
-        self.assertFalse([n for n, licence in self.table["system"].items() if notices.gpl_only(licence)])
+        self.assertFalse([n for n, licence in self.table["system"].items() if notices.gpl_only(licence) or n != n.lower()])
 
 
 class Installed(unittest.TestCase):
@@ -286,6 +289,16 @@ class Build(unittest.TestCase):
             {"name": "x264", "licence": "GPL-2.0-or-later", "files": ["libx264-*"], "texts": ["zlib/LICENSE.txt"]}]}
         self.stops("free 1.0: under the GPL (GPL-3.0-or-later)", "told 1.0: under the GPL", "x264, in codec 1.0: under the GPL")
 
+    def test_a_package_that_names_no_licence_stops_the_build(self):
+        title = "\n        GNU GENERAL PUBLIC LICENSE\n           Version 3, 29 June 2007\n"
+        self.add("silent", {"LICENSE": "x"}, ["silent.py"], meta="License: UNKNOWN\n")
+        self.add("points", {"COPYING": title}, ["points.py"], meta="License: see COPYING\n")
+        self.add("weaker", {"COPYING": title}, ["weaker.py"], meta="License-Expression: LGPL-3.0-or-later\n")
+        self.table["packages"] = {"weaker": {"source": "https://example.org/weaker-1.0.tar.gz"}}  # its licence adds to the GPL
+        self.stops("silent 1.0: its metadata names no licence", "points 1.0: under the GPL (see COPYING)")
+        self.table["packages"].update(silent={"licence": "MIT"}, points={"licence": "MIT OR GPL-3.0-only"})
+        self.assertIn("  silent 1.0: MIT\n", self.write())
+
     def test_something_under_the_lgpl_needs_the_address_of_its_source(self):
         self.add("weak", {"LICENSE": "x"}, ["weak.py"],
                  meta="Classifier: License :: OSI Approved :: GNU Lesser General Public License v3 (LGPLv3)\n")
@@ -418,23 +431,25 @@ class System(unittest.TestCase):
             Build.put(root / "doc" / "libdemo1" / "copyright", "See /usr/share/common-licenses/LGPL-2.1.")
             Build.put(root / "common-licenses" / "LGPL-2.1", "The LGPL")
             problems = []
-            entry = notices.system("demo-14", "1.2", {"libdemo1"}, ["/usr/lib/libdemo.so.1"], problems, {"demo": "MIT"}, root)
+            files = ["/usr/lib/libdemo.so.1", "/usr/lib/libdemo++.so.1", "/usr/lib/libmore.so.1"]
+            entry = notices.system("demo-14", "1.2", {"libdemo1"}, files, problems,
+                                   {"libdemo.so.*": "MIT", "libdemo++.so.*": "Zlib", "libmore.so.*": "MIT"}, root)
             self.assertEqual(problems, [])
             self.assertEqual([t for _, t in entry.texts], ["See /usr/share/common-licenses/LGPL-2.1.", "The LGPL"])
-            self.assertEqual(entry.licence, "MIT")
+            self.assertEqual(entry.licence, "Zlib, MIT", "each licence once, in the order of the files")
             for release, address in (({"ID": "ubuntu"}, "https://launchpad.net/ubuntu/+source/demo-14/1.2"),
                                      ({"ID": "debian"}, "https://snapshot.debian.org/package/demo-14/1.2/")):
                 with mock.patch.object(notices.platform, "freedesktop_os_release", lambda: release):
                     self.assertEqual(notices.system_source("demo-14", "1.2"), address)
             self.assertTrue(entry.source.endswith("/demo-14/1.2") or entry.source.endswith("/demo-14/1.2/"))
-            notices.system("other", "1", {"other1"}, [], problems, {"other": "MIT"}, root)
+            notices.system("other", "1", {"other1"}, [], problems, {}, root)
             self.assertIn("other 1: no ", problems[0])
 
     def test_a_library_of_the_system_needs_a_licence_that_is_not_the_gpl(self):
         with tempfile.TemporaryDirectory() as d:
             Build.put(Path(d) / "doc" / "libreadline8" / "copyright", "x")
-            for known, expected in (({}, "readline 8.2, from the Linux system: its licence isn't in"),
-                                    ({"readline": "GPL-3.0-or-later"}, "under the GPL (GPL-3.0-or-later)")):
+            for known, expected in (({"libhistory.so.*": "MIT"}, "from readline 8.2 of the Linux system: its licence isn't in"),
+                                    ({"libreadline.so.*": "GPL-3.0-or-later"}, "under the GPL (GPL-3.0-or-later)")):
                 problems = []
                 notices.system("readline", "8.2", {"libreadline8"}, ["/usr/lib/libreadline.so.8"], problems, known, Path(d))
                 self.assertEqual(len(problems), 1)

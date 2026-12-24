@@ -50,7 +50,9 @@ Chosen: PyAV's own build without the two libraries, because it changes the least
 - The check reads stated licences. GPL code inside a package that states another licence needs a look by a person, at each
   new version, as before.
 - A library that a Linux build takes from Ubuntu needs its licence in `bundled.toml`, or the build stops.
-- On Linux, a recording that has to be converted gets a VP9 video. On Windows it is made with the system's encoder.
+- On Linux, a recording that has to be converted gets a VP9 video. On Windows it is normally made with the system's encoder.
+- No workflow tests x264 now, which a setup from source still uses. When `app/video.py` or PyAV changes, someone runs
+  `tests/test_video.py` with PyPI's PyAV.
 - FFmpeg's libraries are under the LGPL, so whoever gets a build must be able to get their source. The release of the
   wheels has it, and the notices of each build name the address.
 - Dependabot doesn't see the wheels. Someone has to look for a new PyAV, and for a new FFmpeg in its build.
