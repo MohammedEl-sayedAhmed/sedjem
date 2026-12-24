@@ -30,7 +30,7 @@ saved as an MP4 file by the browser's "Save video as".
 | VP9 and Opus in MP4 | Plays and seeks in Chromium and in GTK WebKit without an H.264 decoder. The name and the address stay. Both encoders are in PyAV's FFmpeg. | More processor time than x264. Some older players may not open VP9 in an MP4 file. |
 | VP9 and Opus in WebM | The usual container for the two formats. | A second name and content type in the job folder, the server and the reruns. In a test, a page in GTK WebKit got neither the length nor an error for the WebM file. |
 | VP9 and AAC in MP4 | AAC sound could be copied as it is. | The plain Linux system can't play the sound. |
-| OpenH264 | H.264, so older players open the file. | A system without an H.264 decoder can't play it. It needs a further library. At 2 Mb/s the camera clip below took 10.6 MB instead of 5.0 MB, and the worst moment of the scrolling text had a VMAF of 75.5 instead of 91.0. |
+| OpenH264 | H.264, so older players open the file. | A system without an H.264 decoder can't play it. It needs a further library. At 2 Mb/s the camera clip below took 10.6 MB instead of the 4.0 MB of x264, both without sound, and the worst moment of the scrolling text had a VMAF of 75.5 instead of 91.0. |
 | No video without an H.264 encoder, as before | Nothing to do. | The job page has no picture. |
 
 Three clips of 60 seconds were converted from 1080p to 720p, in turns and three times each, on a Core i5-12450H that
@@ -51,7 +51,10 @@ leaves the rest of the app as it is. H.264 stays first, so nothing changes where
 
 - PyAV's own packages have x264, so their video is the same as before.
 - The order is x264, OpenH264, the system's encoder on Windows and macOS, then VP9.
-- VP9 uses the constant quality 33 and at most 2.5 Mb/s. Without that limit the scrolling text took 48.8 MB for a minute.
+- VP9 uses the constant quality 33 and about 2.5 Mb/s. That is a target, not a ceiling: the scrolling text took
+  3.0 Mb/s with its sound. Without the target it took 48.8 MB for a minute.
+- The encoder chooses the key frames itself. If it kept those of the recording, a Motion JPEG file, where every picture
+  is one, would give a video many times larger than needed. x264 still keeps them, so that its files stay the same as before.
 - AAC sound becomes Opus beside VP9 and is no longer copied.
 - A recording that already is H.264 is still copied, so a system without an H.264 decoder can't play that one.
 - The self-test accepts VP9 on Linux only. Windows and macOS normally have an H.264 encoder of their own.
