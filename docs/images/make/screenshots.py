@@ -190,12 +190,12 @@ with sync_playwright() as pw:
     # History of the Cohere transcript: names (v1), two terms fixed by hand (v2)
     api(page, "GET", f"/api/jobs/{A}")
     r = api(page, "PATCH", f"/api/jobs/{A}", {"speaker_names": content.NAMES, "message": "Names from the meeting invite"})
-    assert r["status"] == 200, r
+    assert r["status"] == 200, r  # nosec B101  # a script run by hand
     fixed = [dict(x) for x in v0]
     for i in (2, 14, 20):
         fixed[i]["text"] = first[i]["text"]
     r = api(page, "PATCH", f"/api/jobs/{A}", {"lines": fixed, "message": "English terms checked against the recording"})
-    assert r["status"] == 200, r
+    assert r["status"] == 200, r  # nosec B101  # a script run by hand
     for jid in (B, C):
         api(page, "PATCH", f"/api/jobs/{jid}", {"speaker_names": {content.SPK2[k] if jid == B else k: v
                                                                  for k, v in content.NAMES.items()}})

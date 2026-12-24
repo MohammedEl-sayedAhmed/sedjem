@@ -58,6 +58,21 @@ git ls-files -z '*.js' | xargs -0 -n 1 node --check
 git ls-files -z '*.sh' | xargs -0 shellcheck
 ```
 
+The job `code-scan` looks for security mistakes, and passes only without a finding. Correct what it finds. When the
+code is right as it is, accept the finding on its line, with the rule and the reason
+([how](docs/14-pipeline.md#the-code-scan)).
+
+```sh
+# two of its tools, once, from their lock; Opengrep is one program (docs/14-pipeline.md, The code scan)
+python -m pip install --require-hashes -r .github/locks/tools.txt
+# the Python
+git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -c bandit.yaml -q
+# the workflows
+zizmor --offline .
+# a request's text in a file's path, in the files that git knows
+opengrep scan --config .github/opengrep.yml --enable-interfile --interfile-depth=-1 --timeout=0 --strict --error app
+```
+
 The browser tests (`tests/test_ui*.py`) skip without Playwright or a browser, unless `SEDJEM_UI_REQUIRED=1` is set.
 The Linux tray's tests (`tests/test_tray_linux.py`) skip without `dbus-daemon` or jeepney, unless
 `SEDJEM_DBUS_REQUIRED=1` is set, and the Windows icon's (`tests/test_tray_windows.py`) run on Windows only.

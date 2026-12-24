@@ -1,0 +1,9 @@
+# zizmor, the code scan of the workflows and of dependabot.yml (security.yml, docs/14-pipeline.md), pinned in
+# .github/locks/tools.in. A finding fails the check: correct the workflow, or accept the finding on its line, with the
+# rule and the reason, as in
+#   shell: cmd # zizmor: ignore[misfeature] this step tests the Windows command line
+# Run: zizmor --offline .
+rules:
+  # It asks for `$/` instead of `./` before the repository's own workflows, a matter of style
+  self-repository:
+    disable: true

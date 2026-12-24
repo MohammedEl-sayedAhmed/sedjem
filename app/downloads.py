@@ -238,7 +238,7 @@ class Downloads:
                     time.sleep(0.5)
         job["state"] = "verifying"
         # git's blob id is the SHA-1 of "blob <size>\0" and the content
-        h = hashlib.sha256() if f.get("sha256") else hashlib.sha1(b"blob %d\0" % f["size"])
+        h = hashlib.sha256() if f.get("sha256") else hashlib.sha1(b"blob %d\0" % f["size"])  # nosec B324  # git's id of the file
         with open(part, "rb") as fh:
             for block in iter(lambda: fh.read(1 << 22), b""):
                 h.update(block)
@@ -268,7 +268,7 @@ class Downloads:
                     if tmp.stat().st_size != f["unpack"][member]:
                         raise RuntimeError(f"{dest.name}: not the expected size in {package.name}")
                     if os.name != "nt" and z.getinfo(member).external_attr >> 16 & 0o111:
-                        os.chmod(tmp, 0o755)
+                        os.chmod(tmp, 0o755)  # nosec B103  # a program, such as Deno
                 except BaseException:
                     tmp.unlink(missing_ok=True)
                     raise

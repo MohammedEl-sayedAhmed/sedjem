@@ -18,7 +18,7 @@ the rules for public text, and the choices still open.
 | CodeQL baseline guard (`codeql-baseline-guard.yml`) | every push to the `security-baseline` branch | puts back what anyone but the CodeQL workflow pushed there, and opens an issue |
 | Scorecard (`scorecard.yml`) | on Mondays, every push to main, and when the branch protection rules change | the OpenSSF Scorecard of the repository's own supply-chain practices, with its findings in the Security tab |
 | Footprints (`footprints.yml`) | every pull request, also when its title or description is edited | fails on AI-tool attribution in the commits, the title or the description ([ADR 15](adr/0015-no-ai-tool-attribution-in-the-history.md)) |
-| Security (`security.yml`) | every push to main and pull request, and on Mondays | pip-audit on the locks, every package the workflows install, and the dependency review of a pull request |
+| Security (`security.yml`) | every push to main and pull request, and on Mondays | pip-audit on the locks, every package the workflows install, the dependency review of a pull request, and the scan of Sedjem's own code with Bandit, zizmor and Opengrep (`code-scan`, [the code scan](#the-code-scan)) |
 | Dependabot (`.github/dependabot.yml`) | on Mondays | pull requests that update the pip requirements and the actions |
 | Pages (`pages.yml`) | pushes to main that change the website or the benchmark results it shows, after each day's stats, after a release (the Release workflow starts it, also when winget failed), by hand | the website ([site/build.py](../site/build.py)), built from main; it never follows a run for a fork's pull request |
 | Repository stats (`stats.yml`) | once a day | the numbers and charts on the `stats` branch |
@@ -83,6 +83,8 @@ each job wrote there:
   [`.github/scripts/run_tests.py`](../.github/scripts/run_tests.py).
 - ruff and actionlint mark the lines they object to, so their findings also show in the pull request's *Files
   changed* tab.
+- `code-scan` names the rule, the file and the line in its log, for each of its tools
+  ([what to do then](#the-code-scan)).
 - A browser test that failed leaves its Playwright trace and a screenshot of its page in the artifact
   `ui-failures-<system>` at the bottom of the run's page (kept for 14 days). `playwright show-trace <test>.zip`
   opens the trace, and so does [trace.playwright.dev](https://trace.playwright.dev), which reads the file in the
@@ -165,6 +167,8 @@ microsoft/winget-pkgs if it is still open; once it is merged, the next version's
 
 ## Security
 
+- A new release waits 7 days before Dependabot proposes it, so that a bad one can be found and taken back first.
+  Its security updates don't wait.
 - Dependabot opens a pull request a week for the actions and one for the minor and patch releases of the Python
   packages; a new major version comes alone. Each goes through the Tests workflow like any other change. The speech
   engines and the audio libraries they read with (faster-whisper, CTranslate2, PyAV, sherpa-onnx, transcribe-cpp,
@@ -183,6 +187,8 @@ microsoft/winget-pkgs if it is still open; once it is merged, the next version's
   repository's Security tab. This is CodeQL's advanced setup, so its default setup in the settings stays off. A
   pull request fails the check `codeql-ratchet` only on findings that main doesn't have ([the
   ratchet](#the-codeql-ratchet)).
+- The job `code-scan` runs Bandit on the Python, zizmor on the workflows and Opengrep on what the app does with a
+  request's text, and fails on any finding ([the code scan](#the-code-scan)).
 - The OpenSSF Scorecard runs every week and when the branch protection rules change, and shows what it finds in
   the Security tab. It scores the repository's own practices, such as pinned actions, token permissions, branch
   protection and dependency updates, and publishes the result to scorecard.dev
@@ -194,8 +200,8 @@ microsoft/winget-pkgs if it is still open; once it is merged, the next version's
   ([ADR 14](adr/0014-everything-the-builds-install-is-pinned-by-hash.md)). Every action is pinned to a commit,
   with its version in a comment, and Dependabot updates both. Every Python package comes from a lock with the
   SHA-256 of its files ([Locks](#locks)). A program a run downloads is checked against its SHA-256 before it
-  runs: actionlint, wingetcreate, Inno Setup 6.7.1 when the runner has no Inno Setup of its own, and the newest
-  release's installer, which the update test installs, against that release's `SHA256SUMS.txt` as *Update now*
+  runs: actionlint, Opengrep, wingetcreate, Inno Setup 6.7.1 when the runner has no Inno Setup of its own, and the
+  newest release's installer, which the update test installs, against that release's `SHA256SUMS.txt` as *Update now*
   does. The scripts the nightly preview and the stats fetch are this repository's own, at the run's commit.
   [`tests/test_pipeline.py`](../tests/test_pipeline.py) checks each of these, and that no other installer runs.
 - Each workflow starts with no permissions, and each job gets only what it needs: the write permissions are in the
@@ -244,6 +250,52 @@ unless it adds a finding:
 The findings stay in the Security tab: the ratchet decides only whether a pull request passes. To see main's, read
 `baseline.json` on the branch or filter the alerts by `branch:main`.
 
+### The code scan
+
+The job `code-scan` of the Security workflow looks for security mistakes in Sedjem's own code
+([AgDR-0031](agdr/AgDR-0031-code-scan-with-no-findings-allowed.md)). Its tools are pinned, so what they find
+changes only with a commit:
+
+| Tool | Reads | Looks for | Settings |
+|---|---|---|---|
+| Bandit | the Python except the tests | a shell started with text from elsewhere, unpacking without a check, weak hashes, parsers that are open to attack, and more | [`bandit.yaml`](../bandit.yaml) |
+| zizmor | the workflows and `dependabot.yml` | a pull request's text pasted into a script, actions that aren't pinned, a checkout that keeps its token | [`zizmor.yml`](../.github/zizmor.yml) |
+| Opengrep | the app's Python | a request's text that reaches a file's path without a check, also through other functions and files | [`opengrep.yml`](../.github/opengrep.yml), with a rule of our own |
+
+main has no findings, so the check needs no list of known ones, and a new one always fails. When it fails, correct
+the code. When the code is right as it is, accept the finding where it is, with the rule and the reason:
+
+```
+h = hashlib.sha1(name)  # nosec B324  # a short name
+shell: cmd # zizmor: ignore[misfeature] this step tests the Windows command line
+if not path.is_file():  # nosem: request-path  # the user chose this file
+```
+
+The mark moves with its line, and a review sees it next to the code.
+[`tests/test_pipeline.py`](../tests/test_pipeline.py) refuses a mark without its rule or its reason, and a rule
+turned off in the settings. The tools don't report a mark that is no longer needed, so take it out with the code it
+was for.
+
+Opengrep's rule trusts three of the app's own checks, such as `Store.dir`, which refuses an id that isn't a
+transcription's. A new check of this kind goes into the rule, once somebody has read that it really refuses. It runs
+on Linux with the program from [its releases](https://github.com/opengrep/opengrep/releases), at the version and
+SHA-256 in `security.yml`. It reads only the files that git knows, so `git add` a new one first.
+
+What the scan doesn't see:
+
+- A line with `nosem` hides every value that reaches it, also one that a later change sends there. So a new caller of
+  code with a mark needs a look in the review, and a shared helper such as `read_json` gets no mark.
+- Only a request's text in a file's path is followed. It isn't followed into a program's arguments or an answer's
+  headers, nor through a file that the app saved first. A new check in the rule is trusted, not proven.
+- None of the three reads the JavaScript. A name put into the page without `esc()` has to be seen in the review. If
+  one gets through, the page's own policy stops any script in it
+  ([AgDR-0028](agdr/AgDR-0028-a-strict-policy-and-eval-in-the-native-window-only.md)).
+- zizmor runs offline, so it doesn't look up whether an action has a known vulnerability, or whether its commit
+  belongs to the version beside it. The dependency review does the first for a pull request.
+
+A new version is set by hand: Bandit and zizmor in `.github/locks/tools.in` ([Locks](#locks)), Opengrep in
+`security.yml` with its SHA-256. New rules can come with it, so its findings are looked at in the same pull request.
+
 ### Locks
 
 The requirement files name the packages Sedjem needs, at the versions it wants. The locks in
@@ -260,7 +312,7 @@ locks, with `pip install --require-hashes`, which refuses any file whose hash is
 | `ci.txt` | `requirements.txt`, `requirements-desktop.txt` and `requirements-dev.txt` | the test jobs, and the Desktop build, which bundles what it installs |
 | `source.txt` | `requirements.txt` and `requirements-desktop.txt`, at `ci.txt`'s versions | the setup from source on Windows (`windows-source`), with pip and with uv |
 | `setuptools.txt` | setuptools, at `ci.txt`'s version | the jobs that install `ci.txt` or `source.txt`, first |
-| `tools.txt` | ruff and mypy at `requirements-dev.txt`'s versions, uv and pip-audit at those in `tools.in` | the quick checks, the Security workflow, and `windows-source` for uv |
+| `tools.txt` | ruff and mypy at `requirements-dev.txt`'s versions, uv, pip-audit, Bandit and zizmor at those in `tools.in` | the quick checks, the Security workflow, and `windows-source` for uv |
 
 pywebview needs proxy-tools, which comes only as source code, so installing it builds it. For an isolated build pip
 would fetch the newest setuptools without checking a hash, so setuptools comes first, from its lock, and pip builds

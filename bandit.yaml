@@ -1,0 +1,13 @@
+# Bandit, the code scan of the Python (.github/workflows/security.yml, docs/14-pipeline.md), pinned in
+# .github/locks/tools.in. It reads every Python file but the tests. A finding fails the check: correct the code, or
+# accept the finding on its line, with the rule and the reason, as in
+#   name = hashlib.sha1(title).hexdigest()  # nosec B324  # a short name
+# (Its warnings "nosec encountered, but no failed test" say nothing: they come for every other part of such a line.)
+# Run: git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -c bandit.yaml -q
+skips:
+  - B110  # an except that only passes: each one here is on purpose, with its reason beside it
+  - B404  # the import of subprocess: starting a shell has rules of its own (B602, B605)
+  - B406  # the import of xml.sax, used here to escape text only: reading XML with it has a rule of its own (B317)
+  - B603  # every program started without a shell, which is the safe way to start one
+  - B606  # the same, for os.startfile
+  - B607  # a program named without its folder: ffmpeg and the like are where each system puts them

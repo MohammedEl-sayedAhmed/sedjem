@@ -1,0 +1,85 @@
+# Opengrep, the code scan that follows a request's text to a file's path (security.yml, docs/14-pipeline.md). The rule
+# is Sedjem's own. A finding fails the check: check the text first, or accept the place on its line, with the reason:
+#   if not path.is_file():  # nosem: request-path  # the user chose this file
+# A mark also hides every later value that reaches its line, so don't put one in a shared helper such as read_json.
+# A mark works on the line above too. Run:
+# opengrep scan --config .github/opengrep.yml --enable-interfile --interfile-depth=-1 --timeout=0 --strict --error app
+rules:
+  - id: request-path
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A request's text reaches a file's path here, so check it first (Store.dir does it for a transcription's id), or,
+      if the user may choose this path, add "# nosem: request-path" and the reason to the line.
+    options:
+      interfile: true
+    # What a request brings to the handlers of app/server.py and app/remote.py: its address, its body and, for the
+    # methods in ROUTES, the parameters. The other parts of an address (an id, a number) can't hold a dot or a slash,
+    # by their patterns in ROUTES. tests/test_pipeline.py checks that this list has the names of those that can.
+    pattern-sources:
+      - patterns:
+          - pattern-inside: |
+              class Handler(...):
+                ...
+          - pattern-either:
+              - pattern: self.path
+              - pattern: self.rfile
+              - pattern: self.body_json(...)
+      - patterns:
+          - pattern-inside: |
+              class Handler(...):
+                ...
+          - pattern: "def $F(self, ..., $P, ...): ..."
+          - focus-metavariable: $P
+          - metavariable-regex: {metavariable: $P, regex: "^(_?params|name)$"}
+    # The app's own checks. Each refuses what isn't its kind, so what comes out of it can't lead to another place.
+    pattern-sanitizers:
+      # Store.dir (app/jobs.py) raises unless the id has the form of a transcription's
+      - patterns:
+          - pattern: $S.dir(...)
+          - metavariable-regex: {metavariable: $S, regex: "^((self[.])?(app[.]|runner[.])?store|self)$"}
+      # a version's file (app/history.py): this format takes only a number
+      - pattern: 'f"v{$N:04d}.json"'
+      # a download that the app knows, or a KeyError: its files' paths are the app's own (app/config.toml, app/hub.py)
+      - pattern: $C.download_items()[...]
+      - patterns:
+          - pattern: $ITEMS[...]
+          - pattern-inside: |
+              $ITEMS = $C.download_items()
+              ...
+    # Looking at a file, reading, writing, moving and deleting it. Working out a path alone (resolve, realpath,
+    # expanduser) isn't among them, since the place that uses the path is reported.
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: open($X, ...)
+              - pattern: os.replace($_, $X)
+              - patterns:
+                  - pattern: os.$F($X, ...)
+                  - metavariable-regex:
+                      metavariable: $F
+                      regex: "^(open|stat|lstat|scandir|listdir|walk|remove|unlink|rename|replace|mkdir|makedirs|rmdir|\
+                        utime|chmod|link|symlink|startfile)$"
+              - patterns:
+                  - pattern: os.path.$G($X, ...)
+                  - metavariable-regex:
+                      metavariable: $G
+                      regex: "^(exists|lexists|isfile|isdir|islink|getsize|getmtime)$"
+              - patterns:
+                  - pattern-either:
+                      - pattern: shutil.$H($X, ...)
+                      - pattern: shutil.$H($_, $X, ...)
+                  - metavariable-regex:
+                      metavariable: $H
+                      regex: "^(rmtree|copy|copy2|copyfile|copytree|move|unpack_archive)$"
+              - patterns:
+                  - pattern: $X.$M(...)
+                  - metavariable-regex:
+                      metavariable: $M
+                      regex: "^(open|read_text|read_bytes|write_text|write_bytes|exists|is_file|is_dir|stat|iterdir|\
+                        glob|rglob|mkdir|touch|rename|unlink|rmdir)$"
+              - patterns:
+                  - pattern: $_.$R($X)
+                  - metavariable-regex: {metavariable: $R, regex: "^(rename|replace)$"}
+          - focus-metavariable: $X

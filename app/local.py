@@ -89,13 +89,13 @@ def list_folder(path):
     outside the folder)}. LocalError when it isn't there, is a file, or can't be read."""
     given = full_path(path)
     real = os.path.realpath(given)
-    if not os.path.exists(real):
+    if not os.path.exists(real):  # nosem: request-path  # the user chose this folder
         raise LocalError(f"there is no folder at {given}")
-    if not os.path.isdir(real):
+    if not os.path.isdir(real):  # nosem: request-path  # the user chose this folder
         raise LocalError(f"{given} is a file, not a folder")
     found, folders, others, outside = [], 0, 0, 0
     try:
-        with os.scandir(real) as entries:
+        with os.scandir(real) as entries:  # nosem: request-path  # the user chose this folder
             for entry in entries:
                 kind = _entry(entry, real)
                 if kind == "folder":
@@ -120,15 +120,18 @@ def _entry(entry, real):
     leads to nothing, an entry gone since the folder was read). real: the folder's real path, so only a link needs
     os.path.realpath."""
     try:
-        if entry.is_dir():  # (a link to a folder too)
+        if entry.is_dir():  # (a link to a folder too)  # nosem: request-path  # in the folder the user chose
             return "folder"
         if not entry.is_symlink():
+            # nosem: request-path  # in the folder the user chose
             return (entry.name, entry.path) if entry.is_file() and is_recording(entry.name) else None
         target = os.path.realpath(entry.path)
+        # nosem: request-path  # a link in the folder the user chose
         if not os.path.exists(target):  # a link that leads to nothing
             return None
         if _key(os.path.dirname(target)) != _key(real):  # a link that leads out of the folder
             return "outside"
+        # nosem: request-path  # a link that stays in the folder, checked above
         return (os.path.basename(target), target) if os.path.isfile(target) and is_recording(target) else None
     except OSError:  # gone since the folder was read, or not readable
         return None
@@ -145,11 +148,11 @@ def list_files(paths):
     for path in paths:
         given = full_path(path, "file")
         real = os.path.realpath(given)
-        if not os.path.exists(real):
+        if not os.path.exists(real):  # nosem: request-path  # the user chose this file
             raise LocalError(f"there is no file at {given}")
-        if os.path.isdir(real):
+        if os.path.isdir(real):  # nosem: request-path  # the user chose this file
             folders += 1
-        elif os.path.isfile(real) and is_recording(real):
+        elif os.path.isfile(real) and is_recording(real):  # nosem: request-path  # the user chose this file
             found.append((os.path.basename(real), real))
         else:
             others += 1
@@ -279,9 +282,9 @@ def inspect(path=None, paths=None, names=None, folders=0):
         return inspect_picked(paths)
     given = full_path(path, "file or folder")
     real = os.path.realpath(given)
-    if not os.path.exists(real):
+    if not os.path.exists(real):  # nosem: request-path  # the user chose this path
         raise LocalError(f"there is no file or folder at {given}")
-    if os.path.isfile(real):
+    if os.path.isfile(real):  # nosem: request-path  # the user chose this path
         return {"kind": "file", "path": given}
     return inspect_folder(given)
 

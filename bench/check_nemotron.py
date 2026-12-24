@@ -40,8 +40,8 @@ def main():
     args = ap.parse_args()
     files = args.audio or sorted(str(p) for p in (ROOT / "data" / "private-meetings").glob("m*.wav"))
     torch.set_num_threads(args.threads)
-    processor = AutoProcessor.from_pretrained(MODEL)
-    reference = Nemotron3DiarizationForAudioFrameClassification.from_pretrained(MODEL).eval()
+    processor = AutoProcessor.from_pretrained(MODEL)  # nosec B615  # a local folder
+    reference = Nemotron3DiarizationForAudioFrameClassification.from_pretrained(MODEL).eval()  # nosec B615  # a local folder
     ours = nemotron.Model(MODEL)
     worst = 0.0
     for i, path in enumerate(files, 1):

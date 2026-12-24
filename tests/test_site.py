@@ -1097,7 +1097,7 @@ class SiteTest(unittest.TestCase):
         from it; it never checks out or fetches the stats branch, which GitHub would count as a clone, and a file it
         can't download is left out with a warning rather than stopping the publication."""
         workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
-        names = json.loads("[" + re.search(r'\n  workflow_run:\n    workflows: \[(.+)\]\n    types: \[completed\]\n', workflow).group(1) + "]")
+        names = json.loads("[" + re.search(r'\n  workflow_run:(?: #.*)?\n    workflows: \[(.+)\]\n    types: \[completed\]\n', workflow).group(1) + "]")
         self.assertEqual(names, ["Repository stats", "Desktop build"])
         for name, path in zip(names, ("stats.yml", "desktop.yml")):
             self.assertIn(f"\nname: {name}\n", (ROOT / ".github" / "workflows" / path).read_text(encoding="utf-8"))

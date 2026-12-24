@@ -147,9 +147,9 @@ def recording_path(path, settings):
         raise outside
     if not real.startswith(tuple(f if f.endswith(os.sep) else f + os.sep for f in inside)):
         raise outside
-    if not os.path.exists(real):
+    if not os.path.exists(real):  # nosem: request-path  # in a folder the user allows, checked above
         raise Refused(f"There is no file at {path}.")
-    if not os.path.isfile(real):
+    if not os.path.isfile(real):  # nosem: request-path  # in a folder the user allows, checked above
         raise Refused(f"{path} is not a file.")
     if os.path.splitext(real)[1].lower() not in RECORDING_TYPES:
         raise Refused(f"{path} is not a recording that Sedjem takes ({', '.join(RECORDING_TYPES)}).")
