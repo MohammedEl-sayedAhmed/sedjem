@@ -198,7 +198,8 @@ stop working.
 
 Settings shows only a program that has the port now. One that took the port while Sedjem was closed, and gave it back
 before Sedjem started or in the first 3 seconds after that, leaves no trace there. For those 3 seconds Sedjem waits for
-a port in use, since a Sedjem that was just closed can still hold it.
+a port in use, since a Sedjem that was just closed can still hold it. The same is true when the connection is turned off
+and soon on again.
 
 #### For a client of your own
 

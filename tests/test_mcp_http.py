@@ -792,21 +792,35 @@ class Listening(Case):
                 self.assertEqual((self.endpoint.view()["listening"], self.endpoint.view()["error"]), (True, None))
 
     @unittest.skipUnless(os.name == "nt", "how Windows shares a port")
-    def test_a_port_that_another_program_has_on_all_addresses_on_windows(self):
-        """A real "access denied": for one account Windows gives it when the first bind is exclusive."""
-        with socket.socket() as other:
-            other.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-            other.bind(("0.0.0.0", 0))
-            other.listen()
-            port = other.getsockname()[1]
-            self.config_port(port)
-            self.cfg = Config(home=self.home)
-            self.endpoint = self.new_endpoint()
-            self.turn(True)
-            self.assertEqual((self.endpoint.view()["listening"], self.endpoint.view()["fix"]), (False, "program"))
-            self.assertIn(f"port {port} is in use by another program", self.endpoint.view()["error"])
+    def test_a_port_that_windows_keeps_for_itself(self):
+        """A real "access denied". A socket on all addresses gives it too, but opens the computer to the network."""
+        listed = subprocess.run(["netsh", "interface", "ipv4", "show", "excludedportrange", "protocol=tcp"],
+                                capture_output=True, timeout=60).stdout
+        # Its words are translated, so only the lines of two numbers count. A * after them marks a range that an
+        # administrator added, whose ports a program can still ask for by number
+        starts = [int(m[1]) for m in re.finditer(rb"^[ \t]*(\d+)[ \t]+\d+[ \t]*\r?$", listed, re.M)]
+        port = next((p for p in starts if self.denied(p)), None)
+        if port is None:
+            self.skipTest(f"Windows denies no port here; the ranges that it keeps start at: {starts or 'none'}")
+        self.config_port(port)
+        self.cfg = Config(home=self.home)
+        self.endpoint = self.new_endpoint()
         self.turn(True)
-        self.assertTrue(self.endpoint.view()["listening"], self.endpoint.view())
+        view = self.endpoint.view()
+        self.assertEqual((view["listening"], view["fix"], view["error"]),
+                         (False, "program", f"port {port} is in use by another program, or Windows keeps it"))
+
+    def denied(self, port):
+        """Whether Windows answers "access denied" for the port on this computer's own address."""
+        with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            try:
+                probe.bind(("127.0.0.1", port))
+            except PermissionError:
+                return True
+            except OSError:
+                pass
+        return False
 
     def test_an_old_trouble_does_not_count_once_it_listens(self):
         """The page can ask in the moment between the two."""
