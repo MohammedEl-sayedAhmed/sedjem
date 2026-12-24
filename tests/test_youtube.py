@@ -384,9 +384,9 @@ class HeldCourseFiles(unittest.TestCase):
         self.assertEqual(self.names(), ["course.md"])
 
     def test_held_for_long(self):
-        with mock.patch.object(courses, "replace_file", side_effect=PermissionError(13, "Permission denied")):
-            with self.assertRaises(PermissionError):
-                courses._write(self.path, "two")
+        with mock.patch.object(os, "replace", side_effect=PermissionError(13, "Permission denied")), \
+                mock.patch.object(time, "sleep"), self.assertRaises(PermissionError):
+            courses._write(self.path, "two")
         self.assertEqual(self.path.read_text(encoding="utf-8"), "one")
         self.assertEqual(self.names(), ["course.md"], "no temporary file is left in the user's folder")
 

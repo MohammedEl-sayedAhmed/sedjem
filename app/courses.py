@@ -158,8 +158,9 @@ def _write(path, text):
     try:
         tmp.write_text(text, encoding="utf-8")
         replace_file(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)  # still there only when the write failed
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def ranked(jobs):
