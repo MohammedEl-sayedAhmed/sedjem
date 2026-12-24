@@ -444,6 +444,35 @@ class OverHttp(UiTestCase):
         self.assertEqual(self.focus(), "aiHttpShow")
         self.assertFalse(self.in_page(token))
 
+    def test_an_underscore_of_the_token_is_drawn_at_each_screen_scale(self):
+        """At 1.5 it was missing in every second place of the field, by pixels of the page, so two neighbours are tried."""
+        self.turn(True)
+        for scale in (1, 1.25, 1.5, 1.75, 2):
+            context = self.browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=scale)
+            self.addCleanup(context.close)
+            context.add_init_script(f"sessionStorage.setItem('sedjem-token', {json.dumps(self.app.session.secret)});")
+            self.page = context.new_page()
+            self.open_tab()
+
+            def picture(token):
+                """The start of the field, as the page draws it for this token."""
+                with mock.patch.object(self.endpoint, "token", lambda new=False: token):
+                    self.show()
+                box = self.page.locator("#aiHttpToken").bounding_box()
+                # cut in steps of 4, which are whole pixels at every scale: another cut can lose a row by itself
+                shot = self.page.screenshot(animations="disabled", clip={
+                    "x": box["x"] // 4 * 4, "y": box["y"] // 4 * 4, "width": 80, "height": 40})
+                self.page.click("#aiHttpShow")
+                self.page.wait_for_selector("#aiHttpToken[type=password]")
+                return shot
+            for margin in (18, 19):  # (a style sheet of its own, since the block is drawn again each time)
+                self.page.evaluate("""(margin) => { const sheet = new CSSStyleSheet(); sheet.replaceSync(`.ai-http { margin-top: ${margin}px !important; }`);
+                    document.adoptedStyleSheets = [sheet]; }""", margin)
+                with self.subTest(scale=scale, margin=margin):
+                    space = picture("a b")
+                    self.assertTrue(picture("a b") == space, "nothing else changes in the picture")
+                    self.assertFalse(picture("a_b") == space, "the underscore is missing")
+
     def test_another_tab_and_closing_settings_drop_the_token(self):
         self.open_tab()
         token = self.endpoint.token()

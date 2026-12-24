@@ -57,7 +57,11 @@
 .ai-http-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .ai-http-field > label { font-size: 13px; font-weight: 580; }
 .ai-http-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.ai-http-row input { flex: 1 1 220px; min-width: 0; height: 30px; padding: 0 10px; font: 12.5px var(--mono); background: var(--sunken); }
+/* geometricPrecision: without it Chromium can leave out an underscore at a screen scale of 1.5, and a token has them */
+.ai-http-row input {
+  flex: 1 1 220px; min-width: 0; height: 30px; padding: 0 10px; font: 12.5px var(--mono); text-rendering: geometricPrecision;
+  background: var(--sunken);
+}
 .set-sub .ai-http-row .btn { align-self: center; }
 .ai-http-new { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-left: -10px; }
 .ai-http-new .hint { margin: 0 0 0 10px; }
