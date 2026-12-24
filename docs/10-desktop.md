@@ -420,8 +420,8 @@ must carry, that the icon's file is there, and reports whether this desktop has 
 starts the model process and has it import everything a local run needs,
 checks that the interface and API answer, then uploads a generated tone, converts it to 16 kHz FLAC
 and has it "transcribed" by a stand-in for the ElevenLabs API on 127.0.0.1. It also converts a
-generated MPEG-4 clip to the H.264 video the job page shows, which fails if the build's FFmpeg has no
-H.264 encoder. It starts the assistants' server (`Sedjem --mcp`) the way an assistant does, on a data
+generated MPEG-4 clip to the video the job page shows. That fails if the video isn't H.264, but on Linux
+VP9 is right too. It starts the assistants' server (`Sedjem --mcp`) the way an assistant does, on a data
 folder with one transcription, and checks over pipes that it answers in both versions of the MCP
 protocol with nothing else on its output. With `--window`, a native window opens, loads the app and closes, and
 where a tray exists its icon is made first and removed after. With `--models`
