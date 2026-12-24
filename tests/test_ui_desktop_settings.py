@@ -316,6 +316,7 @@ class QuitQuestion(DesktopCase):
         self.open()
         self.page.wait_for_selector("text=Sedjem has stopped")
         self.assertEqual(seen, [self.QUESTION])
+        self.wait_for_quits(self.quits)
         self.assertEqual(len(self.quits), 1)
 
     def test_settings_quit_asks_the_same(self):

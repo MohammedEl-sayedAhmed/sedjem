@@ -206,6 +206,14 @@ class UiTestCase(unittest.TestCase):
         if not machine_trouble(text):
             self.errors.append(text)
 
+    def wait_for_quits(self, quits, count=1):
+        """Until the list of a stand-in for `on_quit` holds that many. The server answers the page first and quits
+        after that (app/server.py, quit), so a page can say that Sedjem has stopped a moment before (#249)."""
+        for _ in range(200):
+            if len(quits) >= count:
+                return
+            self.page.wait_for_timeout(50)
+
     def tearDown(self):
         if TRACES:
             self.keep_trace()
