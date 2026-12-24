@@ -446,6 +446,7 @@ class SettingsTests(unittest.TestCase):
                                                "mcp_write": False,  # assistants only read until the user says
                                                "mcp_links": False, "mcp_files": False, "mcp_folders": [],  # and start
                                                "mcp_hosted": False,  # nothing, with no hosted model, until then
+                                               "mcp_http": False,  # and no port open for them
                                                "update_check": None, "update_channel": "stable", "update_skip": None,
                                                "usage_counts": None,
                                                "remote_serve": False,  # no port open for other computers until asked
@@ -460,6 +461,7 @@ class SettingsTests(unittest.TestCase):
                                             "speaker_model": "titanet-small", "default_model": None,
                                             "mcp_courses": True, "mcp_recordings": True, "mcp_hidden": [], "mcp_write": False,
                                             "mcp_links": False, "mcp_files": False, "mcp_folders": [], "mcp_hosted": False,
+                                            "mcp_http": False,
                                             "update_check": None, "update_channel": "stable", "update_skip": None,
                                             "usage_counts": None, "remote_serve": False,
                                             "start_at_sign_in": False, "notifications": True, "close_to_tray": True,

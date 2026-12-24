@@ -1,5 +1,5 @@
 ---
-id: AgDR-0031
+id: AgDR-0034
 timestamp: 2026-12-24T08:00:00Z
 agent: claude-code
 model: claude-opus-5-6
@@ -106,7 +106,7 @@ at each accepted place, because it is the smallest way in which none of their fi
   take 5 to 10 s on a laptop, and installing the tools takes longer than that.
 - `code-scan` isn't among the checks that main requires. That is a setting for the maintainer to change
   ([the pipeline](../14-pipeline.md#before-main)).
-- 24 marks are for Bandit, 24 for Opengrep and 2 for zizmor.
+- 25 marks are for Bandit, 24 for Opengrep and 2 for zizmor.
 - A name put into the page without `esc()` isn't found by this scan. It can still change what the page shows, though
   not run a script. Building the pages' HTML with a function that escapes every value by itself would close that.
 - A new value that reaches a line with a mark isn't reported. A reviewer of a new caller has to look at the marks

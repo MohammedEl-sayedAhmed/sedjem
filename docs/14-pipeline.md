@@ -90,8 +90,9 @@ each job wrote there:
   opens the trace, and so does [trace.playwright.dev](https://trace.playwright.dev), which reads the file in the
   browser without uploading it. The trace has every step of the test with the page before and after it, its
   console and its network requests.
-- The Desktop build prints the self-tests' reports at the end of each build job, and keeps the Windows installer
-  for 7 days, also when a later check of it failed, so that it can be tried by hand.
+- The Desktop build prints the self-tests' reports, the sizes and the list of the projects in the build at the end
+  of each build job, and keeps the Windows installer for 7 days, also when a later check of it failed, so that it
+  can be tried by hand.
 - Repository stats fails on purpose when it can't read the clones, views and referrers, after it has recorded the
   downloads, stars and forks. GitHub keeps the traffic for 14 days only, so set the `STATS_TOKEN` secret again
   within that time: a fine-grained token for this repository with "Administration: Read-only" permission.
@@ -253,7 +254,7 @@ The findings stay in the Security tab: the ratchet decides only whether a pull r
 ### The code scan
 
 The job `code-scan` of the Security workflow looks for security mistakes in Sedjem's own code
-([AgDR-0031](agdr/AgDR-0031-code-scan-with-no-findings-allowed.md)). Its tools are pinned, so what they find
+([AgDR-0034](agdr/AgDR-0034-code-scan-with-no-findings-allowed.md)). Its tools are pinned, so what they find
 changes only with a commit:
 
 | Tool | Reads | Looks for | Settings |
@@ -315,10 +316,18 @@ locks, with `pip install --require-hashes`, which refuses any file whose hash is
 
 | Lock | Made from | Installed by |
 |---|---|---|
-| `ci.txt` | `requirements.txt`, `requirements-desktop.txt` and `requirements-dev.txt` | the test jobs, and the Desktop build, which bundles what it installs |
-| `source.txt` | `requirements.txt` and `requirements-desktop.txt`, at `ci.txt`'s versions | the setup from source on Windows (`windows-source`), with pip and with uv |
+| `ci.txt` | `requirements.txt`, `requirements-desktop.txt` and `requirements-dev.txt` | the test jobs, and the Desktop build for its tests |
+| `source.txt` | `requirements.txt` and `requirements-desktop.txt`, at `ci.txt`'s versions | the Desktop build for the app, which bundles what it installs, and the setup from source on Windows (`windows-source`), with pip and with uv |
 | `setuptools.txt` | setuptools, at `ci.txt`'s version | the jobs that install `ci.txt` or `source.txt`, first |
 | `tools.txt` | ruff and mypy at `requirements-dev.txt`'s versions, uv, pip-audit, Bandit and zizmor at those in `tools.in` | the quick checks, the Security workflow, and `windows-source` for uv |
+
+The Desktop build uses three of them, and has two environments, each with `setuptools.txt` first. It runs the tests in
+the one with `ci.txt`, and then builds the app in the one with `source.txt`, so that the test tools' packages can't
+get into the app ([AgDR-0032](agdr/AgDR-0032-the-app-built-in-an-environment-of-its-own.md)). Both have the same
+versions, so the app is built from what was tested. `desktop/build.py` stops when a package that is in `ci.txt` alone
+is in the build.
+One step makes both environments. Its first lines must stay as they are, since the CodeQL ratchet knows a finding by
+them.
 
 pywebview needs proxy-tools, which comes only as source code, so installing it builds it. For an isolated build pip
 would fetch the newest setuptools without checking a hash, so setuptools comes first, from its lock, and pip builds

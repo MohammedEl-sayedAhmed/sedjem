@@ -83,7 +83,8 @@ The Linux tray's tests (`tests/test_tray_linux.py`) skip without `dbus-daemon` o
 
 - `app/`: the app. `server.py` is the local server and its JSON API, `jobs.py` the queues and the job state,
   `engines.py` the local worker and the hosted services, `config.py` and `config.toml` the settings and the models,
-  `remote.py` the jobs for other computers, `mcp.py` the MCP server, and `static/` the UI.
+  `remote.py` the jobs for other computers, `mcp.py` the MCP server, `mcp_http.py` the same over HTTP, and
+  `static/` the UI.
 - `transcribe.py`, `speakers.py`, `nemotron.py` and `align.py`: the speech and speaker code. The worker runs
   `transcribe.py`. Only `transcribe.py` runs from the command line, and it reaches the other three through
   `--speakers`, `--voiceprint-model` and `--align`.
@@ -135,7 +136,9 @@ The Linux tray's tests (`tests/test_tray_linux.py`) skip without `dbus-daemon` o
   the `X-Sedjem: 1` header, and every request must be addressed to the app's own host and port
   ([the app](docs/09-app.md#api-for-scripts)).
 - In the MCP server, only protocol messages may reach stdout, transcript text is untrusted data, and writes are off
-  by default.
+  by default. Over HTTP (`app/mcp_http.py`) the checks at the top of the module run before anything else, in that order,
+  and the token goes into no log, error or answer but that of its own route. Tests set `http_port = 0` under
+  `[assistants]`, for a free port.
 - Set `SEDJEM_NO_USAGE=1` when you run the app yourself, so that no usage counts are sent. The tests never send them.
 - The safety net is thin in places: ruff checks only for errors, mypy isn't strict and leaves out the tests and the
   calls into other packages, and coverage is measured but not enforced. Run the tests near your change, and add tests

@@ -55,6 +55,7 @@ class StartAgain(UiTestCase):
                 self.page.wait_for_selector("h1:has-text('Sedjem has stopped')")
                 self.assertEqual(asked, [f"Quit Sedjem? To come back, {again}."])
                 self.check(self.page, ".welcome", f"To come back, {again}.", files)
+        self.wait_for_quits(quits, len(AGAIN))
         self.assertEqual(len(quits), len(AGAIN))
 
     def test_the_app_cannot_be_reached(self):

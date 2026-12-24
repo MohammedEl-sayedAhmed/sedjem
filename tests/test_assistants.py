@@ -220,6 +220,8 @@ class Snippets(unittest.TestCase):
         line = got["Claude Code"]["text"]
         self.assertTrue(line.startswith("claude mcp add --scope user sedjem"))
         self.assertIn(" -- ", line)
+        self.assertEqual({c: s["remove"] for c, s in got.items() if "remove" in s},
+                         {"Claude Code": "claude mcp remove --scope user sedjem"}, "it refuses a name that it has already")
         if not assistants.FROZEN:
             self.assertEqual(args, ["-P", "-m", "app.mcp"])
             self.assertEqual(env["PYTHONPATH"], str(ROOT))
@@ -246,6 +248,23 @@ class Snippets(unittest.TestCase):
             self.assertEqual(env["SEDJEM_HOME"], str(home))
         finally:
             shutil.rmtree(home, ignore_errors=True)
+
+    def test_the_configuration_over_http(self):
+        url = "http://127.0.0.1:8767/mcp"
+        got = {s["client"]: s for s in assistants.http_snippets(url)}
+        self.assertEqual(list(got), ["Claude Code", "Cursor", "VS Code"], "Claude Desktop can't connect to an address")
+        self.assertEqual(set(got["Cursor"]), set(assistants.snippets(Config(home=ROOT))[0]), "the same fields as over stdio")
+        quote = '"' if os.name == "nt" else "'"
+        self.assertEqual(got["Claude Code"]["text"], f"claude mcp add --transport http --scope user sedjem {url} "
+                                                     f"--header {quote}Authorization: Bearer <token>{quote}")
+        self.assertEqual(json.loads(got["Cursor"]["text"]), {"mcpServers": {"sedjem": {
+            "url": url, "headers": {"Authorization": "Bearer <token>"}}}})
+        vscode = json.loads(got["VS Code"]["text"])
+        self.assertEqual(vscode["servers"], {"sedjem": {
+            "type": "http", "url": url, "headers": {"Authorization": "Bearer ${input:sedjem-token}"}}})
+        self.assertEqual([(i["type"], i["id"], i["password"]) for i in vscode["inputs"]], [("promptString", "sedjem-token", True)])
+        self.assertEqual([got[c]["text"].count("<token>") for c in got], [1, 1, 0], "VS Code asks for it")
+        self.assertEqual([got[c].get("remove") for c in got], ["claude mcp remove --scope user sedjem", None, None])
 
 
 if __name__ == "__main__":

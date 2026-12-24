@@ -202,13 +202,27 @@ def system(name, version, packages, files, problems, root=Path("/usr/share")):
     return Entry(name, version, "see the text", where, texts=texts)
 
 
-def collect(work, root):
-    """(entries, problems) for the build whose records are in the folder work, of the source tree root."""
-    known, problems, entries = table(), [], []
-    installed = {}  # each installed file, and its package
+def installed_files():
+    """{each installed file: its package}"""
+    installed = {}
     for dist in metadata.distributions():
         for f in dist.files or []:
             installed.setdefault(same(f.locate()), dist)
+    return installed
+
+
+def bundled(work):
+    """The names of the installed packages with a file in the build whose records are in the folder work."""
+    installed = installed_files()
+    sources = {same(source) for _, source, kind in records(work)
+               if kind not in ("SYMLINK", "OPTION") and source not in ("", "-")}
+    return {plain(installed[path].metadata["Name"]) for path in sources if path in installed}
+
+
+def collect(work, root):
+    """(entries, problems) for the build whose records are in the folder work, of the source tree root."""
+    known, problems, entries = table(), [], []
+    installed = installed_files()
     sites = tuple({same(sysconfig.get_path(p)) + os.sep for p in ("purelib", "platlib")})
     pythons = tuple({same(sysconfig.get_path(p)) + os.sep for p in ("stdlib", "platstdlib")})
     base, own = same(sys.base_prefix) + os.sep, same(root) + os.sep

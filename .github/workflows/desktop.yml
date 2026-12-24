@@ -132,14 +132,28 @@ jobs:
         with:
           python-version: "3.12"
 
-      # From the lock, each file checked against its SHA-256, and the runner's pip as it is: what the build bundles
-      # can't change without a commit that changes the lock (docs/14-pipeline.md). setuptools first: pywebview needs
-      # proxy-tools, which comes only as source code, and pip builds it with this setuptools, never with one it
-      # would fetch unchecked for an isolated build
+      # From the lock, each file checked against its SHA-256, and the runner's pip as it is (docs/14-pipeline.md).
+      # setuptools first: pywebview needs proxy-tools, which comes only as source code, and pip builds it with this
+      # setuptools, never with one it would fetch unchecked for an isolated build.
+      # Two environments: the runner's Python gets the tests' lock, and a new one gets the app's lock, at the same
+      # versions. The app is built in the second, without the test tools: huggingface_hub imports the MCP SDK when it
+      # is there, and PyInstaller would bundle it. So what the build bundles can't change without a commit that
+      # changes the app's lock. pip can take the second one's files from its downloads for the first, and checks
+      # their SHA-256 again. Not so for proxy-tools: the second takes the wheel that pip built for the first, from the
+      # checked source code, and no test has run in between.
+      # One step, with these first lines, and its id (and an env, if it gets one) after the run block: CodeQL's finding
+      # about this step is known on main, and the ratchet knows it by the step's first characters (AgDR-0032)
       - name: Install
         run: |
           python -m pip install --require-hashes -r .github/locks/setuptools.txt
           python -m pip install --require-hashes --no-build-isolation -r .github/locks/ci.txt
+          python -m venv "$RUNNER_TEMP/build-env"
+          build_python="$RUNNER_TEMP/build-env/bin/python"
+          if [ "$RUNNER_OS" = Windows ]; then build_python="$RUNNER_TEMP/build-env/Scripts/python.exe"; fi
+          "$build_python" -m pip install --require-hashes -r .github/locks/setuptools.txt
+          "$build_python" -m pip install --require-hashes --no-build-isolation -r .github/locks/source.txt
+          echo "build_python=$build_python" >> "$GITHUB_OUTPUT"
+        id: install
 
       - name: Tests (the hosted services are local stand-ins; no models needed)
         run: python .github/scripts/run_tests.py --title "Tests before the build on $RUNNER_OS"
@@ -162,12 +176,15 @@ jobs:
           if-no-files-found: ignore
 
       - name: Self-test from source
-        run: python -m app.desktop --self-test --report selftest-source.json
+        run: '"$BUILD_PYTHON" -m app.desktop --self-test --report selftest-source.json'
+        env:
+          BUILD_PYTHON: ${{ steps.install.outputs.build_python }}
 
       - name: Build
         # the build's stamp (app/_build.json) names this version and channel
-        run: python desktop/build.py
+        run: '"$BUILD_PYTHON" desktop/build.py'
         env:
+          BUILD_PYTHON: ${{ steps.install.outputs.build_python }}
           SEDJEM_VERSION: ${{ needs.version.outputs.version }}
           SEDJEM_CHANNEL: ${{ needs.version.outputs.channel }}
 
@@ -519,11 +536,19 @@ jobs:
           path: dist/Sedjem
           retention-days: 7
 
-      - name: Linux archive (published builds)
-        if: runner.os == 'Linux' && needs.version.outputs.publish == 'true'
+      - name: Linux archive
+        # made for every build, for its size below; uploaded only when it is published
+        if: runner.os == 'Linux'
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: tar -czf "dist/Sedjem-$VERSION-linux-x64.tar.gz" -C dist Sedjem
+
+      - name: What is in the build, and its size
+        # the size of the download and of the folder, and the list that opens the licence notices: every project in it
+        run: |
+          ls -l dist
+          du -sm dist/Sedjem
+          sed -n '/^====/q; /^  /p' dist/Sedjem/_internal/THIRD-PARTY-NOTICES
 
       - name: Upload the Linux archive
         if: runner.os == 'Linux' && needs.version.outputs.publish == 'true'

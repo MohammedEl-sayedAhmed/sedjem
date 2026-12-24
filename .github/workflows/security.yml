@@ -53,7 +53,7 @@ jobs:
 
   # Bandit on the Python, zizmor on the workflows, and Opengrep on what the app does with a request's text. main has no
   # findings, so any finding fails. When the code is right as it is, the finding is accepted on its line, with the rule
-  # and the reason (AgDR-0031). The tools are pinned, so what they find changes only with a commit. Each runs also when
+  # and the reason (AgDR-0034). The tools are pinned, so what they find changes only with a commit. Each runs also when
   # the one before it failed, to show every finding at once.
   code-scan:
     runs-on: ubuntu-24.04
