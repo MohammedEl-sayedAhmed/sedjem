@@ -134,11 +134,25 @@ jobs:
 
       # From the lock, each file checked against its SHA-256, and the runner's pip as it is (docs/14-pipeline.md).
       # setuptools first: pywebview needs proxy-tools, which comes only as source code, and pip builds it with this
-      # setuptools, never with one it would fetch unchecked for an isolated build
-      - name: Install (for the tests)
+      # setuptools, never with one it would fetch unchecked for an isolated build.
+      # Two environments: the runner's Python gets the tests' lock, and a new one gets the app's lock, at the same
+      # versions. The app is built in the second, without the test tools: huggingface_hub imports the MCP SDK when it
+      # is there, and PyInstaller would bundle it. So what the build bundles can't change without a commit that
+      # changes the app's lock. pip can take the second one's files from its downloads for the first, and checks
+      # their SHA-256 again.
+      # One step, with these first lines and the id after them: CodeQL's finding about this step is known on main, and
+      # the ratchet knows it by the step's first characters (AgDR-0032)
+      - name: Install
         run: |
           python -m pip install --require-hashes -r .github/locks/setuptools.txt
           python -m pip install --require-hashes --no-build-isolation -r .github/locks/ci.txt
+          python -m venv "$RUNNER_TEMP/build-env"
+          build_python="$RUNNER_TEMP/build-env/bin/python"
+          if [ "$RUNNER_OS" = Windows ]; then build_python="$RUNNER_TEMP/build-env/Scripts/python.exe"; fi
+          "$build_python" -m pip install --require-hashes -r .github/locks/setuptools.txt
+          "$build_python" -m pip install --require-hashes --no-build-isolation -r .github/locks/source.txt
+          echo "build_python=$build_python" >> "$GITHUB_OUTPUT"
+        id: install
 
       - name: Tests (the hosted services are local stand-ins; no models needed)
         run: python .github/scripts/run_tests.py --title "Tests before the build on $RUNNER_OS"
@@ -160,30 +174,16 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      # The app is built in a new environment without the test tools: huggingface_hub imports the MCP SDK when it is
-      # there, and PyInstaller would bundle it (AgDR-0032). It is made after the tests, so nothing they did is in it,
-      # and only from the app's lock, at the tests' versions, so what the build bundles can't change without a commit
-      # that changes the lock. pip takes the files that this job already downloaded, and checks their SHA-256 again
-      - name: Install (for the build)
-        id: build-env
-        run: |
-          python -m venv "$RUNNER_TEMP/build-env"
-          python="$RUNNER_TEMP/build-env/bin/python"
-          if [ "$RUNNER_OS" = Windows ]; then python="$RUNNER_TEMP/build-env/Scripts/python.exe"; fi
-          "$python" -m pip install --require-hashes -r .github/locks/setuptools.txt
-          "$python" -m pip install --require-hashes --no-build-isolation -r .github/locks/source.txt
-          echo "python=$python" >> "$GITHUB_OUTPUT"
-
       - name: Self-test from source
         run: '"$BUILD_PYTHON" -m app.desktop --self-test --report selftest-source.json'
         env:
-          BUILD_PYTHON: ${{ steps.build-env.outputs.python }}
+          BUILD_PYTHON: ${{ steps.install.outputs.build_python }}
 
       - name: Build
         # the build's stamp (app/_build.json) names this version and channel
         run: '"$BUILD_PYTHON" desktop/build.py'
         env:
-          BUILD_PYTHON: ${{ steps.build-env.outputs.python }}
+          BUILD_PYTHON: ${{ steps.install.outputs.build_python }}
           SEDJEM_VERSION: ${{ needs.version.outputs.version }}
           SEDJEM_CHANNEL: ${{ needs.version.outputs.channel }}
 

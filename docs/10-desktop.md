@@ -250,7 +250,7 @@ exactly as above, in PowerShell: with pip, checking that `.\app.cmd` starts it, 
 that its self-test passes. [The pipeline](14-pipeline.md) describes all the workflows.
 
 The GitHub Actions workflow [`.github/workflows/desktop.yml`](../.github/workflows/desktop.yml)
-builds and checks the app on Windows and Linux. It runs the unit tests, then, in a new environment
+builds and checks the app on Windows and Linux. It runs the unit tests, then, in another environment
 without the test tools ([locks](14-pipeline.md#locks)), a self-test from source and the build, and a
 self-test of the build; on Windows also the real-model test, a native-window test and the installer,
 which it uploads and keeps for 7 days. It runs when started by hand
