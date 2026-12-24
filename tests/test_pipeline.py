@@ -6,6 +6,7 @@ rest is offline, standard library only (packaging, when it is there, checks the 
 Run: .venv/bin/python -m unittest discover -s tests -v
 """
 import ast
+import configparser
 import fnmatch
 import importlib.util
 import io
@@ -107,6 +108,32 @@ def lock_packages(name):
     """A lock's packages: {canonical name: version}."""
     text = (ROOT / LOCKS / name).read_text(encoding="utf-8")
     return {locks.canonical(n): v for n, v, _, _ in locks.packages(text)}
+
+
+def lock_markers(name):
+    """A lock's conditions: {canonical name: the systems the package is for, or None for every system}."""
+    text = (ROOT / LOCKS / name).read_text(encoding="utf-8")
+    return {locks.canonical(n): m for n, _, m, _ in locks.packages(text)}
+
+
+def python_files():
+    """The Python files in git. Skips the test outside a checkout."""
+    try:
+        listed = subprocess.run(["git", "ls-files", "-z", "*.py"], cwd=ROOT, capture_output=True, timeout=30)
+        if listed.returncode == 0 and listed.stdout:
+            return [path for path in listed.stdout.decode("utf-8").split("\0") if path and (ROOT / path).is_file()]
+    except OSError:
+        pass
+    raise unittest.SkipTest("not a git checkout")
+
+
+def squeezed(marker):
+    """A condition without its spaces and with one kind of quote, to compare a requirement's with a lock's."""
+    return "".join((marker or "").split()).replace('"', "'")
+
+
+# The Linux tray's tests must run on the Linux runner, and Windows has neither a D-Bus daemon nor jeepney
+DBUS_REQUIRED = "${{ runner.os == 'Linux' && '1' || '0' }}"
 
 
 @unittest.skipIf(yaml is None, "no PyYAML")
@@ -319,6 +346,8 @@ class Tests(unittest.TestCase):
         self.assertLess(script.index("locks.py check"), script.index("pip install"), "the locks before anything else")
         self.assertIn("python -m pip install --require-hashes -r .github/locks/tools.txt\nruff check", script)
         self.assertIn("ruff check --output-format=github .", script)
+        self.assertEqual(steps(job)["Types (mypy, as pinned in requirements-dev.txt; mypy.ini)"]["run"], "mypy")
+        self.assertLess(script.index("tools.txt"), script.index("\nmypy\n"), "mypy comes from the lock")
         self.assertIn("git ls-files -z '*.js' | xargs -0 -n 1 node --check", script)
         self.assertIn("git ls-files -z '*.sh' | xargs -0 shellcheck", script)
         self.assertIn('echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -', script)
@@ -339,12 +368,42 @@ class Tests(unittest.TestCase):
         self.assertEqual(config["lint"]["select"], ["E9", "F"])
         self.assertEqual(config["target-version"], "py312")
 
+    def test_mypy_is_pinned_and_gives_the_same_findings_everywhere(self):
+        pins = re.findall(r"^mypy==(\d+\.\d+\.\d+)$", (ROOT / "requirements-dev.txt").read_text(encoding="utf-8"), re.M)
+        self.assertEqual(len(pins), 1)
+        config = configparser.ConfigParser()
+        config.read(ROOT / "mypy.ini", encoding="utf-8")
+        settings = config["mypy"]
+        self.assertEqual((settings["python_version"], settings["platform"]), ("3.12", "linux"))
+        for on in ("no_site_packages", "check_untyped_defs", "warn_unused_ignores", "warn_unused_configs"):
+            self.assertIs(settings.getboolean(on), True, on)
+        self.assertNotIn("exclude", settings)
+        self.assertNotIn("ignore_errors", (ROOT / "mypy.ini").read_text(encoding="utf-8"), "no file is let off")
+
+    def test_mypy_checks_every_python_file_but_the_tests(self):
+        config = configparser.ConfigParser()
+        config.read(ROOT / "mypy.ini", encoding="utf-8")
+        checked = [entry.strip() for entry in config["mypy"]["files"].split(",")]
+        for path in python_files():
+            top = "/" not in path and "*.py" in checked
+            with self.subTest(path):
+                self.assertEqual(top or any(path.startswith(f"{entry}/") for entry in checked),
+                                 not path.startswith("tests/"), "in the files of mypy.ini, unless it is a test")
+
+    def test_every_type_ignore_names_its_error(self):
+        # without a code it would hide every error of its line, and at the top of a file every error of the file
+        for path in python_files():
+            for number, line in enumerate((ROOT / path).read_text(encoding="utf-8").splitlines(), 1):
+                if re.search(r"#\s*type:\s*ignore(?!\[[a-z-]+(?:, ?[a-z-]+)*\])|^\s*#\s*(?:type:\s*ignore|mypy:)", line):
+                    self.fail(f"{path}:{number}: name the error, as in type: ignore[attr-defined]")
+
     def test_the_suite_writes_a_summary_and_keeps_failed_browser_tests(self):
         job = self.jobs["test"]
         by_name = steps(job)
         step = by_name["Tests (the hosted services are local stand-ins; no models needed)"]
         self.assertEqual(step["run"], "python .github/scripts/run_tests.py ${{ runner.os == 'Linux' && '--coverage' || '' }}")
-        self.assertEqual(step["env"], {"SEDJEM_UI_REQUIRED": "1", "SEDJEM_UI_TRACES": "ui-failures"})
+        self.assertEqual(step["env"], {"SEDJEM_UI_REQUIRED": "1", "SEDJEM_UI_TRACES": "ui-failures",
+                                       "SEDJEM_DBUS_REQUIRED": DBUS_REQUIRED})
         upload = by_name["Upload the failed browser tests' traces and screenshots"]
         self.assertEqual(upload["if"], "failure()")
         self.assertEqual(upload["with"]["path"], "ui-failures")
@@ -373,7 +432,7 @@ class DesktopBuild(unittest.TestCase):
     def test_pull_requests_that_change_the_build_are_built_and_never_published(self):
         paths = triggers(self.data)["pull_request"]["paths"]
         for path in ("desktop/build.py", "desktop/installer.iss", "requirements.txt", "requirements-desktop.txt",
-                     "requirements-dev.txt", ".github/locks/ci.txt", ".github/locks/setuptools.txt",
+                     "requirements-dev.txt", ".github/locks/ci.txt", ".github/locks/source.txt", ".github/locks/setuptools.txt",
                      "app/__main__.py", "app/desktop.py", "app.sh", "app.cmd",
                      ".github/workflows/tests.yml", ".github/scripts/release.py", ".github/scripts/run_tests.py"):
             with self.subTest(path):
@@ -412,7 +471,40 @@ class DesktopBuild(unittest.TestCase):
         step = by_name["Tests (the hosted services are local stand-ins; no models needed)"]
         self.assertIn("python .github/scripts/run_tests.py", step["run"])
         self.assertEqual(step["env"]["SEDJEM_UI_TRACES"], "ui-failures")
+        self.assertEqual(step["env"]["SEDJEM_DBUS_REQUIRED"], DBUS_REQUIRED)
         self.assertEqual(by_name["Upload the failed browser tests' traces and screenshots"]["if"], "failure()")
+
+    def test_the_app_is_built_without_the_test_tools(self):
+        """The runner's Python gets ci.txt, and runs the tests. A new environment gets the app's own lock, and the
+        self-test from source and the build run in it, after the tests."""
+        by_name = steps(self.jobs["build"])
+        names, install = list(by_name), by_name["Install"]
+        tests = "Tests (the hosted services are local stand-ins; no models needed)"
+        order = ["Install", tests, "Self-test from source", "Build"]
+        self.assertEqual([name for name in names if name in order], order)
+        # one step installs both. The CodeQL ratchet knows main's finding about it by the first 100 characters from
+        # "- name", without spaces: another step, another name or an id before "run" is a new finding (AgDR-0032)
+        self.assertEqual([name for name in names if "pip install" in by_name[name].get("run", "")], ["Install"])
+        self.assertIn("      - name: Install\n        run: |\n"
+                      f"          python -m pip install --require-hashes -r {LOCKS}/setuptools.txt\n"
+                      f"          python -m pip install --require-hashes --no-build-isolation -r {LOCKS}/ci.txt\n",
+                      text("desktop.yml"))
+        self.assertIn('python -m venv "$RUNNER_TEMP/build-env"\n', install["run"])
+        self.assertNotIn("--system-site-packages", install["run"])
+        # the new environment's Python on each system, and nothing else, is what the later steps get
+        self.assertEqual(re.findall(r"\bbuild_python=(.*?)(?:;|$)", install["run"], re.M),
+                         ['"$RUNNER_TEMP/build-env/bin/python"', '"$RUNNER_TEMP/build-env/Scripts/python.exe"',
+                          '$build_python" >> "$GITHUB_OUTPUT"'])
+        self.assertIn('if [ "$RUNNER_OS" = Windows ]; then build_python=', install["run"])
+        self.assertEqual(re.findall(r"^(\S+) -m pip install .*-r (\S+)$", install["run"], re.M),
+                         [("python", f"{LOCKS}/setuptools.txt"), ("python", f"{LOCKS}/ci.txt"),
+                          ('"$build_python"', f"{LOCKS}/setuptools.txt"), ('"$build_python"', f"{LOCKS}/source.txt")])
+        for name in ("Self-test from source", "Build"):
+            self.assertRegex(by_name[name]["run"], r'^"\$BUILD_PYTHON" ')
+            self.assertEqual(by_name[name]["env"]["BUILD_PYTHON"], "${{ steps.%s.outputs.build_python }}" % install["id"])
+        # no step after the tests runs the Python that has the test tools
+        for name in names[names.index(tests) + 1:]:
+            self.assertNotRegex(by_name[name].get("run", ""), r"(?m)(?:^|[\s;&|(])(?:python3?|py|pip)(?:\.exe)?\s", name)
 
     def test_the_build_updates_the_newest_release_as_update_now_does(self):
         flags = re.search(r"^INSTALLER_FLAGS = (\[.*\])$", (ROOT / "app" / "updates.py").read_text(encoding="utf-8"), re.M)
@@ -616,8 +708,8 @@ class Security(unittest.TestCase):
         for name in ("faster-whisper", "av", "sherpa-onnx", "transcribe-cpp"):
             self.assertIn(name, engines)
         self.assertEqual(actions["groups"]["github-actions"]["patterns"], ["*"], "CodeQL's init and analyze together")
-        # the PyAV ceiling in requirements.txt is kept
-        self.assertIn("av>=11,<19", (ROOT / "requirements.txt").read_text(encoding="utf-8"))
+        # the PyAV floor and ceiling in requirements.txt are kept
+        self.assertIn("av>=18.1.1,<19", (ROOT / "requirements.txt").read_text(encoding="utf-8"))
         self.assertEqual(pip["ignore"], [{"dependency-name": "av", "versions": [">=19"]}])
         # titles with an area, as the release notes group them
         self.assertEqual((pip["commit-message"]["prefix"], actions["commit-message"]["prefix"]), ("Dependencies", "Workflows"))
@@ -700,31 +792,37 @@ class Locks(unittest.TestCase):
             pinned = lock_packages(name)
             for path in inputs or []:
                 for line in locks.requirement_lines((ROOT / path).read_text(encoding="utf-8")):
-                    m = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9._-]*)([^;]*)", line)
+                    m = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9._-]*)([^;]*)(?:;(.+))?", line)
                     with self.subTest(name, requirement=line):
-                        self.assertTrue(m, "a package and its versions, nothing else")
+                        self.assertTrue(m, "a package, its versions, and the system it is for when it is for one")
                         package, versions = locks.canonical(m.group(1)), m.group(2)
                         self.assertIn(package, pinned)
+                        if m.group(3):  # jeepney, for Linux only: the lock keeps the condition
+                            self.assertEqual(squeezed(lock_markers(name)[package]), squeezed(m.group(3)))
                         if re.fullmatch(r"==[^,*]+", versions):
                             self.assertEqual(pinned[package], versions[2:])
                         elif versions and SpecifierSet:
                             self.assertIn(pinned[package], SpecifierSet(versions))
-        # the other locks have ci.txt's versions, and the tools' ruff is requirements-dev.txt's
+        # the other locks have ci.txt's versions, and the tools' ruff and mypy are requirements-dev.txt's
         ci = lock_packages("ci.txt")
         for name in ("source.txt", "setuptools.txt"):
             for package, version in lock_packages(name).items():
                 self.assertEqual(ci.get(package), version, f"{name}: {package}")
-        ruff = re.search(r"^ruff==(\S+)$", (ROOT / "requirements-dev.txt").read_text(encoding="utf-8"), re.M).group(1)
-        self.assertEqual(lock_packages("tools.txt")["ruff"], ruff)
+        for tool in ("ruff", "mypy"):
+            pin = re.search(rf"^{tool}==(\S+)$", (ROOT / "requirements-dev.txt").read_text(encoding="utf-8"), re.M).group(1)
+            self.assertEqual(lock_packages("tools.txt")[tool], pin)
         self.assertEqual(set(lock_packages("setuptools.txt")), {"setuptools"})
-        self.assertLessEqual({"ruff", "uv", "pip-audit"}, set(lock_packages("tools.txt")))
+        self.assertLessEqual({"ruff", "mypy", "uv", "pip-audit"}, set(lock_packages("tools.txt")))
 
     def test_both_systems_and_their_packages(self):
         markers = {m for _, _, m, _ in locks.packages((ROOT / LOCKS / "ci.txt").read_text(encoding="utf-8")) if m}
         self.assertIn("sys_platform == 'win32'", markers, "Windows' own packages, such as pywin32")
         ci = lock_packages("ci.txt")
-        for package in ("pywin32", "pythonnet", "numpy", "sherpa-onnx-core", *BUILT):
+        for package in ("pywin32", "pythonnet", "numpy", "sherpa-onnx-core", "jeepney", *BUILT):
             self.assertIn(package, ci)
+        # the tray's two libraries, each on its own system only (app/tray_windows.py, app/tray_linux.py)
+        self.assertEqual(squeezed(lock_markers("ci.txt")["pythonnet"]), "sys_platform=='win32'")
+        self.assertEqual(squeezed(lock_markers("ci.txt")["jeepney"]), "sys_platform=='linux'")
         out = subprocess.run([sys.executable, str(ROOT / ".github" / "scripts" / "locks.py"), "pins",
                               f"{LOCKS}/ci.txt"], cwd=ROOT, capture_output=True, text=True, timeout=60)
         self.assertEqual(out.returncode, 0, out.stderr)

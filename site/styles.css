@@ -473,11 +473,18 @@ mark {
   text-decoration: underline wavy var(--wrong) 1.5px; text-underline-offset: 0.36em;
 }
 
-/* the pictures of the app, at their own size, which is the app's: taken at two or three times it, and never drawn
-   smaller, so no line of the app is shown smaller than the app draws it. The desktop form is up to 656 px wide and
-   the phone form, below 750 px, up to 280, which a 320 px phone holds. The width and height in the markup (the phone
+/* the pictures of the app, never smaller than their own size, which is the app's, so no line of the app is shown
+   smaller than the app draws it. The desktop form is up to 656 px wide and the phone form, below 750 px, up to 280,
+   which a 320 px phone holds. Each fills its column, so its edges line up with the rule above it and whatever is
+   under it, but grows to no more than 1.3 times its own size (--shot-w, from build.py, plus the frame's 4 px on each
+   side); in a column wider than that it stays at 1.3 times and is centred. Taken at two or three times its size, it
+   keeps 1.5 or more of its pixels to each of the page's at 1.3 times. The width and height in the markup (the phone
    form's on its sources) hold the place before a picture arrives, so nothing moves when it does. */
-.shot .frame { width: fit-content; max-width: 100%; }
+.shot { --shot-growth: 1.3; width: min(100%, calc(var(--shot-w) * var(--shot-growth) + 8px)); margin-inline: auto; }
+.shot .frame img { width: 100%; }
+@media (max-width: 749px) {
+  .shot { width: min(100%, calc(var(--shot-w-narrow) * var(--shot-growth) + 8px)); }
+}
 /* where seven columns are narrower than the desktop form, its section stacks, the claim over the picture, so the
    picture keeps its size */
 @media (min-width: 1000px) and (max-width: 1279px) {
@@ -636,8 +643,9 @@ html[dir="rtl"] .tag.start { translate: 0 -100%; }
 .stack .kpi-figure data { font-size: var(--fs-figure); }
 
 /* the anonymous counts: the newest month and the month so far side by side, each with its numbers and the website's in
-   one line; under them the census, thin bars in four groups; before the first month, a calm hatched card with the
-   line that says when they come */
+   one line, and across the card under them the website's numbers of all time; then the website's visits of all time
+   (the map with its list, and side by side the months and the newest period's calendar) and the census in four
+   groups; before the first month, a calm hatched card with the line that says when they come */
 .periods { display: grid; gap: 24px; }
 .period { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .period h4, .census-title { margin: 0; color: var(--text); font-weight: 600; }
@@ -647,6 +655,7 @@ html[dir="rtl"] .tag.start { translate: 0 -100%; }
 .website { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
 .website h4 { flex-basis: 100%; margin: 0; color: var(--muted); font-weight: 500; }
 .website .stat { flex-direction: row; align-items: baseline; gap: 6px; }
+.all-time { grid-column: 1 / -1; padding-top: 16px; border-top: 1px solid var(--line); }
 .census { display: grid; gap: 20px; padding-top: 24px; border-top: 1px solid var(--line); }
 .groups { display: grid; gap: 32px; }
 .group { display: grid; gap: 20px; align-content: start; min-width: 0; }
@@ -657,7 +666,7 @@ html[dir="rtl"] .tag.start { translate: 0 -100%; }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 /* the census's forms, each quiet and each with one teal accent: a list of names and shares in mono with a hairline under
    each row as long as its share, the devices as line glyphs in the text colour, one small ring, a row of the brand's
-   ears, and a calendar of the month's page views */
+   ears, and a calendar of a month's visits */
 .quiet { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; font-size: var(--fs-small); line-height: var(--lh-small); }
 .quiet-row { break-inside: avoid; position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0 8px; }
 .quiet-name { min-width: 0; overflow-wrap: anywhere; }
@@ -727,14 +736,14 @@ html[dir="rtl"] .ring { transform: rotate(-90deg) scaleY(-1); }
 .map .lit .s4, .steps .s4 { --o: 0.82; }
 .map .lit .s5, .steps .s5 { --o: 1; }
 .map .lit path { fill-opacity: var(--o); }
-@media (min-width: 1000px) {
-  .crowd-map .quiet { column-count: 3; }
-}
 @media (min-width: 700px) {
   .periods { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
   .group { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 48px; }
   .group > h4, .group > .crowd-map { grid-column: 1 / -1; }
-  .crowd-map .quiet { column-count: 2; column-gap: 48px; }
+  .crowd-map .quiet { display: block; column-count: 2; column-gap: 48px; }  /* a grid takes no columns */
+}
+@media (min-width: 1000px) {
+  .crowd-map .quiet { column-count: 3; }
 }
 #numbers-counts:has(.soon) {
   justify-content: center;

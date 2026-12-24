@@ -187,7 +187,7 @@ def model_output(store, jid, job, cfg=None):
         return None
     try:
         return parse(reply)
-    except (AttributeError, KeyError, TypeError, ValueError):
+    except (AttributeError, KeyError, TypeError, ValueError, engines.EngineError):  # a time that isn't a number
         return None
 
 

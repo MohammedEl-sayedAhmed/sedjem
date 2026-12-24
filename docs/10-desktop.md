@@ -6,7 +6,7 @@ It is the same code, the local server and the web interface, shown in a native w
 feature works the same way in the browser and on the desktop.
 
 It builds, installs and runs on both systems, and the checks below pass. It can update itself
-([updates](12-updates.md)). Publishing on winget is set up and waits for winget to accept the package
+([updates](12-updates.md)), and on Windows it is on winget too
 ([winget](#winget)). Code signing, updating the Linux build in place and Linux packages are not done yet (see the
 end of this page).
 
@@ -30,7 +30,8 @@ Sedjem picks the first of these that works:
    Windows 10 and 11), WebKit on macOS, GTK WebKit or Qt on Linux. It adds native *Open* and *Save*
    dialogs: recordings picked with *choose files* are read in place rather than copied (several become a course),
    *Choose folder* adds a folder's recordings as a course, read in place too, and exports are saved where you
-   choose. On Windows, Sedjem first checks that the WebView2 runtime is
+   choose (the dialog opens in the folder of the recordings for a folder course, and *Into a folder* never
+   replaces a file that is already there). On Windows, Sedjem first checks that the WebView2 runtime is
    installed, because without it pywebview would quietly fall back to the old Internet Explorer
    engine, which can't run the app.
 2. An app-mode browser window: Edge, Chrome, Chromium or Brave with `--app` (no tabs or address bar)
@@ -47,17 +48,126 @@ browser window is drawn through XWayland; otherwise the taskbar would show the b
 Windows the built `Sedjem.exe` carries the icon, and from source the window takes it from
 `desktop/sedjem.ico`.
 
-Closing the window quits the app, and so does *Quit Sedjem* in *Settings*. `--browser` skips the native window,
-`--server` (or `--no-window`) runs only the server, and `--port N` picks the port (by default a new
-free one at each start). The Windows installer also adds a *Sedjem (browser window)* shortcut, which
-starts it with `--browser`. `Sedjem --mcp` opens nothing: it is the command an assistant such as
-Claude Desktop runs to read the transcriptions over MCP, answering on standard input and output
-([assistants](11-assistants.md)).
+Closing the window leaves Sedjem running in the tray ([the tray](#the-tray)); *Quit Sedjem* in *Settings* and *Quit*
+in the tray's menu quit it. `--browser` skips the native window, `--server` (or `--no-window`) runs only the
+server, with no tray, and `--port N` picks the port (by default a new free one at each start). `--hidden` starts
+Sedjem in the tray without a window, which is what the start at sign-in runs. `--quit` starts nothing: it asks the
+Sedjem that is running to quit, as *Quit Sedjem* does, waits until it has stopped, and ends with status 0, or with 1
+when Sedjem still answers after a minute; with none running it ends at once with 0. The Windows installer also adds
+a *Sedjem (browser window)* shortcut, which starts it with `--browser`. `Sedjem --mcp` opens nothing: it is the
+command an assistant such as Claude Desktop runs to read the transcriptions over MCP, answering on standard input
+and output ([assistants](11-assistants.md)).
 
 On Linux the native window needs Python bindings for one of the two engines. On KDE the simplest
 is Qt: `pip install "pywebview[qt]"` (about 150 MB). On GNOME it is GTK WebKit, which needs the
 system package `gir1.2-webkit2-4.1` and PyGObject in the virtual environment. Without either, the
 app-mode browser window is used, which works just as well apart from the native dialogs.
+
+## The tray
+
+The desktop app keeps running after its window is closed, with an icon in the tray, so that long transcriptions go
+on, and assistants and your other computers still reach it
+([#155](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/155)). Every desktop start gets the icon, with any of
+the windows above, `--browser` included; `--server` and `python -m app` get none. The three switches are in
+*Settings → Desktop* ([the Desktop tab](09-app.md#the-desktop-tab)).
+
+| | Windows | Linux |
+|---|---|---|
+| Where the icon is | beside the clock, at first under the `^` arrow; Windows lets you drag it out | the top bar on GNOME, the system tray on KDE Plasma |
+| A click | opens the window | on GNOME it opens the menu, and a double click opens the window; where the tray passes a single click on, as KDE Plasma does, that opens the window |
+| The menu | a right click: *Open Sedjem* and *Quit* | *Open Sedjem* and *Quit*, and above them, while transcriptions run or wait, a grey line that says how many |
+| The tooltip | Sedjem, and how many transcriptions run and how many wait | the same where the tray shows one; GNOME shows none |
+| How it is made | `NotifyIcon` through pythonnet, which the native window uses already (`app/tray_windows.py`) | the StatusNotifierItem protocol over D-Bus, through jeepney (`app/tray_linux.py`) |
+
+[AgDR 27](agdr/AgDR-0027-tray-icon-and-notifications-on-windows-and-linux.md) says why these two.
+
+Closing the window hides it, and Sedjem leaves the taskbar. The first time, a notice says that Sedjem is still
+running, where its icon is and how to quit. A click on the icon, *Open Sedjem*, a click on a notification or
+starting Sedjem again brings the window back as it was. With *Keep running when the window is closed* off, closing
+the window quits Sedjem, as it did before. When Windows shuts down or signs you out, Sedjem closes without holding
+it up.
+
+*Quit* in the tray's menu quits at once when nothing runs. While transcriptions run or wait, those for [other
+computers](15-remote-runs.md) too, it opens the window, which asks the same question as *Quit Sedjem* in
+*Settings*. Either way it is a proper exit, as every other way out is: a recording that is being read then
+starts again at the next start and doesn't count as a crash ([what the app does](09-app.md#what-it-does)).
+
+A browser window (2 above) works the same: closing it leaves Sedjem in the tray, and the icon opens a new one. A
+tab in the default browser (3), and a browser window that an already running browser took over, are windows that
+Sedjem can't see, so it can't learn that they were closed. They count as open until *Quit*, and no notification
+shows meanwhile.
+
+Sedjem can't bring any browser window to the front. So while one is open, perhaps behind other windows, a click on
+the icon or *Open Sedjem* opens one more; within 5 seconds of the last one it doesn't, so a double click opens one.
+Sedjem hides when the last of its windows closes, and *Quit* closes them all, except the default browser's tabs.
+
+### Without a tray
+
+A Linux desktop may show no tray icons: GNOME does only with the AppIndicator extension, which Ubuntu turns on.
+Sedjem asks the desktop whether a tray exists, at the start and whenever that changes. Without one, closing the
+window quits Sedjem, as before, so that nothing is left running out of sight, and the switches in *Settings →
+Desktop* say why they can't be turned; a start at sign-in that is on can still be turned off. A desktop that has
+only the older kind of tray (XEmbed) counts as having none.
+
+A start with `--hidden` waits up to 30 seconds for a tray, then opens the window. When the tray goes away while the
+window is hidden, Sedjem keeps running and the icon comes back with the tray; GNOME takes the tray away while the
+screen is locked. After two minutes without a tray, with the screen not locked, the window opens.
+
+### Notifications
+
+While the window is hidden, or was never opened after a start with `--hidden`, a transcription that finishes, fails
+or is cancelled gives a notification, unless *Show notifications* is off. A minimised window counts as open and
+gives none.
+
+- The title is the transcription's title, never its file's name or path. Below it: *Transcribed* with the length
+  and the number of speakers, *Failed* with a short reason, or *Cancelled*. A reason that has a path, an address
+  (of a website or a computer), a file's name or what could be a key in it is replaced with where the transcription
+  stopped, since a notification can show on the lock screen.
+- A course gives one notification, about two seconds after its last lecture ended, with how many lectures were
+  transcribed, failed and were cancelled. A lecture that was tried again counts once, as it ended last.
+- A recording that Sedjem gave up at its start, because Sedjem had closed twice while it read it
+  ([what the app does](09-app.md#what-it-does)), gives one too when Sedjem started hidden.
+- A transcription run here for another computer gives one too. One that an assistant started gives none: the
+  assistant follows it.
+- A click opens that transcription, or a course's first lecture. On Windows the click works only while the
+  notification's banner shows; from the notification centre later it does nothing.
+
+### Start at sign-in
+
+*Start Sedjem when you sign in* writes a start-up entry for your own account, which starts Sedjem with `--hidden`.
+Turning it off removes the entry.
+
+| | The entry | What it starts |
+|---|---|---|
+| Windows | the value `Sedjem` under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` | `"<folder>\Sedjem.exe" --hidden`, or `app.cmd --hidden` from source (a console window can flash for a moment then) |
+| Linux | `~/.config/autostart/sedjem.desktop` (`$XDG_CONFIG_HOME/autostart` when that is set) | the build with `--hidden`, or from source Python in the project folder with `-m app.desktop --hidden` |
+
+The command holds the full path, quoted, and nothing that Windows or the desktop would expand. Each desktop
+start with the switch on writes the entry again when it is missing or points elsewhere, so it follows a Sedjem
+folder that moved. On Windows the command must be shorter than 260 characters, and Sedjem says so when the
+folder's path is too long. Task Manager's *Startup apps* lists the entry and can turn it off, and the switch in
+Sedjem then still says on. A Linux desktop's own start-up settings can turn it off the same way (`Hidden=true`
+or `X-GNOME-Autostart-enabled=false` in the file), and Sedjem leaves such an entry alone; turning the switch in
+Sedjem off and on again writes a working one. Sedjem already running when the entry starts it changes nothing:
+the second start ends at once.
+
+### What was checked, and what not yet
+
+The tests run the Linux tray, its menu and its notifications against stand-ins on a D-Bus daemon of their own, and
+the desktop app itself on it: started hidden, opened from the tray's menu, and stopped in each of its ways while a
+recording is read. On the workflows' Windows runner the tests make the real icon and run its menu by code, and the
+installer test covers `--quit` and the uninstaller.
+
+On 23 December 2026 the app ran from source in a GNOME Shell 50.1 of its own, without a screen, with Ubuntu's
+AppIndicator extension, a mouse driven by code and Brave as the window. The icon and its menu, a single and a double
+click, the window hidden and brought back, the first notice, the notifications with their click (also later, from
+GNOME's list), *Quit* with its question, the start-up entry, the desktop without the extension, the icon's return
+after the state GNOME has while the screen is locked, and an update's restart all worked.
+
+What nobody has checked yet: everything on Windows 11 (how the icon looks, a click with a real mouse, the
+notifications and their click, signing out and in with the switch on, *Startup apps*, and a shut-down while Sedjem is
+hidden); on GNOME, a real sign-out and sign-in, a real lock of the screen and a shut-down; the packaged Linux build;
+and KDE Plasma, which was not run at all.
 
 ## Where things are kept
 
@@ -73,11 +183,16 @@ app-mode browser window is used, which works just as well apart from the native 
 ## Uninstall
 
 - Windows: in *Settings → Apps → Installed apps* (*Apps & features* on Windows 10), choose *Uninstall* beside
-  Sedjem, or right-click Sedjem in the Start menu and choose *Uninstall*; once Sedjem is on winget,
-  `winget uninstall MohammedElsayedAhmed.Sedjem` does the same. This removes the program and its shortcuts. The data
-  folder, `%LOCALAPPDATA%\Sedjem`, stays with the transcriptions, keys and models; delete it to remove them too.
-- Linux build: delete the unpacked `Sedjem` folder and `~/.local/share/applications/sedjem.desktop`, the menu entry
-  that Sedjem keeps. The data folder, `~/.local/share/sedjem`, stays until it is deleted.
+  Sedjem, or right-click Sedjem in the Start menu and choose *Uninstall*.
+  `winget uninstall MohammedElsayedAhmed.Sedjem` does the same. This removes the program and its shortcuts. The
+  uninstaller first asks a Sedjem that is running to quit, also one in the tray with no window, and waits for it;
+  the transcriptions that run are stopped. It also removes the entry that starts this installation when you sign
+  in. The data folder, `%LOCALAPPDATA%\Sedjem`, stays with the transcriptions, keys and models; delete it to remove
+  them too.
+- Linux build: quit Sedjem from its tray icon, or with `Sedjem --quit`, then delete the unpacked `Sedjem` folder,
+  `~/.local/share/applications/sedjem.desktop`, the menu entry that Sedjem keeps, and
+  `~/.config/autostart/sedjem.desktop`, the start-up entry, when *Start Sedjem when you sign in* was on. The data
+  folder, `~/.local/share/sedjem`, stays until it is deleted.
 - From source: delete the project folder, which holds the data too
   ([disk space and cleanup](08-disk-and-cleanup.md)).
 
@@ -101,7 +216,10 @@ the same sherpa-onnx release, and NVIDIA's Nemotron-3-Diarization from Hugging F
 
 Every file is pinned in `app/config.toml` by URL (at a fixed revision), size and SHA-256. A download
 resumes after a dropped connection (HTTP range requests) and only becomes the real file once the size
-and checksum match. Files can be deleted again from the same screen. The nine hosted services (ElevenLabs,
+and checksum match. When the server gives a size other than the pinned one, or sends more bytes than that,
+the file has changed at its source, and the download stops with a message that says so, since trying again
+can't help ([#149](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/149)). Files can be deleted again
+from the same screen. The nine hosted services (ElevenLabs,
 Google, Deepgram, AssemblyAI, Microsoft Azure, Speechmatics, OpenAI, Groq and Mistral) need no download, only an
 API key.
 
@@ -115,11 +233,25 @@ iscc desktop/installer.iss           # Windows only (Inno Setup 6): dist/Sedjem-
 ```
 
 Build on the system you are building for, since PyInstaller doesn't cross-compile. The build is one
-folder, about 470 MB on Linux (CTranslate2, onnxruntime, sherpa-onnx, the FFmpeg libraries,
+folder, about 420 MB on Linux (CTranslate2, onnxruntime, sherpa-onnx, the FFmpeg libraries,
 transcribe.cpp with its CPU and Vulkan backends, numpy); models and NVIDIA's CUDA libraries are not
 included, and the app downloads them when asked. The same executable
 runs the model worker (`Sedjem --transcribe …`), so each transcription still gets its own process,
 and the assistants' MCP server (`Sedjem --mcp`).
+
+Build in an environment without the packages of `requirements-dev.txt`. PyInstaller follows every import it can:
+with the tests' MCP SDK installed, huggingface_hub would bring it into the app, with pydantic, starlette and others.
+The build stops, with their names, when it has a package that only the tests need. It doesn't recognise the ones that
+Debian or Ubuntu installed, which an environment made with `--system-site-packages` can use. It also leaves out Python's
+modules for a prompt (`readline`, with GNU Readline) and for dbm files (`_gdbm` and `_dbm`), which the app doesn't use.
+
+On Linux the build also removes the debug symbols that many packages leave in their libraries, with PyInstaller's
+`--strip`. That takes about 150 MB off the folder and 45 MB off the download. The code in the libraries stays the same,
+but a debugger shows fewer function names when one of them crashes. One file, `libctranslate2`, stays exactly as its
+package has it, because the licences of Intel's MKL and NVIDIA's CUDA runtime, which are inside it, allow no change.
+Stripping it would save less than 1 MB of the download. `strip` can also leave a library in a state that Linux refuses
+to load. The self-test wouldn't notice it in a library that only other processors or graphics cards need, so the build
+checks every library, and stops with the names of the broken ones.
 
 The Tests workflow ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)) runs the tests on
 Windows and Linux for every push to main and pull request, and on Windows also sets Sedjem up from source
@@ -127,15 +259,93 @@ exactly as above, in PowerShell: with pip, checking that `.\app.cmd` starts it, 
 that its self-test passes. [The pipeline](14-pipeline.md) describes all the workflows.
 
 The GitHub Actions workflow [`.github/workflows/desktop.yml`](../.github/workflows/desktop.yml)
-builds and checks the app on Windows and Linux. It runs the unit tests, a self-test from source, the
-build, and a self-test of the build; on Windows also the real-model test, a native-window test and
-the installer, which it uploads and keeps for 7 days. It runs when started by hand
+builds and checks the app on Windows and Linux. It runs the unit tests, then, in another environment
+without the test tools ([locks](14-pipeline.md#locks)), a self-test from source and the build, and a
+self-test of the build; on Windows also the real-model test, a native-window test and the installer,
+which it uploads and keeps for 7 days. It runs when started by hand
 (*Actions → Desktop build → Run workflow*, or `gh workflow run desktop.yml`), for a pull request that
 changes how the app is built or started, for a release from the Release workflow
 ([cutting a release](14-pipeline.md#cutting-a-release)) or a version tag pushed by hand, and for the
 nightly previews below, so it doesn't use Actions minutes on every push. A release or a preview also
 publishes the Windows installer, the Linux archive and `SHA256SUMS.txt` on GitHub, as a release or a
 pre-release.
+
+## Third-party notices
+
+Every build has the file `THIRD-PARTY-NOTICES` beside Sedjem's `LICENSE`, in the `_internal` folder. It lists every
+package and native library in the build, with its version, its licence and the full text. Settings → About shows
+where the file is, and the installer's licence page names it. [`desktop/notices.py`](../desktop/notices.py) writes
+it at the end of the build, from PyInstaller's own records of what it put in. The licences come from the installed
+packages, from Python and, for the libraries a Linux build takes from the system, from Debian's or Ubuntu's
+copyright files.
+
+A new package that brings its licence needs no work. [`desktop/licences/`](../desktop/licences/) has what the
+packages don't say themselves: `bundled.toml` names the other projects inside them, and beside it are the texts that
+some wheels leave out, each with the address it was copied from. The table also states a package's licence where the
+package's own metadata is wrong or too long for a line, as PyInstaller's is.
+
+The build stops, with a list, when it finds one of these:
+
+- a package without a licence text, or a file that belongs to no package;
+- a native library that `bundled.toml` doesn't name;
+- a package at another version than the one its entry was checked at.
+
+`tests/test_notices.py` checks the packages for the same before any build. What is compiled into a library has no
+such check, so it needs the look described below. A Linux build needs Debian or Ubuntu, since it asks `dpkg` who owns
+the system's libraries.
+
+### What is listed
+
+Every package and native library has an entry, and so has a project whose code is compiled or copied into one of them.
+That is a project which its build takes in as files of its own: a download, a submodule, a folder, or a single file or
+header. JavaScript counts too, such as meriyah and astring in yt-dlp-ejs.
+It is also one that shows under its own name in the finished library, as PyTorch's kernels do in CTranslate2. A small
+one inside a bundled library has an entry of its own, such as Darts-clone, or is in that library's note with its text,
+such as x264's `x86inc.asm` in dav1d. A package that ships a notice file for what is inside it needs nothing more, as
+onnxruntime does.
+
+These are left out:
+
+- the Rust crates inside tokenizers and cryptography, and the C and C++ code that the crates bring: Oniguruma and
+  esaxx in tokenizers. OpenSSL in cryptography is listed;
+- headers that only describe something outside the build, such as those of Vulkan, CUDA, MPI and Windows. The
+  nv-codec-headers and AMD's AMF headers in FFmpeg are listed, since its build downloads each as a project;
+- what a compiler or a generator adds to its output, such as GCC and Cython;
+- code that a project adapted in its own source files, where that source has the notice.
+
+### A new version of a package
+
+For a new version of a package in the table, look at its wheels for Windows and for Linux. These show the libraries
+and notice files in a wheel, the libraries that one loads, and the traces of what is compiled in:
+
+```bash
+unzip -l PACKAGE.whl | grep -iE '\.(so|pyd|dll)|licen|notice|copying'
+objdump -p LIBRARY | grep -E 'NEEDED|DLL Name'
+strings -a LIBRARY | grep -iE 'copyright|version [0-9]|third_party|_deps/'
+```
+
+Not every project leaves a trace. Its build files at the version's tag name the rest: `CMakeLists.txt`, `.gitmodules`,
+the folders for other projects' code, and the workflow that makes the wheels. Compare that with the package's part of
+`bundled.toml`. Change the entries and the texts that changed, and then the version.
+
+### FFmpeg in PyAV
+
+These are the facts for PyAV 18.1.1, checked on 23 December 2026 in both of its wheels, Linux and Windows:
+
+- The FFmpeg libraries are version 8.1.3, and each reports "LGPL version 3 or later". The text is in the library files.
+- Their configuration, also in the files, has `--enable-version3`, `--enable-libx264` and `--enable-libx265`. It has
+  neither `--enable-gpl` nor `--enable-nonfree`.
+- x264 and x265 are separate libraries in the same wheel, and libavcodec loads both (`objdump -p` on Linux, the names
+  in the DLL on Windows). Their source files say GPL version 2 or later.
+- FFmpeg's own `configure` counts both as GPL libraries and stops without `--enable-gpl`. FFmpeg's `LICENSE.md` says
+  of them: "When combining them with FFmpeg, FFmpeg needs to be licensed as GPL as well by passing `--enable-gpl` to
+  configure."
+- PyAV's build changes that `configure`: `patches/ffmpeg.patch` in
+  [pyav-ffmpeg 8.1.3-1](https://github.com/PyAV-Org/pyav-ffmpeg/tree/8.1.3-1), the build PyAV 18.1.1 names, moves
+  x264 and x265 to the libraries that need only `--enable-version3`.
+
+The notices give FFmpeg's licence as its libraries report it, x264's and x265's as GPL-2.0-or-later, and these facts in
+a note. A test reads the licence and the options from the installed wheel on both systems.
 
 ## Releases and nightly previews
 
@@ -157,12 +367,16 @@ installs over the existing installation without asking anything, closes Sedjem i
 running, and starts the new version when it is done. It first removes the program files of the
 version it replaces (the `_internal` folder), so nothing of the old version is left beside the new
 one, and it never touches the data folder. A silent installation without `/UPDATE=1` still starts
-nothing. The Desktop build workflow tries this on Windows: it installs the new installer into a
+nothing. Every installation over an existing one first runs `Sedjem.exe --quit`, since Sedjem can be running in
+the tray with no window to close; a version from before the tray doesn't know the flag and ends at once.
+
+The Desktop build workflow tries this on Windows: it installs the new installer into a
 temporary folder, installs it again over itself in update mode, and checks that the old files are
-gone, the data folder is kept, Sedjem started from the installed folder and answers, and the
-uninstaller still removes the program. It then installs the newest release, starts it, and runs the new
-installer over it the way *Update now* does (setup starts in its update mode and Sedjem quits), and checks
-that the new version starts from the installed folder with the data kept.
+gone, the data folder is kept, and Sedjem started from the installed folder and answers. It checks that
+`Sedjem.exe --quit` stops a Sedjem that runs, and that the uninstaller, started while Sedjem runs with a start-up
+entry written, stops Sedjem and removes the program and the entry. It then installs the newest release, starts
+it, and runs the new installer over it the way *Update now* does (setup starts in its update mode and Sedjem
+quits), and checks that the new version starts from the installed folder with the data kept.
 
 The Nightly preview workflow ([`.github/workflows/preview.yml`](../.github/workflows/preview.yml))
 runs once a day. It takes the newest commit on main whose Tests workflow passed on Windows and Linux,
@@ -191,23 +405,35 @@ chosen yet. A silent installation, as winget and *Update now* run it, shows no p
 
 ## winget
 
-Sedjem is to be published on winget, Windows' package manager, as `MohammedElsayedAhmed.Sedjem`. Until winget has
-accepted the package, Sedjem installs only from the release page.
-[`packaging/winget/`](../packaging/winget/) has the manifests of 0.3.1 for the first submission, written by
-`packaging/winget/make.py` from the version and the installer's SHA-256. After that, the Desktop build workflow's
-winget job sends each release to winget with wingetcreate, as a pull request to microsoft/winget-pkgs. The job runs
-only once the `WINGET_TOKEN` secret exists, a classic token with the `public_repo` scope, and never for a preview.
+Sedjem is on winget, Windows' package manager, as `MohammedElsayedAhmed.Sedjem`:
+
+```powershell
+winget install MohammedElsayedAhmed.Sedjem
+winget upgrade MohammedElsayedAhmed.Sedjem
+```
+
+winget downloads the installer from the release page and checks its SHA-256. Microsoft reviews each version before
+winget offers it, so a new one can arrive there later than on the release page.
+
+winget accepted the first version, 0.3.1, on 14 December 2026. [`packaging/winget/`](../packaging/winget/) has its
+manifests, written by `packaging/winget/make.py` from the version and the installer's SHA-256. Since then, the Desktop
+build workflow's winget job sends each release to winget with wingetcreate, as a pull request to
+microsoft/winget-pkgs. The job runs only while the `WINGET_TOKEN` secret exists, a classic token with the
+`public_repo` scope, and never for a preview.
 
 ## Self-test
 
 `Sedjem --self-test [--window] [--models] [--report file.json]` checks an installation without
-touching your data. It starts the model process and has it import everything a local run needs,
+touching your data. It checks that the tray's library loads (pythonnet on Windows, jeepney on Linux), which a build
+must carry, that the icon's file is there, and reports whether this desktop has a tray; none is no failure. It
+starts the model process and has it import everything a local run needs,
 checks that the interface and API answer, then uploads a generated tone, converts it to 16 kHz FLAC
 and has it "transcribed" by a stand-in for the ElevenLabs API on 127.0.0.1. It also converts a
-generated MPEG-4 clip to the H.264 video the job page shows, which fails if the build's FFmpeg has no
-H.264 encoder. It starts the assistants' server (`Sedjem --mcp`) the way an assistant does, on a data
+generated MPEG-4 clip to the video the job page shows. That fails if the video isn't H.264, but on Linux
+VP9 is right too. It starts the assistants' server (`Sedjem --mcp`) the way an assistant does, on a data
 folder with one transcription, and checks over pipes that it answers in both versions of the MCP
-protocol with nothing else on its output. With `--window`, a native window opens, loads the app and closes. With `--models`
+protocol with nothing else on its output. With `--window`, a native window opens, loads the app and closes, and
+where a tray exists its icon is made first and removed after. With `--models`
 (about 820 MB of downloads into a temporary folder), whisper-medium and the voiceprint model are fetched with the app's own downloader, and a
 public 11-second speech sample (JFK, from the openai/whisper repository) is transcribed with speaker
 labels. On the test laptop that gave *"and so my fellow americans, ask not what your country can do
@@ -229,7 +455,8 @@ for you…"* in 16 s.
 
 On the Linux test laptop:
 - The unit tests: the app's API, the hosted-service parsers, downloads (resume, a server that ignores
-  ranges, a checksum mismatch, cancel), paths, the worker command and the forced-alignment path.
+  ranges, a checksum mismatch, a file that changed at its source, cancel), paths, the worker command and the
+  forced-alignment path.
 - The desktop build: `--self-test` passes, and it transcribed the public demo clip with Cohere (51 s)
   and whisper-medium (65 s), with 7 speakers told apart by voice, the same results as from source.
 - A real model download (the 40 MB voiceprint model) through the build, with its checksum. Every
@@ -244,8 +471,8 @@ app and closed, through Edge WebView2), and the installer (`Sedjem-0.1.0-setup.e
 first Windows run found one real bug: reading a job's status file while another thread replaced it
 failed on Windows, never on Linux. Such reads are now retried. The whole run took about 4 minutes.
 
-Not yet tested on Windows: the native open and save dialogs, and a long local transcription by
-hand.
+Not yet tested on Windows: the native open and save dialogs, a long local transcription by
+hand, and the tray by hand ([what was checked, and what not yet](#what-was-checked-and-what-not-yet)).
 
 ## Not done yet
 
@@ -264,5 +491,5 @@ hand.
   NVIDIA GPUs once the NVIDIA libraries are downloaded ([the command line](05-command-line.md#gpu)). The
   Vulkan path was measured on an integrated Intel GPU; the CUDA path is covered by tests with stand-ins
   but hasn't run on an NVIDIA card yet.
-- Size: about 470 MB unpacked, which could shrink by dropping the unused CPU variants of
-  transcribe.cpp.
+- Size: about 420 MB unpacked on Linux and 350 MB on Windows, which could shrink by dropping the
+  unused CPU variants of transcribe.cpp.

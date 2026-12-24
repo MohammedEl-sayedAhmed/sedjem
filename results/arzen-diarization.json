@@ -1506,9 +1506,9 @@
    "audio_s": 1001.0,
    "missed": 160.9,
    "false_alarm": 15.54,
-   "confusion": 30.14,
+   "confusion": 28.54,
    "total": 931.35,
-   "wrong_on_speech": 69.71,
+   "wrong_on_speech": 65.49,
    "speech": 931.35
   },
   {
@@ -1523,9 +1523,9 @@
    "audio_s": 1001.0,
    "missed": 127.52,
    "false_alarm": 12.85,
-   "confusion": 18.3,
+   "confusion": 16.87,
    "total": 858.54,
-   "wrong_on_speech": 44.07,
+   "wrong_on_speech": 40.02,
    "speech": 858.54
   },
   {
@@ -1672,9 +1672,9 @@
    "audio_s": 1001.0,
    "missed": 160.9,
    "false_alarm": 15.54,
-   "confusion": 30.14,
+   "confusion": 28.54,
    "total": 931.35,
-   "wrong_on_speech": 69.71,
+   "wrong_on_speech": 65.49,
    "speech": 931.35
   },
   {
@@ -1689,9 +1689,9 @@
    "audio_s": 1001.0,
    "missed": 127.52,
    "false_alarm": 12.85,
-   "confusion": 18.3,
+   "confusion": 16.87,
    "total": 858.54,
-   "wrong_on_speech": 44.07,
+   "wrong_on_speech": 40.02,
    "speech": 858.54
   },
   {
@@ -1838,9 +1838,9 @@
    "audio_s": 988.2,
    "missed": 160.76,
    "false_alarm": 46.41,
-   "confusion": 14.14,
+   "confusion": 12.22,
    "total": 893.07,
-   "wrong_on_speech": 46.73,
+   "wrong_on_speech": 40.41,
    "speech": 893.07
   },
   {
@@ -1855,9 +1855,9 @@
    "audio_s": 988.2,
    "missed": 120.97,
    "false_alarm": 39.11,
-   "confusion": 9.56,
+   "confusion": 7.63,
    "total": 823.07,
-   "wrong_on_speech": 27.08,
+   "wrong_on_speech": 20.98,
    "speech": 823.07
   },
   {
@@ -2004,9 +2004,9 @@
    "audio_s": 988.2,
    "missed": 160.76,
    "false_alarm": 46.41,
-   "confusion": 14.14,
+   "confusion": 12.22,
    "total": 893.07,
-   "wrong_on_speech": 46.73,
+   "wrong_on_speech": 40.41,
    "speech": 893.07
   },
   {
@@ -2021,9 +2021,9 @@
    "audio_s": 988.2,
    "missed": 120.97,
    "false_alarm": 39.11,
-   "confusion": 9.56,
+   "confusion": 7.63,
    "total": 823.07,
-   "wrong_on_speech": 27.08,
+   "wrong_on_speech": 20.98,
    "speech": 823.07
   },
   {
@@ -2502,9 +2502,9 @@
    "audio_s": 1239.4,
    "missed": 129.41,
    "false_alarm": 39.91,
-   "confusion": 7.92,
+   "confusion": 7.99,
    "total": 1128.7,
-   "wrong_on_speech": 13.99,
+   "wrong_on_speech": 14.14,
    "speech": 1128.7
   },
   {
@@ -2668,9 +2668,9 @@
    "audio_s": 1239.4,
    "missed": 129.41,
    "false_alarm": 39.91,
-   "confusion": 7.92,
+   "confusion": 7.99,
    "total": 1128.7,
-   "wrong_on_speech": 13.99,
+   "wrong_on_speech": 14.14,
    "speech": 1128.7
   },
   {
@@ -3498,9 +3498,9 @@
    "audio_s": 1241.1,
    "missed": 148.21,
    "false_alarm": 17.63,
-   "confusion": 2.98,
+   "confusion": 1.46,
    "total": 1086.16,
-   "wrong_on_speech": 13.39,
+   "wrong_on_speech": 10.46,
    "speech": 1086.16
   },
   {
@@ -3515,9 +3515,9 @@
    "audio_s": 1241.1,
    "missed": 123.93,
    "false_alarm": 10.77,
-   "confusion": 2.17,
+   "confusion": 0.65,
    "total": 1034.75,
-   "wrong_on_speech": 7.2,
+   "wrong_on_speech": 4.27,
    "speech": 1034.75
   },
   {
@@ -3664,9 +3664,9 @@
    "audio_s": 1241.1,
    "missed": 148.21,
    "false_alarm": 17.63,
-   "confusion": 2.98,
+   "confusion": 1.46,
    "total": 1086.16,
-   "wrong_on_speech": 13.39,
+   "wrong_on_speech": 10.46,
    "speech": 1086.16
   },
   {
@@ -3681,9 +3681,9 @@
    "audio_s": 1241.1,
    "missed": 123.93,
    "false_alarm": 10.77,
-   "confusion": 2.17,
+   "confusion": 0.65,
    "total": 1034.75,
-   "wrong_on_speech": 7.2,
+   "wrong_on_speech": 4.27,
    "speech": 1034.75
   },
   {
@@ -3830,9 +3830,9 @@
    "audio_s": 1136.2,
    "missed": 58.81,
    "false_alarm": 24.91,
-   "confusion": 8.63,
+   "confusion": 7.97,
    "total": 1071.07,
-   "wrong_on_speech": 15.63,
+   "wrong_on_speech": 14.97,
    "speech": 1071.07
   },
   {
@@ -3847,9 +3847,9 @@
    "audio_s": 1136.2,
    "missed": 47.61,
    "false_alarm": 19.43,
-   "confusion": 7.32,
+   "confusion": 7.16,
    "total": 1041.09,
-   "wrong_on_speech": 10.78,
+   "wrong_on_speech": 10.62,
    "speech": 1041.09
   },
   {
@@ -3996,9 +3996,9 @@
    "audio_s": 1136.2,
    "missed": 58.81,
    "false_alarm": 24.91,
-   "confusion": 8.63,
+   "confusion": 7.97,
    "total": 1071.07,
-   "wrong_on_speech": 15.63,
+   "wrong_on_speech": 14.97,
    "speech": 1071.07
   },
   {
@@ -4013,9 +4013,9 @@
    "audio_s": 1136.2,
    "missed": 47.61,
    "false_alarm": 19.43,
-   "confusion": 7.32,
+   "confusion": 7.16,
    "total": 1041.09,
-   "wrong_on_speech": 10.78,
+   "wrong_on_speech": 10.62,
    "speech": 1041.09
   },
   {
@@ -4162,9 +4162,9 @@
    "audio_s": 1159.3,
    "missed": 85.64,
    "false_alarm": 43.14,
-   "confusion": 6.95,
+   "confusion": 4.43,
    "total": 1044.09,
-   "wrong_on_speech": 15.59,
+   "wrong_on_speech": 12.67,
    "speech": 1044.09
   },
   {
@@ -4179,9 +4179,9 @@
    "audio_s": 1159.3,
    "missed": 67.16,
    "false_alarm": 34.37,
-   "confusion": 4.2,
+   "confusion": 2.74,
    "total": 1002.09,
-   "wrong_on_speech": 9.0,
+   "wrong_on_speech": 7.19,
    "speech": 1002.09
   },
   {
@@ -4328,9 +4328,9 @@
    "audio_s": 1159.3,
    "missed": 85.64,
    "false_alarm": 43.14,
-   "confusion": 6.95,
+   "confusion": 4.43,
    "total": 1044.09,
-   "wrong_on_speech": 15.59,
+   "wrong_on_speech": 12.67,
    "speech": 1044.09
   },
   {
@@ -4345,9 +4345,9 @@
    "audio_s": 1159.3,
    "missed": 67.16,
    "false_alarm": 34.37,
-   "confusion": 4.2,
+   "confusion": 2.74,
    "total": 1002.09,
-   "wrong_on_speech": 9.0,
+   "wrong_on_speech": 7.19,
    "speech": 1002.09
   },
   {
@@ -4826,9 +4826,9 @@
    "audio_s": 1154.9,
    "missed": 172.24,
    "false_alarm": 4.37,
-   "confusion": 21.65,
+   "confusion": 17.57,
    "total": 1130.59,
-   "wrong_on_speech": 45.33,
+   "wrong_on_speech": 39.57,
    "speech": 1130.59
   },
   {
@@ -4843,9 +4843,9 @@
    "audio_s": 1154.9,
    "missed": 148.99,
    "false_alarm": 2.93,
-   "confusion": 18.74,
+   "confusion": 14.77,
    "total": 1092.77,
-   "wrong_on_speech": 31.63,
+   "wrong_on_speech": 26.26,
    "speech": 1092.77
   },
   {
@@ -4992,9 +4992,9 @@
    "audio_s": 1154.9,
    "missed": 172.24,
    "false_alarm": 4.37,
-   "confusion": 21.65,
+   "confusion": 17.57,
    "total": 1130.59,
-   "wrong_on_speech": 45.33,
+   "wrong_on_speech": 39.57,
    "speech": 1130.59
   },
   {
@@ -5009,9 +5009,9 @@
    "audio_s": 1154.9,
    "missed": 148.99,
    "false_alarm": 2.93,
-   "confusion": 18.74,
+   "confusion": 14.77,
    "total": 1092.77,
-   "wrong_on_speech": 31.63,
+   "wrong_on_speech": 26.26,
    "speech": 1092.77
   },
   {
@@ -5158,9 +5158,9 @@
    "audio_s": 902.1,
    "missed": 42.36,
    "false_alarm": 36.69,
-   "confusion": 99.72,
+   "confusion": 100.48,
    "total": 850.08,
-   "wrong_on_speech": 111.07,
+   "wrong_on_speech": 112.52,
    "speech": 850.08
   },
   {
@@ -5175,9 +5175,9 @@
    "audio_s": 902.1,
    "missed": 30.54,
    "false_alarm": 29.23,
-   "confusion": 94.69,
+   "confusion": 95.45,
    "total": 815.63,
-   "wrong_on_speech": 100.56,
+   "wrong_on_speech": 101.81,
    "speech": 815.63
   },
   {
@@ -5324,9 +5324,9 @@
    "audio_s": 902.1,
    "missed": 42.36,
    "false_alarm": 36.69,
-   "confusion": 99.72,
+   "confusion": 100.48,
    "total": 850.08,
-   "wrong_on_speech": 111.07,
+   "wrong_on_speech": 112.52,
    "speech": 850.08
   },
   {
@@ -5341,9 +5341,9 @@
    "audio_s": 902.1,
    "missed": 30.54,
    "false_alarm": 29.23,
-   "confusion": 94.69,
+   "confusion": 95.45,
    "total": 815.63,
-   "wrong_on_speech": 100.56,
+   "wrong_on_speech": 101.81,
    "speech": 815.63
   },
   {
@@ -5822,9 +5822,9 @@
    "audio_s": 1095.1,
    "missed": 59.44,
    "false_alarm": 28.92,
-   "confusion": 4.44,
+   "confusion": 5.19,
    "total": 1051.13,
-   "wrong_on_speech": 14.25,
+   "wrong_on_speech": 15.0,
    "speech": 1051.13
   },
   {
@@ -5839,9 +5839,9 @@
    "audio_s": 1095.1,
    "missed": 40.06,
    "false_alarm": 23.77,
-   "confusion": 1.89,
+   "confusion": 2.58,
    "total": 1013.13,
-   "wrong_on_speech": 4.34,
+   "wrong_on_speech": 5.03,
    "speech": 1013.13
   },
   {
@@ -5988,9 +5988,9 @@
    "audio_s": 1095.1,
    "missed": 59.44,
    "false_alarm": 28.92,
-   "confusion": 4.44,
+   "confusion": 5.19,
    "total": 1051.13,
-   "wrong_on_speech": 14.25,
+   "wrong_on_speech": 15.0,
    "speech": 1051.13
   },
   {
@@ -6005,9 +6005,9 @@
    "audio_s": 1095.1,
    "missed": 40.06,
    "false_alarm": 23.77,
-   "confusion": 1.89,
+   "confusion": 2.58,
    "total": 1013.13,
-   "wrong_on_speech": 4.34,
+   "wrong_on_speech": 5.03,
    "speech": 1013.13
   },
   {
@@ -6154,9 +6154,9 @@
    "audio_s": 1243.8,
    "missed": 130.46,
    "false_alarm": 17.05,
-   "confusion": 65.38,
+   "confusion": 64.85,
    "total": 1090.6,
-   "wrong_on_speech": 74.19,
+   "wrong_on_speech": 73.04,
    "speech": 1090.6
   },
   {
@@ -6171,9 +6171,9 @@
    "audio_s": 1243.8,
    "missed": 106.2,
    "false_alarm": 13.04,
-   "confusion": 63.54,
+   "confusion": 63.16,
    "total": 1046.6,
-   "wrong_on_speech": 69.78,
+   "wrong_on_speech": 68.88,
    "speech": 1046.6
   },
   {
@@ -6320,9 +6320,9 @@
    "audio_s": 1243.8,
    "missed": 130.46,
    "false_alarm": 17.05,
-   "confusion": 65.38,
+   "confusion": 64.85,
    "total": 1090.6,
-   "wrong_on_speech": 74.19,
+   "wrong_on_speech": 73.04,
    "speech": 1090.6
   },
   {
@@ -6337,9 +6337,9 @@
    "audio_s": 1243.8,
    "missed": 106.2,
    "false_alarm": 13.04,
-   "confusion": 63.54,
+   "confusion": 63.16,
    "total": 1046.6,
-   "wrong_on_speech": 69.78,
+   "wrong_on_speech": 68.88,
    "speech": 1046.6
   },
   {
@@ -6486,9 +6486,9 @@
    "audio_s": 1015.3,
    "missed": 82.67,
    "false_alarm": 46.49,
-   "confusion": 11.29,
+   "confusion": 12.08,
    "total": 919.72,
-   "wrong_on_speech": 27.48,
+   "wrong_on_speech": 28.58,
    "speech": 919.72
   },
   {
@@ -6503,9 +6503,9 @@
    "audio_s": 1015.3,
    "missed": 61.77,
    "false_alarm": 36.9,
-   "confusion": 7.33,
+   "confusion": 8.12,
    "total": 871.39,
-   "wrong_on_speech": 15.29,
+   "wrong_on_speech": 16.32,
    "speech": 871.39
   },
   {
@@ -6652,9 +6652,9 @@
    "audio_s": 1015.3,
    "missed": 82.67,
    "false_alarm": 46.49,
-   "confusion": 11.29,
+   "confusion": 12.08,
    "total": 919.72,
-   "wrong_on_speech": 27.48,
+   "wrong_on_speech": 28.58,
    "speech": 919.72
   },
   {
@@ -6669,9 +6669,9 @@
    "audio_s": 1015.3,
    "missed": 61.77,
    "false_alarm": 36.9,
-   "confusion": 7.33,
+   "confusion": 8.12,
    "total": 871.39,
-   "wrong_on_speech": 15.29,
+   "wrong_on_speech": 16.32,
    "speech": 871.39
   },
   {
@@ -7814,9 +7814,9 @@
    "audio_s": 1254.0,
    "missed": 100.98,
    "false_alarm": 31.4,
-   "confusion": 3.82,
+   "confusion": 2.15,
    "total": 1158.8,
-   "wrong_on_speech": 15.38,
+   "wrong_on_speech": 11.01,
    "speech": 1158.8
   },
   {
@@ -7831,9 +7831,9 @@
    "audio_s": 1254.0,
    "missed": 84.49,
    "false_alarm": 23.31,
-   "confusion": 2.7,
+   "confusion": 1.03,
    "total": 1120.3,
-   "wrong_on_speech": 9.71,
+   "wrong_on_speech": 5.59,
    "speech": 1120.3
   },
   {
@@ -7980,9 +7980,9 @@
    "audio_s": 1254.0,
    "missed": 100.98,
    "false_alarm": 31.4,
-   "confusion": 3.82,
+   "confusion": 2.15,
    "total": 1158.8,
-   "wrong_on_speech": 15.38,
+   "wrong_on_speech": 11.01,
    "speech": 1158.8
   },
   {
@@ -7997,9 +7997,9 @@
    "audio_s": 1254.0,
    "missed": 84.49,
    "false_alarm": 23.31,
-   "confusion": 2.7,
+   "confusion": 1.03,
    "total": 1120.3,
-   "wrong_on_speech": 9.71,
+   "wrong_on_speech": 5.59,
    "speech": 1120.3
   },
   {
@@ -8146,9 +8146,9 @@
    "audio_s": 1039.6,
    "missed": 60.94,
    "false_alarm": 16.0,
-   "confusion": 5.57,
+   "confusion": 5.78,
    "total": 999.41,
-   "wrong_on_speech": 17.06,
+   "wrong_on_speech": 17.27,
    "speech": 999.41
   },
   {
@@ -8163,9 +8163,9 @@
    "audio_s": 1039.6,
    "missed": 40.81,
    "false_alarm": 12.69,
-   "confusion": 2.35,
+   "confusion": 2.56,
    "total": 960.41,
-   "wrong_on_speech": 7.03,
+   "wrong_on_speech": 7.24,
    "speech": 960.41
   },
   {
@@ -8312,9 +8312,9 @@
    "audio_s": 1039.6,
    "missed": 60.94,
    "false_alarm": 16.0,
-   "confusion": 5.57,
+   "confusion": 5.78,
    "total": 999.41,
-   "wrong_on_speech": 17.06,
+   "wrong_on_speech": 17.27,
    "speech": 999.41
   },
   {
@@ -8329,9 +8329,9 @@
    "audio_s": 1039.6,
    "missed": 40.81,
    "false_alarm": 12.69,
-   "confusion": 2.35,
+   "confusion": 2.56,
    "total": 960.41,
-   "wrong_on_speech": 7.03,
+   "wrong_on_speech": 7.24,
    "speech": 960.41
   },
   {
@@ -8478,9 +8478,9 @@
    "audio_s": 1363.8,
    "missed": 127.13,
    "false_alarm": 62.58,
-   "confusion": 4.42,
+   "confusion": 4.25,
    "total": 1237.71,
-   "wrong_on_speech": 15.54,
+   "wrong_on_speech": 15.37,
    "speech": 1237.71
   },
   {
@@ -8495,9 +8495,9 @@
    "audio_s": 1363.8,
    "missed": 108.74,
    "false_alarm": 54.23,
-   "confusion": 1.83,
+   "confusion": 1.66,
    "total": 1193.85,
-   "wrong_on_speech": 5.76,
+   "wrong_on_speech": 5.59,
    "speech": 1193.85
   },
   {
@@ -8644,9 +8644,9 @@
    "audio_s": 1363.8,
    "missed": 127.13,
    "false_alarm": 62.58,
-   "confusion": 4.42,
+   "confusion": 4.25,
    "total": 1237.71,
-   "wrong_on_speech": 15.54,
+   "wrong_on_speech": 15.37,
    "speech": 1237.71
   },
   {
@@ -8661,9 +8661,9 @@
    "audio_s": 1363.8,
    "missed": 108.74,
    "false_alarm": 54.23,
-   "confusion": 1.83,
+   "confusion": 1.66,
    "total": 1193.85,
-   "wrong_on_speech": 5.76,
+   "wrong_on_speech": 5.59,
    "speech": 1193.85
   },
   {
@@ -9142,9 +9142,9 @@
    "audio_s": 1230.9,
    "missed": 106.33,
    "false_alarm": 53.06,
-   "confusion": 7.84,
+   "confusion": 7.31,
    "total": 1110.46,
-   "wrong_on_speech": 16.13,
+   "wrong_on_speech": 15.6,
    "speech": 1110.46
   },
   {
@@ -9159,9 +9159,9 @@
    "audio_s": 1230.9,
    "missed": 96.21,
    "false_alarm": 45.86,
-   "confusion": 6.06,
+   "confusion": 5.53,
    "total": 1078.46,
-   "wrong_on_speech": 10.52,
+   "wrong_on_speech": 9.99,
    "speech": 1078.46
   },
   {
@@ -9308,9 +9308,9 @@
    "audio_s": 1230.9,
    "missed": 106.33,
    "false_alarm": 53.06,
-   "confusion": 7.84,
+   "confusion": 7.31,
    "total": 1110.46,
-   "wrong_on_speech": 16.13,
+   "wrong_on_speech": 15.6,
    "speech": 1110.46
   },
   {
@@ -9325,9 +9325,9 @@
    "audio_s": 1230.9,
    "missed": 96.21,
    "false_alarm": 45.86,
-   "confusion": 6.06,
+   "confusion": 5.53,
    "total": 1078.46,
-   "wrong_on_speech": 10.52,
+   "wrong_on_speech": 9.99,
    "speech": 1078.46
   },
   {
@@ -10470,9 +10470,9 @@
    "audio_s": 982.7,
    "missed": 103.23,
    "false_alarm": 7.58,
-   "confusion": 36.61,
+   "confusion": 36.54,
    "total": 953.99,
-   "wrong_on_speech": 64.46,
+   "wrong_on_speech": 64.39,
    "speech": 953.99
   },
   {
@@ -10487,9 +10487,9 @@
    "audio_s": 982.7,
    "missed": 78.14,
    "false_alarm": 4.95,
-   "confusion": 28.93,
+   "confusion": 28.86,
    "total": 897.89,
-   "wrong_on_speech": 44.6,
+   "wrong_on_speech": 44.53,
    "speech": 897.89
   },
   {
@@ -10636,9 +10636,9 @@
    "audio_s": 982.7,
    "missed": 103.23,
    "false_alarm": 7.58,
-   "confusion": 36.61,
+   "confusion": 36.54,
    "total": 953.99,
-   "wrong_on_speech": 64.46,
+   "wrong_on_speech": 64.39,
    "speech": 953.99
   },
   {
@@ -10653,9 +10653,9 @@
    "audio_s": 982.7,
    "missed": 78.14,
    "false_alarm": 4.95,
-   "confusion": 28.93,
+   "confusion": 28.86,
    "total": 897.89,
-   "wrong_on_speech": 44.6,
+   "wrong_on_speech": 44.53,
    "speech": 897.89
   },
   {
@@ -11134,9 +11134,9 @@
    "audio_s": 1115.3,
    "missed": 75.74,
    "false_alarm": 28.26,
-   "confusion": 15.96,
+   "confusion": 16.65,
    "total": 1073.57,
-   "wrong_on_speech": 27.9,
+   "wrong_on_speech": 28.89,
    "speech": 1073.57
   },
   {
@@ -11151,9 +11151,9 @@
    "audio_s": 1115.3,
    "missed": 59.42,
    "false_alarm": 24.01,
-   "confusion": 10.89,
+   "confusion": 11.49,
    "total": 1030.67,
-   "wrong_on_speech": 15.25,
+   "wrong_on_speech": 15.99,
    "speech": 1030.67
   },
   {
@@ -11300,9 +11300,9 @@
    "audio_s": 1115.3,
    "missed": 75.74,
    "false_alarm": 28.26,
-   "confusion": 15.96,
+   "confusion": 16.65,
    "total": 1073.57,
-   "wrong_on_speech": 27.9,
+   "wrong_on_speech": 28.89,
    "speech": 1073.57
   },
   {
@@ -11317,9 +11317,9 @@
    "audio_s": 1115.3,
    "missed": 59.42,
    "false_alarm": 24.01,
-   "confusion": 10.89,
+   "confusion": 11.49,
    "total": 1030.67,
-   "wrong_on_speech": 15.25,
+   "wrong_on_speech": 15.99,
    "speech": 1030.67
   },
   {
@@ -12794,9 +12794,9 @@
    "audio_s": 985.1,
    "missed": 77.78,
    "false_alarm": 8.82,
-   "confusion": 6.14,
+   "confusion": 5.84,
    "total": 950.62,
-   "wrong_on_speech": 15.4,
+   "wrong_on_speech": 15.1,
    "speech": 950.62
   },
   {
@@ -12811,9 +12811,9 @@
    "audio_s": 985.1,
    "missed": 62.97,
    "false_alarm": 4.02,
-   "confusion": 2.6,
+   "confusion": 2.5,
    "total": 908.62,
-   "wrong_on_speech": 5.75,
+   "wrong_on_speech": 5.65,
    "speech": 908.62
   },
   {
@@ -12960,9 +12960,9 @@
    "audio_s": 985.1,
    "missed": 77.78,
    "false_alarm": 8.82,
-   "confusion": 6.14,
+   "confusion": 5.84,
    "total": 950.62,
-   "wrong_on_speech": 15.4,
+   "wrong_on_speech": 15.1,
    "speech": 950.62
   },
   {
@@ -12977,9 +12977,9 @@
    "audio_s": 985.1,
    "missed": 62.97,
    "false_alarm": 4.02,
-   "confusion": 2.6,
+   "confusion": 2.5,
    "total": 908.62,
-   "wrong_on_speech": 5.75,
+   "wrong_on_speech": 5.65,
    "speech": 908.62
   },
   {
@@ -13126,9 +13126,9 @@
    "audio_s": 992.9,
    "missed": 74.21,
    "false_alarm": 22.63,
-   "confusion": 3.19,
+   "confusion": 3.34,
    "total": 952.57,
-   "wrong_on_speech": 10.82,
+   "wrong_on_speech": 10.97,
    "speech": 952.57
   },
   {
@@ -13143,9 +13143,9 @@
    "audio_s": 992.9,
    "missed": 59.92,
    "false_alarm": 16.28,
-   "confusion": 0.28,
+   "confusion": 0.43,
    "total": 915.94,
-   "wrong_on_speech": 2.27,
+   "wrong_on_speech": 2.42,
    "speech": 915.94
   },
   {
@@ -13292,9 +13292,9 @@
    "audio_s": 992.9,
    "missed": 74.21,
    "false_alarm": 22.63,
-   "confusion": 3.19,
+   "confusion": 3.34,
    "total": 952.57,
-   "wrong_on_speech": 10.82,
+   "wrong_on_speech": 10.97,
    "speech": 952.57
   },
   {
@@ -13309,9 +13309,9 @@
    "audio_s": 992.9,
    "missed": 59.92,
    "false_alarm": 16.28,
-   "confusion": 0.28,
+   "confusion": 0.43,
    "total": 915.94,
-   "wrong_on_speech": 2.27,
+   "wrong_on_speech": 2.42,
    "speech": 915.94
   },
   {
@@ -13458,9 +13458,9 @@
    "audio_s": 686.5,
    "missed": 42.41,
    "false_alarm": 25.72,
-   "confusion": 5.74,
+   "confusion": 5.51,
    "total": 642.91,
-   "wrong_on_speech": 14.75,
+   "wrong_on_speech": 14.52,
    "speech": 642.91
   },
   {
@@ -13475,9 +13475,9 @@
    "audio_s": 686.5,
    "missed": 26.4,
    "false_alarm": 23.52,
-   "confusion": 2.36,
+   "confusion": 2.13,
    "total": 608.41,
-   "wrong_on_speech": 5.23,
+   "wrong_on_speech": 5.0,
    "speech": 608.41
   },
   {
@@ -13624,9 +13624,9 @@
    "audio_s": 686.5,
    "missed": 42.41,
    "false_alarm": 25.72,
-   "confusion": 5.74,
+   "confusion": 5.51,
    "total": 642.91,
-   "wrong_on_speech": 14.75,
+   "wrong_on_speech": 14.52,
    "speech": 642.91
   },
   {
@@ -13641,9 +13641,9 @@
    "audio_s": 686.5,
    "missed": 26.4,
    "false_alarm": 23.52,
-   "confusion": 2.36,
+   "confusion": 2.13,
    "total": 608.41,
-   "wrong_on_speech": 5.23,
+   "wrong_on_speech": 5.0,
    "speech": 608.41
   },
   {

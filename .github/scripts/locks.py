@@ -5,15 +5,16 @@ the packages those need in turn, for Linux and Windows on Python 3.12 (the workf
 `pip install --require-hashes`, so that no package can change under a run without a commit that changes its lock.
 
   .github/locks/ci.txt          requirements.txt, requirements-desktop.txt and requirements-dev.txt: the test jobs
-                                and the Desktop build, which bundles what it installs
+                                and the Desktop build's tests
   .github/locks/source.txt      requirements.txt and requirements-desktop.txt, at ci.txt's versions: the setup
-                                from source on Windows (the Tests workflow's windows-source job)
+                                from source on Windows (the Tests workflow's windows-source job), and the Desktop
+                                build, which bundles what it installs
   .github/locks/setuptools.txt  setuptools at ci.txt's version, installed first: pywebview needs proxy-tools,
                                 which comes only as source code, and pip builds it with this setuptools when told
                                 --no-build-isolation. In an isolated build pip would install the newest setuptools
                                 without checking a hash
-  .github/locks/tools.txt       the pipeline's tools: ruff at requirements-dev.txt's version, uv and pip-audit at
-                                .github/locks/tools.in's
+  .github/locks/tools.txt       the pipeline's tools: ruff and mypy at requirements-dev.txt's versions, uv and
+                                pip-audit at .github/locks/tools.in's
 
   make   (the default) make the locks again, after a requirement file changed, and commit them. A package keeps
          the version it has in the lock while the requirements allow it; --upgrade-package NAME (again for more)

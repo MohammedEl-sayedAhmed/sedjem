@@ -1,4 +1,5 @@
 """Tests for model downloads, the model paths and the worker command (no network: a local server)."""
+import gzip
 import hashlib
 import os
 import shutil
@@ -9,25 +10,37 @@ import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from app.config import Config  # noqa: E402
-from app.downloads import Downloads  # noqa: E402
+from app.downloads import Downloads, size_at_source  # noqa: E402
 from app.engines import local_command, worker_command  # noqa: E402
 
 PAYLOAD = os.urandom(3_000_000)
 
 
 class Files(BaseHTTPRequestHandler):
-    """Serves PAYLOAD with Range support; /norange ignores ranges; /slow sends slowly."""
+    """Serves PAYLOAD with Range support; /norange ignores ranges; /slow sends slowly; /nolength sends no
+    Content-Length (the body ends when the connection closes); /gzip sends it compressed, ranges ignored."""
     ranges = []
+    gets = []
 
     def log_message(self, *a):
         pass
 
     def do_GET(self):
+        self.gets.append(self.path)
+        if self.path.startswith("/gzip"):  # compressed, though the client asked for the file as it is
+            body = gzip.compress(PAYLOAD)
+            self.send_response(200)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         start = 0
         rng = self.headers.get("Range")
         if rng and not self.path.startswith("/norange"):
@@ -38,7 +51,8 @@ class Files(BaseHTTPRequestHandler):
         else:
             self.send_response(200)
         body = PAYLOAD[start:]
-        self.send_header("Content-Length", str(len(body)))
+        if not self.path.startswith("/nolength"):
+            self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         step = 65536 if self.path.startswith("/slow") else len(body)
         for i in range(0, len(body), step):
@@ -70,9 +84,9 @@ class DownloadTests(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.home, ignore_errors=True)
 
-    def item(self, path="/file", sha=None):
-        f = {"url": self.url + path, "path": "models/test/model.bin", "size": len(PAYLOAD),
-             "sha256": sha or hashlib.sha256(PAYLOAD).hexdigest()}
+    def item(self, path="/file", sha=None, size=len(PAYLOAD)):
+        f = {"url": self.url + path, "path": "models/test/model.bin", "size": size,
+             "sha256": sha or hashlib.sha256(PAYLOAD[:size]).hexdigest()}
         self.cfg.models = {"t": {"id": "t", "kind": "local", "title": "Test", "files": [f]}}
         self.cfg.local = {**self.cfg.local, "speaker_models": []}
         return f
@@ -153,6 +167,75 @@ class DownloadTests(unittest.TestCase):
         self.assertIn("checksum", job["error"])
         self.assertFalse((self.home / "models/test/model.bin").exists())
         self.assertFalse((self.home / "models/test/model.bin.part").exists())
+        self.assertIn("changed at its source", job["error"], "the message names the other cause too")
+
+    def changed(self, path, size, part=b""):
+        """Download an item whose pinned size isn't the server's: the job's end, and the GETs it sent."""
+        self.item(path, size=size)
+        if part:
+            (self.home / "models/test").mkdir(parents=True)
+            (self.home / "models/test/model.bin.part").write_bytes(part)
+        Files.gets.clear()
+        dl = Downloads(self.cfg)
+        dl.start(["t"])
+        job = self.wait(dl)
+        self.assertFalse((self.home / "models/test/model.bin").exists())
+        self.assertFalse((self.home / "models/test/model.bin.part").exists(), "the bytes of another file are gone")
+        return job, list(Files.gets)
+
+    def test_a_file_that_grew_at_its_source_stops_once_with_a_clear_error(self):
+        # #149: the server's file is one byte longer. It used to be downloaded again and again, without end.
+        job, gets = self.changed("/file", len(PAYLOAD) - 1)
+        self.assertEqual(job["state"], "error")
+        self.assertEqual(job["error"], f"model.bin has changed at its source: it is {len(PAYLOAD):,} bytes there, "
+                         f"not {len(PAYLOAD) - 1:,}. Trying again won't help; a newer version of Sedjem may fix this.")
+        self.assertEqual(gets, ["/file"], "one request, and none after it")
+        self.assertEqual(job["done"], 0, "the Content-Length says so before any byte is written")
+
+    def test_a_file_that_shrank_at_its_source_stops_with_a_clear_error(self):
+        job, gets = self.changed("/file", len(PAYLOAD) + 1)
+        self.assertIn(f"it is {len(PAYLOAD):,} bytes there, not {len(PAYLOAD) + 1:,}", job["error"])
+        self.assertEqual(gets, ["/file"])
+
+    def test_a_resumed_download_checks_the_size_in_the_content_range(self):
+        job, gets = self.changed("/file", len(PAYLOAD) - 1, part=PAYLOAD[:1_000_000])
+        self.assertIn(f"it is {len(PAYLOAD):,} bytes there", job["error"])
+        self.assertEqual(gets, ["/file"])
+
+    def test_a_server_that_gives_no_size_is_stopped_at_the_first_byte_too_many(self):
+        job, gets = self.changed("/nolength", len(PAYLOAD) - 1)
+        self.assertEqual(job["state"], "error")
+        self.assertIn(f"it is more than {len(PAYLOAD) - 1:,} bytes there", job["error"])
+        self.assertEqual(gets, ["/nolength"])
+        self.assertLessEqual(job["done"], len(PAYLOAD) - 1)
+
+    def test_a_server_that_gives_no_size_still_downloads_the_right_file(self):
+        self.item("/nolength")
+        dl = Downloads(self.cfg)
+        dl.start(["t"])
+        self.assertEqual(self.wait(dl)["state"], "done")
+        self.assertEqual((self.home / "models/test/model.bin").read_bytes(), PAYLOAD)
+
+    def test_a_compressed_body_is_not_taken_for_a_changed_file(self):
+        # its Content-Length is the compressed size, not the file's
+        self.assertNotEqual(len(gzip.compress(PAYLOAD)), len(PAYLOAD))
+        self.item("/gzip")
+        dl = Downloads(self.cfg)
+        dl.start(["t"])
+        self.assertEqual(self.wait(dl)["state"], "done")
+        self.assertEqual((self.home / "models/test/model.bin").read_bytes(), PAYLOAD)
+
+    def test_the_size_at_the_source(self):
+        def size(status, headers):
+            return size_at_source(SimpleNamespace(status_code=status, headers=headers))
+        self.assertEqual(size(200, {"Content-Length": "42"}), 42)
+        self.assertEqual(size(206, {"Content-Range": "bytes 10-41/42", "Content-Length": "32"}), 42)
+        self.assertIsNone(size(206, {"Content-Range": "bytes 10-41/*"}), "the server doesn't know the whole size")
+        self.assertIsNone(size(200, {}))
+        self.assertIsNone(size(200, {"Content-Length": "42", "Content-Encoding": "gzip"}), "the compressed size")
+        self.assertEqual(size(200, {"Content-Length": "42", "Content-Encoding": "identity"}), 42)
+        for odd in ("²", "4²", "-1", "4 2", ""):  # "²" passes isdigit() but not int()
+            self.assertIsNone(size(200, {"Content-Length": odd}), odd)
 
     def test_cancel(self):
         self.item("/slow")

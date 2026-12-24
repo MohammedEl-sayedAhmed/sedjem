@@ -1,11 +1,9 @@
 {
- "commit": "ab64e9d796288e61f5934478641f16f20f766e87",
- "updated": "2026-11-23",
- "total": 37,
+ "commit": "c4fbf063c4da33630ac5f2dbe17583ecb37186a8",
+ "updated": "2026-12-24",
+ "total": 35,
  "findings": {
-  "actions/cache-poisoning/poisonable-step:36a450a6d0392741:1": 1,
   "actions/cache-poisoning/poisonable-step:a92d657e6d51b430:1": 1,
-  "actions/cache-poisoning/poisonable-step:be68822e2d850d4d:1": 1,
   "actions/cache-poisoning/poisonable-step:e9508e43940fc205:1": 1,
   "js/biased-cryptographic-random:6d06aebfaf75099f:1": 1,
   "js/clear-text-storage-of-sensitive-data:6bb4a59e95b0ca3c:1": 1,

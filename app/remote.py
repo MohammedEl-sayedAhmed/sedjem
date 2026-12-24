@@ -233,7 +233,7 @@ def certificate(folder):
                 .not_valid_after(start.replace(year=start.year + 20))
                 .sign(private_key, hashes.SHA256()))
         tmp = key.with_suffix(".tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # as secrets.json (app/config.py save_key)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # only this user can read it, as secrets.json
         with os.fdopen(fd, "wb") as f:
             f.write(private_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                               serialization.NoEncryption()))
@@ -920,8 +920,7 @@ class Remote:
                 and isinstance(c.get("port"), int) and 1 <= c["port"] <= 65535] if isinstance(found, list) else []
 
     def save_computers(self, computers):
-        self.folder.mkdir(parents=True, exist_ok=True)
-        write_json(self.folder / "computers.json", {"computers": computers})
+        write_private(self.folder / "computers.json", {"computers": computers})
 
     def computer(self, cid):
         found = next((c for c in self.computers() if c["id"] == cid), None)
@@ -1199,7 +1198,7 @@ class Listener(socketserver.ThreadingMixIn, socketserver.TCPServer):
             return
         try:
             conn.settimeout(IDLE_SECONDS)
-            self.RequestHandlerClass(conn, client_address, self)
+            self.RequestHandlerClass(conn, client_address, self)  # type: ignore[arg-type]  # as socketserver's own does
         finally:
             try:
                 conn.close()
@@ -1289,7 +1288,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, remote.unpair(client))
             if m and method == "GET" and not m.group(2):
                 after = params.get("after")
-                after = int(after) if after and after.isdigit() and len(after) < 9 else None
+                after = int(after) if after and after.isdigit() and len(after) < 9 else None  # type: ignore[assignment]  # a number from here on
                 return self.reply(200, remote.state(client, m.group(1), after))
             if m and method == "GET" and m.group(2) == "/result":
                 return self.reply(200, remote.result(client, m.group(1)))

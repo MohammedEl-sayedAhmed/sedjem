@@ -30,6 +30,7 @@ from app.server import make_server  # noqa: E402
 from youtube_support import FakeYouTube, formats, vtt, write_media  # noqa: E402
 
 TT = "https://www.youtube.com/api/timedtext?v=jNQXAC9IVRw&fmt=vtt"
+REAL_YDL = youtube._ydl  # the tests below replace it
 DENO = {"name": "Deno", "version": "2.9.5", "downloaded": True}
 VTT_EN = vtt((1.2, 3.36, "All right, so here we are, in front of the"), (3.36, 4.0, "elephants."),
              (5.3, 7.9, "the cool thing about these guys"), (7.9, 9.0, "is that they have long trunks"),
@@ -313,7 +314,29 @@ class InspectAndDownload(unittest.TestCase):
         deno = self.cfg.path(item["files"][0]["path"]).parent / member.rsplit("/", 1)[-1]
         deno.parent.mkdir(parents=True)
         deno.write_bytes(b"")
-        self.assertEqual(youtube.js_runtimes(self.cfg), {"deno": {"path": str(deno)}, "node": {}, "quickjs": {}})
+        self.assertEqual(youtube.js_runtimes(self.cfg), {"deno": {"path": str(deno)}, "node": {}})
+
+    @unittest.skipIf(sys.platform == "win32", "the stand-in is a shell script")
+    def test_no_runtime_without_a_sandbox(self):
+        """With only QuickJS and Bun on the computer, the app finds no runtime (so it offers Deno), and the real
+        yt-dlp can use neither and never starts them."""
+        self.assertLessEqual(set(youtube.js_runtimes(self.cfg)), {"deno", "node"})
+        started = self.tmp / "started"
+        for name, says in (("qjs", "QuickJS-ng version 0.12.0"), ("bun", "1.3.0")):
+            (self.tmp / name).write_text(f'#!/bin/sh\necho {name} >> "{started}"\necho "{says}"\n')
+            (self.tmp / name).chmod(0o755)
+        from yt_dlp.extractor.youtube.jsc._builtin import bun, deno, node, quickjs
+        from yt_dlp.utils._jsruntime import QuickJsRuntime
+        with mock.patch.dict("os.environ", {"PATH": str(self.tmp)}), \
+                mock.patch("yt_dlp.utils._jsruntime._find_exe", lambda name: name):  # not the ones beside Python
+            self.assertTrue(QuickJsRuntime().info.supported, "the stand-in passes for QuickJS")
+            started.unlink()
+            self.assertIsNone(youtube._find_runtime(None))
+            with REAL_YDL(self.cfg) as ydl:
+                ie = ydl.get_info_extractor("Youtube")
+                for cls in (deno.DenoJCP, node.NodeJCP, bun.BunJCP, quickjs.QuickJSJCP):
+                    self.assertFalse(cls(ie, mock.Mock(), {}).is_available(), cls.__name__)
+        self.assertFalse(started.exists(), "neither was started")
 
 
 class CourseFiles(unittest.TestCase):
@@ -638,7 +661,7 @@ class Api(unittest.TestCase):
     def test_7_the_page_frames_only_youtubes_player(self):
         for path in ("/", "/static/index.html"):
             with urllib.request.urlopen(self.base + path, timeout=30) as r:
-                self.assertEqual(r.headers["Content-Security-Policy"], "frame-src https://www.youtube-nocookie.com", path)
+                self.assertIn("; frame-src https://www.youtube-nocookie.com; ", r.headers["Content-Security-Policy"], path)
         with urllib.request.urlopen(self.base + "/static/app.js", timeout=30) as r:
             self.assertIsNone(r.headers["Content-Security-Policy"])
 

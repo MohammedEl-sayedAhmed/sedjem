@@ -2,7 +2,9 @@
 
 Safety: it listens on this computer only (make_server refuses any other host), answers only requests
 addressed to 127.0.0.1 (no DNS rebinding), and every request that changes something must carry the
-X-Sedjem header, which other websites open in the same browser cannot send (no cross-site requests).
+X-Sedjem header, which other websites open in the same browser cannot send (no cross-site requests). A
+request that the browser marks as another site's is refused too, reading ones included; only the page itself
+may be opened from anywhere (Handler.guard).
 Every /api request except /api/ping and /api/login must also carry the secret that only this user's
 own window has (app/session.py), since other programs on the computer, other user accounts included,
 can connect too; the port is new at each start, and so is the secret. Running jobs for other computers (app/remote.py) has a server of its own, on another
@@ -14,11 +16,15 @@ settings as they are at that moment (Handler.assistant): the switch for links or
 folder the user allowed, a hosted model only when allowed, never another computer, and a cancel only of a job an
 assistant started. Each job an assistant starts is marked "assistant": {"client": name}.
 """
+import base64
+import collections
+import hashlib
 import json
 import os
 import posixpath
 import re
 import shutil
+import signal
 import socket
 import statistics
 import subprocess
@@ -31,11 +37,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import assistants, compare, courses, drive, engines, exports, hub, local, remote, report, session, updates, usage
+from . import startup
 from . import video
 from . import youtube
 from . import transcript as T
 from . import history
-from .config import FALLBACK_SPEAKER_MODEL, FROZEN, _read_json, power_profile, set_power_profile
+from .config import FALLBACK_SPEAKER_MODEL, FROZEN, ROOT, _read_json, power_profile, set_power_profile
 from .downloads import Downloads
 from .jobs import ACTIVE, Joined, Runner, Store, probe_seconds
 
@@ -50,17 +57,35 @@ def _utf8(text):
         return False
 
 
+def copy_kind(frozen=FROZEN, windows=os.name == "nt"):
+    """The kind of copy this is, for how the page says to start it again (app/static/app.js, startAgain): "installed"
+    (a desktop build), "source" (the project folder, with app.sh) or "source-windows" (the same, with app.cmd)."""
+    return "installed" if frozen else "source-windows" if windows else "source"
+
+
+COPY = copy_kind()
+
 # The page's preferences (app/static/app.js, updates.js), kept in <storage>/page.json, not in the browser: the port,
 # and with it the page's origin and its localStorage, is new at each start (app/session.py)
 PREFS = ("sedjem-theme", "sedjem-sort", "sedjem-video-large", "sedjem-update-noticed", "sedjem-update-from",
          "sedjem-youtube-video")
 PREFS_FILE = "page.json"
-# The page may frame nothing but YouTube's player, which plays a video added with streaming (app/static/youtube.js)
-PAGE_POLICY = {"Content-Security-Policy": "frame-src https://www.youtube-nocookie.com"}
+# What the page may load and run, a second layer behind the escaping: the app's own files and API, and nothing inline
+# but style attributes, which the page is full of. data: is the tick of a checkbox (app.css), blob: a recording picked
+# to upload, played before it is sent, and the one frame YouTube's player, which plays a video added with streaming
+# (app/static/youtube.js). See docs/agdr/AgDR-0028-a-strict-policy-and-eval-in-the-native-window-only.md.
+PAGE_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; "
+               "img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; "
+               "frame-src https://www.youtube-nocookie.com; "
+               "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+# The native window opens /?window=native (app/desktop.py): pywebview makes the functions of its bridge with
+# new Function and answers them through eval, both in the page, so there, and only there, the policy allows eval
+NATIVE_POLICY = PAGE_POLICY.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'")
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png"}
 AUDIO_EXT = re.compile(r"^\.[A-Za-z0-9]{1,6}$")
 NOT_A_LINK = "paste the link of a YouTube video or playlist, or of a Google Drive file or folder"
+QUIT_QUESTION_S = 60  # how long the tray's Quit waits for a page to ask its question (App.ask_quit)
 
 
 class ApiError(Exception):
@@ -81,19 +106,32 @@ class App:
         self.session = session.Session(cfg.storage)
         self.store = Store(cfg.storage)
         # the anonymous usage counts (app/usage.py); like updates, they send only once an entry point starts them
-        self.usage = usage.Usage(cfg, version=lambda: self.updates.running()["version"], facts=self.usage_facts)
+        self.usage = usage.Usage(cfg, version=lambda: self.updates.running()["version"], facts=self.usage_facts)  # type: ignore[has-type]  # set below, before the counts start
         self.served = Store(cfg.storage / "remote")  # jobs run here for other computers, apart from the library
         self.remote = remote.Remote(self)  # both sides of running jobs on another computer (app/remote.py)
-        self.runner = Runner(Joined(self.store, self.served), cfg, gpus=self.gpu_names, ended=self.usage.job_ended)
+        # what else hears of each job that finished, failed or was cancelled, after the usage counts: the desktop
+        # app's notifications (app/background.py), called as fn(job, lines, stage). The runner starts below, before
+        # anything can listen, and gives up a job that the app died on (Runner.recover), so the ends wait for listen()
+        self.job_listeners = []
+        self.unheard = collections.deque(maxlen=50)  # None once an entry point has called listen()
+        self.ends_lock = threading.Lock()  # guards the two
+        self.runner = Runner(Joined(self.store, self.served), cfg, gpus=self.gpu_names, ended=self.job_ended)
         self.runner.remote = self.remote
         self.runner.recover()
         self.downloads = Downloads(cfg, done=self.usage.downloaded)
         self.server = None
         self.desktop = False    # set by the desktop app
         self.on_quit = None     # the desktop app closes its window instead of just stopping the server
+        # The desktop app in the tray: both are None in a browser and with --server, and set by a desktop start.
+        # background: its controller (app/background.py), read here for `tray`, whether a tray exists now.
+        # startup: the start-up entry (app/startup.py), with exists() and apply(on).
+        self.background = None
+        self.startup = None
+        self.on_show = None     # the desktop app shows its window: fn(job id or None) -> whether it did (show)
+        self.quit_asked = None  # when the tray's Quit asked for the page's question (ask_quit), until a page takes it
         self.gpu = None         # what transcribe.py can use here; found in the background at start
         self.gpu_probing = False
-        self.used = (0.0, None)  # (time, bytes) of the last count of the transcriptions' size
+        self.used: tuple = (0.0, None)  # (time, bytes) of the last count of the transcriptions' size
         self.inspected = {}      # link -> (time, what youtube or drive.inspect found), for adding it right after
         self.settings_lock = threading.Lock()  # settings.json is read, changed and written one request at a time
         self.prefs_lock = threading.Lock()  # and so is page.json, the page's preferences
@@ -106,6 +144,85 @@ class App:
         """Quit as Settings → Quit does: the desktop app closes its window, else the server stops. restarting: an
         update starts the app again, on a new port (app/session.py), so it quits the same way."""
         threading.Thread(target=self.on_quit or self.server.shutdown, daemon=True).start()
+
+    def job_ended(self, job, lines=None, stage=None):
+        """A job finished, failed or was cancelled (app/jobs.py Runner.ended; stage: where a failed job stopped, or
+        "cancelled"): the usage counts first, then each listener, also for a job that was cancelled and for one run
+        here for another computer. One that fails stops neither the others nor the thread that runs the jobs."""
+        with self.ends_lock:
+            listeners = list(self.job_listeners)
+            if self.unheard is not None:
+                self.unheard.append((job, lines, stage))
+        self.tell((self.usage.job_ended, *listeners), job, lines, stage)
+
+    def listen(self, *listeners):
+        """An entry point says, once, what else hears of the ends of jobs: these are told now of the ones that ended
+        since the start, then of each as it ends. None in a browser and with --server."""
+        with self.ends_lock:
+            before, self.unheard = self.unheard or (), None
+            self.job_listeners.extend(listeners)
+        for end in before:
+            self.tell(listeners, *end)
+
+    @staticmethod
+    def tell(listeners, job, lines, stage):
+        for fn in listeners:
+            try:
+                fn(job, lines, stage)
+            except Exception:  # noqa: BLE001 — telling of a job's end is never a reason for a job to fail
+                pass
+
+    def show(self, job=None):
+        """Show the desktop app's window, at a transcription when its id is given: whether a window is in front
+        now. False without a desktop app that can (a browser, --server), and for a window Sedjem can't see."""
+        fn = self.on_show
+        return bool(fn(job)) if fn else False
+
+    # Quit in the tray's menu while transcriptions run: the page asks first, as Settings → Quit does. The tray can't
+    # reach the page, so the server keeps the question for it: GET /api/jobs, which the page reads every 2 seconds
+    # while transcriptions run, and the status's background say that one waits ("quit_question": true); the page
+    # takes it with POST /api/quit/question, asks, and quits with POST /api/quit. Only the first page that takes it
+    # asks. A question that no page took within QUIT_QUESTION_S is forgotten, so it never shows up much later.
+    def ask_quit(self):
+        """The tray's Quit (app/background.py), with transcriptions running: a page is to ask whether to quit."""
+        self.quit_asked = time.monotonic()
+
+    def quit_question(self):
+        """Whether a question of the tray's Quit waits for a page."""
+        asked = self.quit_asked
+        return asked is not None and time.monotonic() - asked < QUIT_QUESTION_S
+
+    def take_quit_question(self):
+        """A page takes the question, to ask it: whether one waited. It no longer waits after."""
+        with self.settings_lock:
+            waiting = self.quit_question()
+            self.quit_asked = None
+        return waiting
+
+    def background_view(self):
+        """The status's "background": None in a browser and with --server, where Sedjem has no tray and never
+        starts at sign-in (the page shows one line that says so, with no switches). For a desktop start {"tray":
+        whether a tray exists now (without one the window's X quits, and the page says why), "start_at_sign_in":
+        whether the start-up entry exists now (the setting of that name is what the user chose), "quit_question":
+        whether the tray's Quit waits for the page's question}."""
+        if self.background is None:
+            return None
+        return {"tray": bool(getattr(self.background, "tray", False)),
+                "start_at_sign_in": bool(self.startup and self.startup.exists()),
+                "quit_question": self.quit_question()}
+
+    def end_on_signal(self):
+        """The signals that Linux sends when the user logs out, shuts the computer down or closes the app's terminal
+        still end the app, but as a proper exit (Runner.shutdown), so it doesn't look like a crash at the next start.
+        For the entry points, in the main thread. Windows ends a process without one."""
+        def end(number, _frame):
+            self.runner.shutdown()
+            signal.signal(number, signal.SIG_DFL)
+            signal.raise_signal(number)
+        for name in ("SIGTERM", "SIGHUP"):
+            number = getattr(signal, name, None)
+            if number and signal.getsignal(number) == signal.SIG_DFL:  # (nohup ignores SIGHUP, and that stays)
+                signal.signal(number, end)
 
     def probe_gpu(self):
         if self.gpu_probing:
@@ -237,10 +354,12 @@ class App:
                 and self.downloads.status("cuda")["installed"]:
             self.probe_gpu()  # the NVIDIA libraries were just downloaded: check them again
         settings = self.cfg.settings()
+        notices = ROOT / "THIRD-PARTY-NOTICES"  # the licences of what a desktop build bundles (desktop/notices.py)
         return {
             # a desktop build's stamp names its version (a nightly preview is newer than app.__version__)
             "app": "sedjem", "version": self.updates.running()["version"],
             "desktop": self.desktop, "frozen": FROZEN, "home": str(self.cfg.home),
+            "notices": str(notices) if notices.is_file() else None,
             "models": [self.model_info(m, jobs) for m in self.cfg.models.values()],
             "catalog": hub.catalog(self.cfg),  # recommended models (app/catalog.toml)
             "voiceprints": self.downloads.status("voiceprints") if "voiceprints" in items else None,  # TitaNet-small's
@@ -263,6 +382,7 @@ class App:
                         "used_mb": round(self.used_bytes() / 1e6), "jobs": len(jobs)},
             "active": sum(1 for j in jobs if j["status"] in ACTIVE),
             "remote": self.remote.summary(),  # the paired computers jobs can be sent to (app/remote.py)
+            "background": self.background_view(),  # the desktop app in the tray; None in a browser and with --server
         }
 
     def assistants_view(self):
@@ -399,19 +519,20 @@ def log_item(entry, jobs):
             "saved": entry.get("action") == "save_version" and version is not None, "version": version}
 
 
-def attachment(stem, ext, tag=""):
-    """A Content-Disposition for a download named stem.ext, with an ASCII name for clients that don't read the
-    UTF-8 one (a title in Arabic letters has none: transcript then)."""
+def attachment(stem, ext, lead=""):
+    """A Content-Disposition for a download named stem.ext (app/exports.py stem), with an ASCII name for clients that
+    don't read the UTF-8 one: the name without its other letters. lead: the title at the start of stem; when it has no
+    ASCII letter or digit (a title in Arabic letters), the ASCII name has "transcript" in its place. A name with no
+    ASCII letter or digit left at all (a zip named after a course in Arabic letters) is transcript.ext."""
     name = f"{stem}.{ext}"
-    ascii_name = re.sub(r"[^A-Za-z0-9._-]", "", name)
-    if not re.search(r"[A-Za-z0-9]", ascii_name.rsplit(".", 1)[0].removesuffix(tag)):
-        ascii_name = f"transcript{tag}.{ext}"
-    return f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{urllib.parse.quote(name)}'
-
-
-def slug(text):
-    s = re.sub(r"[^\w\s-]", "", text or "", flags=re.UNICODE).strip()
-    return re.sub(r"\s+", "-", s)[:80] or "transcript"
+    if lead and stem.startswith(lead) and not re.search(r"[A-Za-z0-9]", lead):
+        name_ascii = f"transcript{stem[len(lead):]}.{ext}"
+    else:
+        name_ascii = name
+    # (no dot at its start, which would hide the file, and no dot or space at its end, which Windows drops)
+    plain = " ".join(re.sub(r"[^A-Za-z0-9._()-]", " ", name_ascii.removesuffix(f".{ext}")).split()).strip(" .")
+    name_ascii = f"{plain}.{ext}" if re.search(r"[A-Za-z0-9]", plain) else f"transcript.{ext}"
+    return f'attachment; filename="{name_ascii}"; filename*=UTF-8\'\'{urllib.parse.quote(name)}'
 
 
 def parse_options(p, cfg, model):
@@ -419,7 +540,7 @@ def parse_options(p, cfg, model):
     if speakers not in ("none", "auto"):
         if not speakers.isdigit() or not 1 <= int(speakers) <= 20:
             raise ApiError(400, "speakers must be none, auto or 1-20")
-        speakers = int(speakers)
+        speakers = int(speakers)  # type: ignore[assignment]  # a number from here on
     language = str(p.get("language", cfg.defaults.get("language", "ar")))
     if language not in ("ar", "en", "auto"):
         raise ApiError(400, "language must be ar, en or auto")
@@ -474,7 +595,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "invalid JSON")
 
     def guard(self, method, path, params):
-        port = self.server.server_address[1]  # make_server listens on this computer only (LOOPBACK)
+        port = self.server.server_address[1]  # type: ignore[index]  # make_server listens on this computer only (LOOPBACK)
         allowed = {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
         if self.headers.get("Host") not in allowed:
             raise ApiError(403, "requests must be addressed to 127.0.0.1")
@@ -484,6 +605,17 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(403, "cross-site request refused")
             return  # login() checks the secret itself
         if origin and origin.removeprefix("http://") not in allowed:
+            raise ApiError(403, "cross-site request refused")
+        # Browsers say where a request comes from, also for a media element or an image, which send no Origin
+        site = self.headers.get("Sec-Fetch-Site")
+        if path.startswith("/api/"):
+            # Data is for the page alone: a page on another port of this computer is "same-site". "none" is the user's
+            # own doing, such as the browser's Save video as; but a speculation rule on another site makes the browser
+            # ask ahead with "none" too, for a tab that site then opens, and Sec-Purpose tells the two apart
+            refused = site not in (None, "none", "same-origin") or self.headers.get("Sec-Purpose") is not None
+        else:  # the page holds no data, so a link on another site may open it, but nothing may load or frame it
+            refused = site == "cross-site" and not (path == "/" and self.headers.get("Sec-Fetch-Dest") == "document")
+        if refused:
             raise ApiError(403, "cross-site request refused")
         if method not in ("GET", "HEAD") and self.headers.get("X-Sedjem") != "1":
             raise ApiError(403, "missing X-Sedjem header")
@@ -552,17 +684,21 @@ class Handler(BaseHTTPRequestHandler):
         if STATIC not in f.parents or not f.is_file():
             raise ApiError(404, "not found")
         self.reply(200, f.read_bytes(), TYPES.get(f.suffix, "application/octet-stream"),
-                   headers=PAGE_POLICY if f.suffix == ".html" else None)
+                   headers={"Content-Security-Policy": PAGE_POLICY} if f.suffix == ".html" else None)
 
-    def index(self, _params):
+    def index(self, params):
         """The page, in the theme the user chose (app/static/index.html would find it in localStorage, which is new
-        with each port), so it doesn't show the other theme while it loads its preferences. This is the one
-        preference the page shows before it has the secret: light or dark, nothing else."""
+        with each port), so it doesn't show the other theme while it loads its preferences, and with the kind of copy
+        (COPY), so it can say how to start Sedjem again when it has no status. A browser without the secret gets
+        this page too, so nothing else goes into it."""
         page = (STATIC / "index.html").read_text(encoding="utf-8")
         theme = self.app.prefs().get("sedjem-theme")
-        if theme in ("light", "dark"):
-            page = page.replace('<html lang="en">', f'<html lang="en" data-theme="{theme}">', 1)
-        self.reply(200, page.encode(), TYPES[".html"], headers=PAGE_POLICY)
+        shown = f' data-theme="{theme}"' if theme in ("light", "dark") else ""
+        page = page.replace('<html lang="en">', f'<html lang="en"{shown} data-copy="{COPY}">', 1)
+        # (the native window's own start is never cross-site: a link on another site gets the page without eval)
+        native = params.get("window") == "native" and self.headers.get("Sec-Fetch-Site") != "cross-site"
+        policy = NATIVE_POLICY if native else PAGE_POLICY
+        self.reply(200, page.encode(), TYPES[".html"], headers={"Content-Security-Policy": policy})
 
     # ---- API ----------------------------------------------------------------------------------------
     def ping(self, params):
@@ -573,7 +709,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "nonce: 16 to 64 hex digits")
         found = {"app": "sedjem"}
         if nonce:
-            found["proof"] = self.app.session.proof(nonce, self.server.server_address[1])
+            found["proof"] = self.app.session.proof(nonce, self.server.server_address[1])  # type: ignore[index]  # an internet address: (host, port)
         self.json(found)
 
     def login(self, _params):
@@ -587,10 +723,20 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(n).decode("utf-8", "replace")
         if not self.headers.get("Content-Type", "").startswith("application/x-www-form-urlencoded"):
             raise ApiError(415, "a form is expected")
-        if not self.app.session.ok(urllib.parse.parse_qs(raw).get("secret", [""])[-1]):
+        form = urllib.parse.parse_qs(raw)
+        if not self.app.session.ok(form.get("secret", [""])[-1]):
             raise ApiError(401, "wrong secret")
-        self.reply(200, self.app.session.landing_page().encode(), "text/html; charset=utf-8",
-                   headers={"Referrer-Policy": "no-referrer"})
+        # the transcription to open (a click on its notification): only the id of one that is in the library, and
+        # the address the page goes on to is made here, never taken from the request
+        jid = form.get("job", [""])[-1]
+        job = jid if re.fullmatch(ID, jid) and self.app.store.get(jid) is not None else None
+        page = self.app.session.landing_page(job)
+        script = page.partition("<script>")[2].partition("</script>")[0]  # its only one, allowed by its hash
+        digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+        self.reply(200, page.encode(), "text/html; charset=utf-8",
+                   headers={"Referrer-Policy": "no-referrer",
+                            "Content-Security-Policy": f"default-src 'none'; script-src 'sha256-{digest}'; "
+                                                       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"})
 
     def status(self, _params):
         self.json(self.app.status())
@@ -606,7 +752,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def list_jobs(self, _params):
         """{"jobs": [...]}, newest first, each with its recording's group, whether it is the main transcript, and
-        changed: when its latest version was saved (history/index.json), else when it finished or was added."""
+        changed: when its latest version was saved (history/index.json), else when it finished or was added. With
+        "served": how many jobs for other computers run or wait here, which the page's question to quit names.
+        "quit_question": whether the tray's Quit waits for the page to ask its question (App.ask_quit)."""
         store = self.app.store
         jobs = store.list()
         compare.fill_later(store, jobs)  # fingerprints of older jobs, for the groups
@@ -614,7 +762,9 @@ class Handler(BaseHTTPRequestHandler):
         mains = compare.mains(jobs, groups)  # one main transcript per recording, at most
         self.json({"jobs": [{**summary(j), "group": groups[j["id"]], "main": mains.get(groups[j["id"]]) == j["id"],
                              "changed": history.latest_time(store, j["id"]) or j.get("finished") or j.get("created")}
-                            for j in jobs]})
+                            for j in jobs],
+                   "served": sum(j["status"] in ACTIVE for j in self.app.served.list()),
+                   "quit_question": self.app.quit_question()})
 
     def assistant(self, p, switch=None):
         """For a request that an assistant made through the MCP server (app/mcp.py), which carries "assistant", its
@@ -898,7 +1048,7 @@ class Handler(BaseHTTPRequestHandler):
                     kind, merge = "merge", {"from": src, "note": f"{T.speaker_name(who, src)} merged into "
                                             f"{T.speaker_name(who, dst)} ({moved} line{'' if moved == 1 else 's'})"}
                 lines = [{**x, "speaker": dst if x["speaker"] == src else x["speaker"]} for x in lines]
-                change["speaker_names"] = {k: v for k, v in names.items() if k != src}
+                change["speaker_names"] = {k: v for k, v in names.items() if k != src}  # type: ignore[union-attr]  # only title is a string
             change["lines"] = lines
         return change, kind, merge
 
@@ -967,9 +1117,11 @@ class Handler(BaseHTTPRequestHandler):
     def rerun_job(self, _params, jid):
         job = self.job(jid)
         p = self.body_json()
-        if not (self.app.store.dir(jid) / "audio.flac").exists():
-            if job.get("source_url") and job["status"] not in ACTIVE:  # a YouTube or Drive download that failed: again
-                return self.retry_download(job, p)
+        folder = self.app.store.dir(jid)
+        if not (folder / "audio.flac").exists():
+            # a YouTube or Drive download that failed, or a recording that couldn't be read and is still there: again
+            if job["status"] not in ACTIVE and (job.get("source_url") or self.app.runner.source(job, folder)):
+                return self.retry_job(job, p)
             raise ApiError(409, "this transcription has no prepared audio yet")
         if p.get("run_on"):  # again on a paired computer
             computer, model, extra = self.remote_choice(p, job["model"])
@@ -982,13 +1134,18 @@ class Handler(BaseHTTPRequestHandler):
         options = parse_options({**(job.get("options") or {}), **p}, self.app.cfg, model)
         self.json(summary(self.app.runner.rerun(jid, model["id"], options)), 201)
 
-    def retry_download(self, job, p):
-        """The same job, downloaded again (a part already downloaded is resumed), with the model asked for."""
-        model = self.ready_model(p, job["model"] if job["model"] in self.app.cfg.models else None)
+    def retry_job(self, job, p):
+        """The same job, downloaded (a part already downloaded is resumed) or read again, with the model asked for, here
+        or on a paired computer. The times the app died on it don't count any more (Runner.reading)."""
+        default = job["model"] if p.get("run_on") or job["model"] in self.app.cfg.models else None
+        computer, model, extra = self.job_model({**p, "model": p.get("model") or default})
         options = parse_options({**(job.get("options") or {}), **p}, self.app.cfg, model)
         self.app.runner.cancelled.discard(job["id"])
-        self.app.store.update(job["id"], model=model["id"], model_title=model["title"], kind=model["kind"],
-                              options=options, error=None, finished=None)
+        self.app.store.update(job["id"], **{"model": model["id"], "model_title": model["title"], "remote": None,
+                                            "kind": model.get("kind"), **extra}, options=options, error=None,
+                              finished=None, prepare_tries=None, video_tries=None, video_skipped=None)
+        if computer and not computer.get("consented"):
+            self.app.remote.consent(computer["id"])
         self.app.runner.submit(job["id"])
         self.json(summary(self.app.store.get(job["id"])), 201)
 
@@ -1054,13 +1211,15 @@ class Handler(BaseHTTPRequestHandler):
             self.app.usage.count(copies=1)
         elif self.command == "GET":  # an export
             self.app.usage.exported(fmt)
-        tag = f"-v{n}" if n else ""
-        self.reply(200, body, ctype, {"Content-Disposition": attachment(f"{slug(job.get('title'))}{tag}", fmt, tag)})
+        stem = exports.stem(job, tag=f"v{n}" if n else "")  # (the title it has now, as the page names it)
+        lead = exports.safe(exports.clean(job.get("title")) or "transcript")
+        self.reply(200, body, ctype, {"Content-Disposition": attachment(stem, fmt, lead)})
 
     def export_many(self, _params):
         """{ids, format, combined, as}: the transcripts chosen in the Export dialog, in the order given
         (app/exports.py). A zip with a file for each (as "zip", the default); their files as JSON, for the page to
-        write into a folder (as "files"); or with combined: true, one file with them all (text, Markdown or JSON).
+        write into a folder (as "files": each with its path, its text, and the other name to use when its name is
+        taken in the folder, or null); or with combined: true, one file with them all (text, Markdown or JSON).
         Transcriptions that have no transcript yet are left out."""
         p = self.body_json(limit=500_000)
         ids = p.get("ids")
@@ -1082,12 +1241,12 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "none of these transcriptions has a transcript yet")
         self.app.usage.exported(fmt, len(jobs))  # a file of this format for each (app/usage.py)
         if p.get("as") == "files" and not combined:
-            return self.json({"files": [{"path": a, "text": b} for a, b in exports.files(jobs, fmt, slug)]})
-        stem = exports.name(jobs, slug)
+            return self.json({"files": [{"path": a, "text": b, "other": c} for a, b, c in exports.files(jobs, fmt, beside=True)]})
+        stem = exports.name(jobs)
         if combined:
             body, ctype, ext = exports.combined(jobs, fmt).encode(), T.EXPORTS[fmt][1], fmt
         else:
-            body, ctype, ext = exports.zipped(exports.files(jobs, fmt, slug)), "application/zip", "zip"
+            body, ctype, ext = exports.zipped(exports.files(jobs, fmt)), "application/zip", "zip"
         self.reply(200, body, ctype, {"Content-Disposition": attachment(stem, ext)})
 
     # transcripts of one recording: grouping, comparing and combining them (app/compare.py)
@@ -1277,7 +1436,9 @@ class Handler(BaseHTTPRequestHandler):
         """{path (a folder), entries (the real paths of its recordings to transcribe; default all)} or {paths (files
         picked together), title (the course's name)}, with model, speakers, language, prompt, confirm_upload, and
         run_on and confirm_send for a paired computer: one job per recording, read in place, queued in the order of
-        the list, with the folder, or the files, as their course. Answers {"jobs": [...]}."""
+        the list, with the folder, or the files, as their course. Paths without a title whose recordings are all in
+        one folder are that folder's course, as the folder with only those files picked; with a title, they are a
+        course of files picked together with that name. Answers {"jobs": [...]}."""
         runner, store = self.app.runner, self.app.store
         p = self.body_json()
         self.not_for_assistants(p)
@@ -1288,8 +1449,15 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "entries must be a list of the recordings' paths")
         try:
             if p.get("paths") is not None:
-                found = local.inspect_files(p["paths"])
-                course = local.files_course(p.get("title"), found["count"])
+                # with a title (the page's list of files from several folders, with its Course name), a course of
+                # files picked together, even when the ones left ticked are all in one folder; without, files from
+                # one folder are that folder's course (local.inspect_picked)
+                found = local.inspect_files(p["paths"]) if "title" in p else local.inspect_picked(p["paths"])
+                if found["kind"] == "folder":
+                    course = local.folder_course(store, found)
+                    wanted = found["picked"] if wanted is None else wanted
+                else:
+                    course = local.files_course(p.get("title"), found["count"])
             else:
                 found = local.inspect_folder(p.get("path"))
                 course = local.folder_course(store, found)
@@ -1300,7 +1468,7 @@ class Handler(BaseHTTPRequestHandler):
         if not entries:
             raise ApiError(400, "choose at least one recording")
         jobs = []
-        for e in entries:
+        for e in entries:  # type: ignore[misc]  # the e above ends with its except
             jobs.append(runner.new_job(title=e["title"], source_name=e["name"], model_id=model["id"], options=options,
                                        source_path=e["id"], course={**course, "index": e["index"]}, **extra))
         if computer and not computer.get("consented"):  # the tick was given: not asked again for this computer
@@ -1310,14 +1478,27 @@ class Handler(BaseHTTPRequestHandler):
         self.json({"jobs": [summary(store.get(j["id"])) for j in jobs]}, 201)
 
     def settings(self, _params):
+        """Save the settings a request names; answers like GET /api/status. start_at_sign_in also writes or removes
+        the start-up entry (app/startup.py) before the answer: when that fails, the setting stays as it was and
+        the answer is 500 {"error": the reason, "setting": "start_at_sign_in"}. Only a desktop start can turn it on."""
         p = self.body_json()
         values = {k: p[k] for k in self.app.cfg.SETTINGS if k in p}
+        entry = self.app.startup
+        if values.get("start_at_sign_in") is True and entry is None:
+            raise ApiError(400, "start_at_sign_in: only the desktop app can start when you sign in")
         with self.app.settings_lock:
             before = self.app.cfg.settings()
             try:
                 self.app.cfg.save_settings(**values)
             except ValueError as e:
                 raise ApiError(400, str(e))
+            if "start_at_sign_in" in values and entry is not None:
+                try:
+                    entry.apply(values["start_at_sign_in"])
+                except startup.StartupError as e:
+                    self.app.cfg.save_settings(start_at_sign_in=before["start_at_sign_in"] is True)
+                    on = "on" if values["start_at_sign_in"] else "off"
+                    raise ApiError(500, f"Couldn't turn {on} start at sign-in: {e}", setting="start_at_sign_in")
         self.app.usage.settings_changed(before, self.app.cfg.settings())  # turned off: what was kept goes at once
         if "remote_serve" in values:  # Run jobs for other computers: listen, or stop
             self.app.remote.apply()
@@ -1533,6 +1714,24 @@ class Handler(BaseHTTPRequestHandler):
         self.json({"bye": True})
         self.app.quit()
 
+    def show(self, _params):
+        """{} or {"job": id}: the desktop app shows its window, at that transcription when one is given; a second
+        start asks this of the copy that is running. The id must be one of the library's. Answers {"shown": whether
+        a window is in front now}: false in a browser and with --server, and for a browser tab, which Sedjem can't
+        see, so the second start then opens a window itself, as it always did."""
+        p = self.body_json(limit=20_000)
+        jid = p.get("job") if isinstance(p, dict) else None
+        if jid is not None:
+            if not isinstance(jid, str) or not re.fullmatch(ID, jid):
+                raise ApiError(400, "job must be a transcription's id")
+            self.job(jid)
+        self.json({"shown": self.app.show(jid)})
+
+    def quit_question(self, _params):
+        """The page takes the question of the tray's Quit (App.ask_quit): {"ask": true} for the one page that is to
+        ask "N transcriptions are still running and will be stopped. Quit Sedjem?", and false when none waits."""
+        self.json({"ask": self.app.take_quit_question()})
+
 
 def probed(path):
     """A file on this computer, as POST /api/probe gives it: its real path, name, size and length."""
@@ -1542,7 +1741,7 @@ def probed(path):
 def show_folder(folder):
     """Open one of the app's own folders in the file manager."""
     if os.name == "nt":
-        os.startfile(folder)  # noqa: S606 — our own folder
+        os.startfile(folder)  # type: ignore[attr-defined]  # noqa: S606 — our own folder
     else:
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", folder],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1564,7 +1763,7 @@ def clean_lines(lines):
     return out
 
 
-ROUTES = [
+ROUTES: list[tuple] = [
     ("GET", r"/", Handler.index),
     ("GET", r"/static/((?:logos/)?[\w.-]+)", Handler.static),  # logos/: the brands' logo files (brands.js)
     ("GET", r"/api/ping", Handler.ping),     # no secret needed (app/session.py)
@@ -1626,7 +1825,9 @@ ROUTES = [
     ("POST", r"/api/updates/settings", Handler.update_settings),
     ("POST", r"/api/updates/skip", Handler.skip_update),
     ("POST", r"/api/updates/install", Handler.install_update),
+    ("POST", r"/api/show", Handler.show),
     ("POST", r"/api/quit", Handler.quit),
+    ("POST", r"/api/quit/question", Handler.quit_question),
 ]
 
 
@@ -1641,7 +1842,7 @@ class Server(ThreadingHTTPServer):
 
     def server_bind(self):
         if os.name == "nt":
-            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)  # type: ignore[attr-defined]  # Windows only
         super().server_bind()
 
     def handle_error(self, request, client_address):
@@ -1665,7 +1866,11 @@ def make_server(cfg, host=None, port=None):
                        'if it is set there.')
     app = App(cfg)
     handler = type("BoundHandler", (Handler,), {"app": app})
-    server = Server((host, cfg.server["port"] if port is None else port), handler)
+    try:
+        server = Server((host, cfg.server["port"] if port is None else port), handler)
+    except OSError:  # the port is taken: the jobs it took up again are let go
+        app.runner.shutdown()
+        raise
     app.server = server
     app.session.rotate(server.server_address[1])  # this copy has the port: a new secret (app/session.py)
     return server, app

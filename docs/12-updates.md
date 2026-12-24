@@ -98,6 +98,9 @@ installed. Then Sedjem:
    can be closed. If the new process stops right away (the updated code can't start), the old one keeps
    running, and the open page closes its message and shows that in *Settings*.
 
+After an update the window opens, also when Sedjem had been started in the tray with `--hidden`
+([the tray](10-desktop.md#the-tray)): the new copy starts without that flag, so that it is plain that Sedjem is back.
+
 If the checkout was moved on by hand after the check, with `git pull` while Sedjem was running, so that it
 already has the offered commit, it isn't moved again. Sedjem installs the requirement files that changed since
 the commit it runs, and starts again on the checkout's code.

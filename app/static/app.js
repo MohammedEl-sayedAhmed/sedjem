@@ -73,6 +73,7 @@ const ICON = {
   assistant: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1-4.5A8.5 8.5 0 1 1 20.5 12z"/><path d="M12 9l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor" stroke-width="1.2"/></svg>',
   network: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="9" height="7" rx="1.5"/><rect x="13" y="14" width="9" height="7" rx="1.5"/><path d="M6.5 10v6.5H13M17.5 14V7.5H11"/></svg>',
   update: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9M8 11.5l4-4 4 4"/></svg>',
+  monitor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
   play: '<path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5z"/>',
   pause: '<rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/>',
 };
@@ -124,12 +125,19 @@ async function signIn() {
 let signingIn = null;  // one attempt at a time, shared by the requests that were refused meanwhile
 const signInOnce = () => (signingIn ??= signIn().catch(() => false).finally(() => { signingIn = null; }));
 
+// How to start this copy of Sedjem again, as the end of a sentence. The kind of copy comes with the page (app/server.py,
+// index), since some of these texts show when there is no status. plain: without markup, for confirm().
+function startAgain(plain = false) {
+  const file = { source: "./app.sh", "source-windows": "app.cmd" }[document.documentElement.dataset.copy];
+  return file ? `start it again with ${plain ? file : `<code>${file}</code>`} in the project folder` : "open Sedjem again";
+}
+
 function noAccess() {  // a tab that wasn't opened by the app: say how to open it
   if (document.getElementById("noAccess")) return;
   document.body.insertAdjacentHTML("beforeend", `<div id="noAccess" class="no-access" role="alert">
     <h1>Open Sedjem from its own window</h1>
-    <p>This page has no access to Sedjem, or Sedjem has restarted since it opened. Open Sedjem from its menu, or start
-    it with <code>./app.sh</code>: the page that opens is let in.</p></div>`);
+    <p>This page has no access to Sedjem, or Sedjem has restarted since it opened. To get in,
+    ${startAgain()} and use the page that opens.</p></div>`);
 }
 
 const api = {
@@ -157,7 +165,7 @@ const api = {
       xhr.setRequestHeader("X-Sedjem", "1");
       if (token) xhr.setRequestHeader("X-Sedjem-Token", token);
       xhr.setRequestHeader("Content-Type", file.type && file.type !== "application/json" ? file.type : "application/octet-stream");
-      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded, e.total);
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded, e.total); };
       xhr.onload = () => {
         let data = {};
         try { data = JSON.parse(xhr.responseText); } catch (e) { /* not JSON */ }
@@ -227,8 +235,24 @@ function mixDir(text) {
 }
 const EXPORT_TYPES = { txt: ["Text", "text/plain"], srt: ["Subtitles", "application/x-subrip"], vtt: ["Web subtitles", "text/vtt"],
   md: ["Markdown", "text/markdown"], json: ["JSON", "application/json"] };
-// the same file name the server suggests (server.py slug): letters, digits, _ and -, spaces to -
-const fileSlug = (t) => (t || "").replace(/[^\p{L}\p{N}_\s-]/gu, "").trim().replace(/\s+/g, "-").slice(0, 80) || "transcript";
+// An export's file name, as the server names it (app/exports.py clean, safe and stem): the characters Windows,
+// macOS or Linux refuse become spaces, one space between words, no space or dot at either end, at most so many bytes
+// in UTF-8 (cut between two characters), _ after a name Windows reserves; then the title, a History version's tag
+// and the model in brackets: "Lecture 1 v2 (Cohere Transcribe Arabic)".
+const fileName = (text, limit = 150) => {
+  const chars = Array.from(String(text || "").replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, " ").replace(/[\s\x85]+/g, " ")
+    .replace(/^[ .]+|[ .]+$/g, ""));
+  const utf8 = new TextEncoder();
+  while (utf8.encode(chars.join("")).length > limit) chars.pop();
+  return chars.join("").replace(/[ .]+$/, "");
+};
+// a name Windows reserves for a device, alone or before spaces and a dot ("Con. Law 101", "CON .x"), gets _ after
+// the reserved part
+const fileSafe = (name) => name.replace(/^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])( *(?:\..*)?)$/i, "$1_$2");
+function exportStem(j, tag = "") {
+  const model = j.kind === "captions" ? "YouTube captions" : fileName(j.model_title || j.model, 50);
+  return `${fileSafe(fileName(j.title) || "transcript")}${tag ? ` ${tag}` : ""}${model ? ` (${model})` : ""}`;
+}
 const DL_ACTIVE = new Set(["queued", "downloading", "verifying", "unpacking", "converting"]);
 // The speaker models (Settings → Models), and the one that labels the speakers now (null: none is downloaded)
 const speakerModels = () => S.status?.speaker_models?.models || [];
@@ -593,7 +617,8 @@ function bindModelCards() {
       if (f.model !== m.id) { f.model = m.id; f.confirm = false; renderNew(); }
     };
     card.onclick = pick;
-    card.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick(e));
+    // a key on a button in the card (add it, Download, Cancel) is that button's own
+    card.onkeydown = (e) => { if (e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(e); } };
   });
 }
 
@@ -654,7 +679,7 @@ function bindNew() {
   const drop = $("#drop");
   if (drop) {
     drop.onclick = () => chooseFile(input);
-    drop.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && chooseFile(input);
+    drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") chooseFile(input); };
     drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
     drop.ondragleave = () => drop.classList.remove("over");
     drop.ondrop = (e) => {
@@ -673,7 +698,7 @@ function bindNew() {
   if (pathBtn) {
     const use = () => { const p = $("#pathInput").value.trim(); if (p) usePath(p); };
     pathBtn.onclick = use;
-    $("#pathInput").onkeydown = (e) => e.key === "Enter" && use();
+    $("#pathInput").onkeydown = (e) => { if (e.key === "Enter") use(); };
   }
   bindModelCards();
   $$("#spk button").forEach((b) => (b.onclick = () => { f.speakers = b.dataset.v; renderNew(); }));
@@ -1087,9 +1112,9 @@ function bindJob() {
     try { await navigator.clipboard.writeText(detailsText()); toast("Details copied"); } catch (e) { toast("Could not copy: " + e.message, "error"); }
   };
   const moreDetails = $("#moreDetails");
-  if (moreDetails) moreDetails.ontoggle = () => (S.moreDetails = moreDetails.open);  // stays open across re-renders
+  if (moreDetails) moreDetails.ontoggle = () => { S.moreDetails = moreDetails.open; };  // stays open across re-renders
   const edit = $("#editBtn");
-  if (edit) edit.onclick = () => (S.editing && S.dirty ? openReview() : startEditing(!S.editing));  // Done: review first
+  if (edit) edit.onclick = () => { if (S.editing && S.dirty) openReview(); else startEditing(!S.editing); };  // Done: review first
   const cancel = $("#cancelBtn");
   if (cancel) cancel.onclick = async () => {
     if (!confirm("Stop this transcription?")) return;
@@ -1106,7 +1131,7 @@ function bindJob() {
       try { const r = await api.patch(`/api/jobs/${j.id}`, { speaker_names: names }); applyJob(r); renderTranscriptOnly(); showVersion(); } catch (e) { toast(e.message, "error"); }
     };
     inp.onchange = save;
-    inp.onkeydown = (e) => e.key === "Enter" && inp.blur();
+    inp.onkeydown = (e) => { if (e.key === "Enter") inp.blur(); };
   });
   $$("[data-merge-into]").forEach((b) => (b.onclick = async () => {
     const from = b.dataset.mergeFrom, into = b.dataset.mergeInto;
@@ -1123,7 +1148,7 @@ function bindJob() {
     $("#prevMatch").onclick = () => stepMatch(-1);
   }
   const follow = $("#followToggle");
-  if (follow) follow.onchange = () => (S.follow = follow.checked);
+  if (follow) follow.onchange = () => { S.follow = follow.checked; };
   bindCourseBar(j);  // youtube.js
   bindAi();  // assistants.js: hide it, or its course, from assistants
   bindRemoteJob();  // remote.js: try again on the computer it was sent to
@@ -1225,7 +1250,8 @@ async function rerun(modelId, options = {}) {
   try {
     const r = await api.post(`/api/jobs/${S.job.id}/rerun`, { ...options, model: modelId, confirm_upload: confirmUpload });
     await refreshJobs();
-    location.hash = `#/job/${r.id}`;  // (which closes the dialog)
+    if (r.id === S.job?.id) await loadJob(r.id);  // the same job, read or downloaded again: its page shows that
+    else location.hash = `#/job/${r.id}`;  // (which closes the dialog)
     return true;
   } catch (e) { toast(e.message, "error"); return false; }
 }
@@ -1401,7 +1427,7 @@ async function saveExport(e, a, version) {
   // In a browser the export is fetched with the page's secret (a plain link can't send it), then saved
   e.preventDefault();
   closeMenus();
-  const name = `${fileSlug(j.title)}${version == null ? "" : `-v${version}`}.${fmt}`;
+  const name = `${exportStem(j, version == null ? "" : `v${version}`)}.${fmt}`;
   let handle = null;
   if (window.showSaveFilePicker) {
     try {  // ask first, while the click still counts as the user's action
@@ -1473,7 +1499,7 @@ function bindEditbar() {
   const save = $("#saveBtn");
   if (!save) return;
   save.onclick = openReview;
-  $("#discardBtn").onclick = () => confirm("Discard your unsaved edits?") && startEditing(true);
+  $("#discardBtn").onclick = () => { if (confirm("Discard your unsaved edits?")) startEditing(true); };
 }
 
 function showVersion() {  // the "v3" next to the title, after a change that doesn't redraw the page
@@ -2014,7 +2040,7 @@ function movePanel(parent, before = null) {
   parent.insertBefore(videoPanel, before);
 }
 $("#videoSource").insertAdjacentHTML("afterbegin", YT_ICON.video);
-$("#ytStart").onclick = () => media === ytMedia && media.play();  // loads YouTube's player (youtube.js)
+$("#ytStart").onclick = () => { if (media === ytMedia) media.play(); };  // loads YouTube's player (youtube.js)
 function updateVideoPrep() {
   const prep = S.job?.video_prep, text = $("#videoPrepText"), bar = $("#videoPrepBar");
   if (!prep || !text) return;
@@ -2027,11 +2053,12 @@ function updateVideoPrep() {
 // ---------------------------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------------------------
-// Settings: one tab at a time (Models, Add models, Hosted services, Speed, Assistants, Other computers, About, Updates), so nothing
+// Settings: one tab at a time (Models, Add models, Hosted services, Speed, Assistants, Other computers, Desktop, About, Updates), so nothing
 // needs a long scroll; a hosted service's key form opens only for the service being edited.
 const SET = { tab: "models", add: "recommended", openKey: null, details: {}, animate: null };  // details: the open row of each tab
 const SET_TABS = [["models", "laptop", "Models"], ["add", "plus", "Add models"], ["hosted", "cloud", "Hosted services"],
-  ["speed", "bolt", "Speed"], ["assistants", "assistant", "Assistants"], ["remote", "network", "Other computers"], ["about", "info", "About"],
+  ["speed", "bolt", "Speed"], ["assistants", "assistant", "Assistants"], ["remote", "network", "Other computers"], ["desktop", "monitor", "Desktop"],
+  ["about", "info", "About"],
   ["updates", "update", "Updates"]];
 
 function openSettings(focus) {
@@ -2188,7 +2215,81 @@ function toggleDetails(tab, id) {
 }
 const REDUCED = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// The focus over a drawing (#230). A control of the new copy is the old one again when it has the same id, or the same
+// tag, data- attributes and address in a row of the same name; among equal ones, the one at the same place. So a new
+// control needs nothing of its own. One that is gone (Cancel, when its download ended) or is disabled now leaves the
+// focus to its row, and without a row to the panel, where a key that was meant for it presses nothing else.
+const SET_ROW = ".set-item, .set-row, .ai-snippet, li";
+function setKey(el) {
+  const row = el.closest(SET_ROW);
+  return JSON.stringify([el.id || [el.tagName, el.getAttribute("href"), { ...el.dataset }, row?.querySelector("b, bdi")?.textContent, el === row]]);
+}
+// Called before a drawing; returns what gives the focus back after it
+function keepSetFocus() {
+  const now = document.activeElement, was = now?.closest("select") || now;  // an open list has it on one of its options
+  if (!was?.closest("#settingsBody")) return () => {};
+  const places = [was, was.closest(SET_ROW)].filter(Boolean).map((el) => {
+    const key = setKey(el), same = () => $$(`#settingsBody ${el.tagName}`).filter((x) => setKey(x) === key), at = same().indexOf(el);
+    return () => { const now = same(); return now[Math.min(at, now.length - 1)]; };
+  });
+  return () => {
+    for (const place of [...places, () => $("#set-panel")]) {
+      const el = place();
+      if (!el) continue;
+      if (el.tabIndex < 0) el.tabIndex = -1;  // a row or the panel, which can't have the focus otherwise
+      el.focus({ preventScroll: true });
+      if (document.activeElement === el) return;
+    }
+  };
+}
+
+// What was typed in the open key form, over a drawing: the key and the region aren't stored until they are saved (#235).
+// Called before a drawing; returns what puts the text and the cursor back in the form of the same service after it.
+function keepTypedKey() {
+  const form = $("#settingsBody [data-key-form]"), inputs = form ? $$("input", form) : [];
+  return () => {
+    const now = form && $(`#settingsBody [data-key-form="${CSS.escape(form.dataset.keyForm)}"]`);
+    if (now) $$("input", now).forEach((el, i) => {
+      const was = inputs[i];
+      if (!was || was.value === was.defaultValue) return;
+      el.value = was.value;
+      el.setSelectionRange(was.selectionStart, was.selectionEnd);
+    });
+  };
+}
+
+// While Space or the pointer is down on a control or a row, a drawing would take it away before the release, and the
+// press would do nothing: Settings waits, and is drawn right after it. Enter acts at once, so it needs no waiting. A
+// list isn't waited for: the system can take the release of the pointer that opened it.
+const PRESS = { down: false, late: false };
+function pressStart(e) {
+  if (e.type === "keydown" ? e.key !== " " : !e.isPrimary || e.button !== 0) return;
+  PRESS.down = !!e.target.closest("button, a, input, label, [data-row]") && !e.target.closest("select");
+}
+function pressEnd(e) {
+  if (!PRESS.down || (e.type === "keyup" && e.key !== " ")) return;
+  PRESS.down = false;
+  drawLate();
+}
+// The drawing that waited, after the click that a release makes, or once the focus has moved on
+const drawLate = () => setTimeout(() => PRESS.late && redrawTab(SET.tab));
+$("#settingsBody").addEventListener("focusout", drawLate);
+["pointerdown", "keydown"].forEach((t) => $("#settingsBody").addEventListener(t, pressStart));
+["pointerup", "pointercancel", "contextmenu", "keyup", "blur"].forEach((t) => window.addEventListener(t, pressEnd));
+
+// For an answer from the server, which can come when another tab is open: only the tab it belongs to is drawn. It is
+// drawn fresh when it is opened again, and what is typed on the other tab stays. On the same tab the drawing waits
+// while a number is typed or a list is open (it has the focus on one of its options), until the focus leaves it (#235).
+function redrawTab(tab) {
+  if (!$("#settings").open || SET.tab !== tab) return;
+  const el = document.activeElement;
+  if (el?.matches("#settingsBody select *") || (el?.matches("#settingsBody input[type=number]") && el.value !== el.defaultValue)) PRESS.late = true;
+  else renderSettings();
+}
+
 function renderSettings(focus) {
+  PRESS.late = PRESS.down && $("#settings").open;
+  if (PRESS.late) return;
   const st = S.status;
   const hosted = st.models.filter((m) => m.kind === "hosted");
   const local = st.models.filter((m) => m.kind === "local" && m.download);
@@ -2205,17 +2306,17 @@ function renderSettings(focus) {
     `<button type="button" role="tab" id="tab-${t}" data-set-tab="${t}" aria-selected="${SET.tab === t}" aria-controls="set-panel" tabindex="${SET.tab === t ? 0 : -1}">
       ${ICON[icon]}<span>${label}</span>${counts[t] ? `<small>${counts[t]}</small>` : ""}</button>`).join("")}</nav>`;
   const panel = { models: modelsPanel, add: addPanel, hosted: hostedPanel, speed: speedPanel, assistants: assistantsPanel,
-    remote: remotePanel, about: aboutPanel, updates: updatesPanel }[SET.tab](items, hosted);
+    remote: remotePanel, desktop: desktopPanel, about: aboutPanel, updates: updatesPanel }[SET.tab](items, hosted);
   // Redrawing the same tab (download progress every 1.5 s, a row opened) keeps the panel where it was scrolled,
-  // the row of tabs on a narrow screen too, and the focus on a tab or switch drawn again
+  // the row of tabs on a narrow screen too, and the focus on the same control
   const old = $("#set-panel"), top = old?.getAttribute("aria-labelledby") === `tab-${SET.tab}` ? old.scrollTop : 0;
-  const left = $("#settings .set-nav")?.scrollLeft || 0, was = document.activeElement;
-  const again = was?.closest?.("#settingsBody") ? (was.id ? `#${CSS.escape(was.id)}` : was.dataset.setting ? `[data-setting="${was.dataset.setting}"]` : "") : "";
+  const left = $("#settings .set-nav")?.scrollLeft || 0, focusAgain = keepSetFocus(), typeAgain = keepTypedKey();
   $("#settingsBody").innerHTML = `<div class="set-layout">${nav}
     <div class="set-panel" id="set-panel" role="tabpanel" aria-labelledby="tab-${SET.tab}">${panel}</div></div>`;
   if (top) $("#set-panel").scrollTop = top;
   if (left) $("#settings .set-nav").scrollLeft = left;
-  if (again) $(`#settingsBody ${again}`)?.focus({ preventScroll: true });
+  typeAgain();
+  focusAgain();
   bindSettings(focus);
 }
 
@@ -2411,6 +2512,48 @@ function speedPanel() {
     </section>`;
 }
 
+// The desktop app in the tray (#155): start at sign-in, notifications, and what the window's X does. The status's
+// background is null in a browser and with --server, where there is no tray (one line says where these are); for the
+// desktop app it says whether a tray exists now (without one the switches can't act, and a line says how to get one)
+// and whether the start-up entry exists, which can differ from the switch when the entry was removed by hand.
+const DESKTOP_TEXT = {
+  browser: "Sedjem in a browser can't stay in the tray or start when you sign in. These settings are in the desktop app.",
+  tray: "Closing the window keeps Sedjem running in the tray, so transcriptions go on. Quit it from the tray icon's menu, or with Quit Sedjem below.",
+  trayQuits: "Closing the window quits Sedjem, as Quit Sedjem below does. While Sedjem runs, its icon is in the tray.",
+  noTray: "This desktop shows no tray icons, so closing the window quits Sedjem. On GNOME, turn on the AppIndicator extension, then start Sedjem again.",
+};
+const DESKTOP_ROWS = [
+  ["start_at_sign_in", "Start Sedjem when you sign in", "It starts in the tray, without a window, so assistants and your other computers can reach it."],
+  ["notifications", "Show notifications", "When a transcription finishes, fails or is cancelled while the window is closed. They show its title, never its file."],
+  ["close_to_tray", "Keep running when the window is closed", "Closing the window hides it, and Sedjem stays in the tray. When this is off, closing the window quits Sedjem."],
+];
+
+function desktopPanel() {
+  const bg = S.status.background, set = S.status.settings || {};
+  if (!bg) return `<h3>Desktop</h3><p class="hint ai-intro" id="desktopNote">${esc(DESKTOP_TEXT.browser)}</p>`;
+  const intro = !bg.tray ? DESKTOP_TEXT.noTray : set.close_to_tray ? DESKTOP_TEXT.tray : DESKTOP_TEXT.trayQuits;
+  // the switch shows the choice; the entry it writes was removed, or was left, outside Sedjem
+  const entry = bg.tray && set.start_at_sign_in !== bg.start_at_sign_in
+    ? (set.start_at_sign_in ? "The start-up entry is missing, so Sedjem won't start when you sign in. Turn this off and on again to add it back."
+      : "A start-up entry is still there, so Sedjem can start when you sign in. Turn this on and off again to remove it.") : "";
+  // without a tray the switches do nothing, but a start at sign-in that is on can still be turned off
+  const off = (key) => !bg.tray && !(key === "start_at_sign_in" && set[key]);
+  const rows = DESKTOP_ROWS.map(([key, title, hint]) => `<label class="set-row${off(key) ? " off" : ""}">
+        <div class="set-text"><b>${esc(title)}</b><span class="hint">${esc(hint)}</span>${key === "start_at_sign_in" && entry
+          ? `<span class="hint desk-entry" id="desktopEntry">${esc(entry)}</span>` : ""}</div>
+        <input type="checkbox" class="switch" id="desk-${key}" data-setting="${key}" ${set[key] ? "checked" : ""}${off(key) ? " disabled" : ""}>
+      </label>`).join("");
+  return `<h3>Desktop</h3>
+      <p class="hint ai-intro" id="desktopNote">${esc(intro)}</p>
+      <div class="set-list">${rows}</div>`;
+}
+
+// The tray can come or go, and the start-up entry can change, while the page is open: read them again on opening the tab
+async function loadDesktop() {
+  await refreshStatus();
+  if ($("#settings").open && SET.tab === "desktop") renderSettings();
+}
+
 function aboutPanel() {
   const st = S.status;
   return `<h3>About</h3>
@@ -2437,7 +2580,8 @@ function aboutPanel() {
         </div>
         ${usageRow()}
       </div>
-      <p class="hint">Models are kept in <code class="mono">${esc(st.home)}/models</code>. The transcripts of YouTube videos and playlists are saved as files in <code class="mono">${esc(st.youtube?.courses || "")}</code>. The port, defaults and model list are set in <code class="mono">app/config.toml</code>; your own changes can go in <code class="mono">${esc(st.storage.dir)}/config.toml</code>.</p>`;
+      <p class="hint">Models are kept in <code class="mono">${esc(st.home)}/models</code>. The transcripts of YouTube videos and playlists are saved as files in <code class="mono">${esc(st.youtube?.courses || "")}</code>. The port, defaults and model list are set in <code class="mono">app/config.toml</code>; your own changes can go in <code class="mono">${esc(st.storage.dir)}/config.toml</code>.</p>
+      ${st.notices ? `<p class="hint" id="notices">The licences of the other projects in this copy of Sedjem are in <code class="mono">${esc(st.notices)}</code>.</p>` : ""}`;
 }
 
 function bindSettings(focus) {
@@ -2449,6 +2593,7 @@ function bindSettings(focus) {
     if (SET.tab === "assistants") loadAssistants();
     if (SET.tab === "updates") loadUpdates();
     if (SET.tab === "remote") loadRemote();
+    if (SET.tab === "desktop") loadDesktop();
   }));
   const tabs = $$(".set-nav [role=tab]");
   tabs.forEach((b, i) => (b.onkeydown = (e) => {
@@ -2464,23 +2609,35 @@ function bindSettings(focus) {
     row.querySelector("[data-details]")?.click();
   }));
   $$("[data-key-toggle]").forEach((b) => (b.onclick = () => {
-    SET.openKey = SET.openKey === b.dataset.keyToggle ? null : b.dataset.keyToggle;
+    SET.openKey = b.getAttribute("aria-expanded") === "true" ? null : b.dataset.keyToggle;  // as shown: a save can end while Cancel is held
     if (SET.openKey) SET.details.hosted = null;  // the key form takes the place of the details
     renderSettings();
     if (SET.openKey) $(`[data-key="${SET.openKey}"]`)?.focus();
   }));
-  $$("[data-key-form]").forEach((form) => (form.onsubmit = (e) => { e.preventDefault(); saveKey(form.dataset.keyForm, $("[data-key]", form).value, $("[data-region]", form)?.value); }));
-  $$("[data-clear-key]").forEach((b) => (b.onclick = () => confirm("Remove the saved key?") && saveKey(b.dataset.clearKey, "")));
+  $$("[data-key-form]").forEach((form) => (form.onsubmit = (e) => {
+    e.preventDefault();
+    const key = $("[data-key]", form), region = $("[data-region]", form);
+    // an empty key removes the saved one, which only Remove does; with a region field, the region is saved alone
+    if (!region && !key.value.trim()) { toast("Type the API key first", "error"); key.focus(); return; }
+    saveKey(form.dataset.keyForm, key.value, region?.value);
+  }));
+  $$("[data-clear-key]").forEach((b) => (b.onclick = () => { if (confirm("Remove the saved key?")) saveKey(b.dataset.clearKey, ""); }));
   $$("[data-power]").forEach((b) => (b.onclick = async () => {
-    try { await api.post("/api/power", { profile: b.dataset.power }); await refreshStatus(); renderSettings(); toast(`Power mode: ${b.dataset.power}`); } catch (e) { toast(e.message, "error"); }
+    try { await api.post("/api/power", { profile: b.dataset.power }); await refreshStatus(); redrawTab("speed"); toast(`Power mode: ${b.dataset.power}`); } catch (e) { toast(e.message, "error"); }
   }));
   $$("input[data-setting], select[data-setting]").forEach((el) => (el.onchange = async () => {
-    const key = el.dataset.setting;
+    const key = el.dataset.setting, tab = SET.tab;
     const value = el.type === "radio" || el.tagName === "SELECT" ? el.value  // the speaker model, the default model (Settings → Models)
       : key === "device" ? (el.checked ? "auto" : "cpu") : key === "threads" ? parseInt(el.value, 10) : el.checked;
-    if (key === "threads" && !(value >= 1 && value <= cores)) { el.value = threads; return; }
-    try { S.status = await api.post("/api/settings", { [key]: value }); renderTop(); renderSettings(); if (S.route.name === "new") renderModelGrid(); toast("Saved"); }
-    catch (e) { toast(e.message, "error"); }
+    if (key === "threads" && !(value >= 1 && value <= cores)) { el.defaultValue = el.value = S.status.settings?.threads || 10; return; }
+    if (key === "threads") el.defaultValue = el.value;  // sent: from here on, another value is one being typed
+    try { S.status = await api.post("/api/settings", { [key]: value }); renderTop(); redrawTab(tab); if (S.route.name === "new") renderModelGrid(); toast("Saved"); }
+    catch (e) {
+      toast(e.message, "error");
+      // not saved (start at sign-in can fail to write its entry, #155): the control goes back to what is saved
+      await refreshStatus();
+      redrawTab(tab);
+    }
     if (key === "remote_serve") loadRemote();  // listening or not, its addresses and code (remote.js)
   }));
   const open = $("#openFolder");
@@ -2589,7 +2746,7 @@ function bindHub() {
   if (add) add.onclick = hubAdd;
 }
 
-const rerenderHub = () => $("#settings").open && renderSettings();
+const rerenderHub = () => redrawTab("add");
 
 async function hubCheck(file) {
   const url = HUB.url.trim();
@@ -2610,6 +2767,7 @@ async function addModel(body, name) {
     S.status = await api.post("/api/hub/add", body);
     toast(`Added ${name}. The download has started.`);
     renderTop(); scheduleStatus();
+    if (SET.tab === "models") refreshDownloadViews();  // opened meanwhile: a download that is done already changes no status
     if (S.route.name === "new") renderNew();
     return null;
   } catch (e) { return e.message; }
@@ -2656,11 +2814,15 @@ async function saveKey(id, key, region) {
   const body = { model: id };
   if (region !== undefined) body.region = region.trim();
   if (key || region === undefined) body.key = key;  // with a region field, an empty key box keeps the saved key
+  // its form closes when it is saved, unless something else was typed there meanwhile; another service's stays (#235)
+  const inputs = () => $$(`#settingsBody [data-key-form="${CSS.escape(id)}"] input`);
+  const typed = () => inputs().map((el) => el.value).join("\n"), sent = typed();
   try {
     await api.post("/api/keys", body);
     await refreshStatus();
-    SET.openKey = null;
-    renderSettings();
+    if (SET.openKey === id && (typed() === sent || inputs().every((el) => el.value === el.defaultValue))) SET.openKey = null;
+    redrawTab("hosted");
+    redrawTab("models");  // the default model's list says which services have no key
     toast(key ? "Key saved" : region !== undefined ? "Region saved" : "Key removed");
     if (S.route.name === "new") renderNew();
   } catch (e) { toast(e.message, "error"); }
@@ -2670,17 +2832,35 @@ $$("#settings [data-close]").forEach((b) => (b.onclick = () => $("#settings").cl
 // What was changed in Settings (a model added or downloaded, a key saved) shows on the page behind at once,
 // without waiting for the next status check.
 $("#settings").addEventListener("close", async () => {
+  $("#settingsBody [data-key-form]")?.reset();  // a key that was typed and not saved isn't kept
   await refreshStatus();
   if (S.route.name === "new") renderNew();
   aiFollow(S.status?.settings, S.status?.settings?.mcp_hidden);  // a switch changed, or something shown again
 });
 $("#settingsBtn").onclick = () => openSettings();
-$("#quitBtn").onclick = async () => {
-  const active = S.jobs.filter((j) => ACTIVE.has(j.status)).length;
-  if (!confirm(active ? `${active} transcription${active > 1 ? "s are" : " is"} still running and will be stopped. Quit Sedjem?` : "Quit Sedjem? You can start it again with ./app.sh.")) return;
+$("#quitBtn").onclick = () => { askQuit(); };
+
+// Settings → Quit, and Quit in the tray's menu while transcriptions run (#155): the same question, then quit
+async function askQuit() {
+  // the jobs run here for other computers too: they aren't in the list, and quitting stops them as well
+  const own = S.jobs.filter((j) => ACTIVE.has(j.status)).length, served = S.served || 0, active = own + served;
+  const theirs = served > 1 ? "for other computers" : "for another computer";
+  const what = `${active} transcription${active > 1 ? "s" : ""}${served && !own ? ` ${theirs}` : ""}`;
+  if (!confirm(active ? `${what} ${active > 1 ? "are" : "is"} still running and will be stopped${served && own ? `, ${served} of them ${theirs}` : ""}. Quit Sedjem?` : `Quit Sedjem? To come back, ${startAgain(true)}.`)) return;
   try { await api.post("/api/quit"); } catch (e) { /* the server is going away */ }
-  document.body.innerHTML = `<div class="welcome" style="padding-top:20vh"><h1>Sedjem has stopped</h1><p>Start it again with <code>./app.sh</code> in the project folder.</p></div>`;
-};
+  document.body.innerHTML = `<div class="welcome" style="padding-top:20vh"><h1>Sedjem has stopped</h1><p>To come back, ${startAgain()}.</p></div>`;
+}
+
+// The tray's Quit can't reach the page, so the server keeps its question (GET /api/jobs says one waits). The first
+// page that takes it asks; any other page is told no. One question at a time on this page.
+let quitTaking = false;
+async function takeQuitQuestion() {
+  if (quitTaking) return;
+  quitTaking = true;
+  try { if ((await api.post("/api/quit/question")).ask) await askQuit(); }
+  catch (e) { /* the server is going away */ }
+  finally { quitTaking = false; }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Menus, theme, routing, polling
@@ -2709,7 +2889,7 @@ $("#themeBtn").onclick = () => {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   prefPut("sedjem-theme", dark ? "dark" : "light");
 };
-$("#menuToggle").onclick = () => $("#sidebar").classList.toggle("open");
+$("#menuToggle").onclick = () => { $("#sidebar").classList.toggle("open"); };
 $("#exportManyBtn").innerHTML = `${ICON.download} Export…`;
 $("#exportManyBtn").onclick = () => openExportMany();  // many transcripts at once (exports.js)
 $("#jobSearch").oninput = renderSidebar;
@@ -2787,23 +2967,26 @@ function scheduleStatus() {
 }
 async function refreshJobs() {
   try {
-    S.jobs = (await api.get("/api/jobs")).jobs;
+    const r = await api.get("/api/jobs");
+    S.jobs = r.jobs;
+    S.served = r.served;
     renderSidebar();
     renderTop();
+    if (r.quit_question) setTimeout(takeQuitQuestion);  // after the page is drawn: at load, it can wait already
   } catch (e) { /* server restarting */ }
 }
 
 let jobsTimer = null;
 function scheduleJobs() {
   clearTimeout(jobsTimer);
-  const busy = S.jobs.some((j) => ACTIVE.has(j.status));
+  const busy = S.served || S.jobs.some((j) => ACTIVE.has(j.status));
   jobsTimer = setTimeout(async () => { await refreshJobs(); scheduleJobs(); }, busy ? 2000 : 10000);
 }
 
 (async function init() {
   await loadPrefs().catch(() => {});  // before anything reads them: the theme, the order, updates.js's notes
   await refreshStatus();
-  if (!S.status) { view.innerHTML = `<div class="welcome"><h1>Can't reach the app</h1><p>Start it with <code>./app.sh</code>.</p></div>`; return; }
+  if (!S.status) { view.innerHTML = `<div class="welcome"><h1>Can't reach the app</h1><p>If it has stopped, ${startAgain()}.</p></div>`; return; }
   await refreshJobs();
   window.addEventListener("hashchange", route);
   route();

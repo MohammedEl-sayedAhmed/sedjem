@@ -219,7 +219,7 @@ spacing:
 
 # The website's design notes
 
-The site at https://mohammedel-sayedahmed.github.io/sedjem/ is one page in two languages: English at the top and
+The site at https://sedjem.app/ is one page in two languages: English at the top and
 Egyptian Arabic at ar/. build.py makes both from one template, index.html, and the words in copy/en.toml and
 copy/ar.toml. These notes are the plan they were built from. The frontmatter above holds the tokens in the form
 design tools read: every colour the stylesheet may use, the type ramp, the radii and the spacing scale.
@@ -395,9 +395,14 @@ each window as narrow as the app allows for the region to fit: no wider than 656
 phone, which is what a 320 px phone's column holds inside the frame. It refuses a region that is wider. shrink.py
 then keeps every pixel and colour: each becomes a lossless WebP (method 6) and an optimised PNG, in site/captures/.
 
-The page shows each at its own size, which is the app's: one css pixel of the picture to one of the page, never
-smaller, as shrinking is what made the app's 11 to 13 px text hard to read. A picture element offers the WebP and
-then the PNG for a browser without WebP; the phone form below 750 px, where the desktop form with its frame no
+The page never shows one smaller than its own size, which is the app's (one css pixel of the picture to one of the
+page), as shrinking is what made the app's 11 to 13 px text hard to read. It may show one bigger: each fills its
+column, so its edges line up with the rule above it and with what is under it, up to 1.3 times its own size; in a
+wider column it stays at 1.3 times, centred. At its own size it once left 17 to 30 px of a 681 to 690 px column
+empty, too little to look chosen, and up to 424 px where the section stacks. At 1.3 times a picture still has 1.5
+or more of its pixels to each of the page's, and more would look like a zoomed screenshot (#160). build.py puts
+each picture's own widths on its figure for the stylesheet. A picture element offers the WebP and then the PNG for
+a browser without WebP; the phone form below 750 px, where the desktop form with its frame no
 longer fits the column, a scroll bar included; and the theme tokens show the light or dark pair. From 1000 to
 1279 px the seven columns are narrower than the desktop form, so there a section with a picture stacks, its claim
 over the picture, as below 1000. Where a region wouldn't fit, the crop is tighter rather than the picture smaller.
@@ -458,12 +463,17 @@ the row), the transcriptions and hours smaller (hours always with one decimal, a
 model, and the website's page views, visitors, countries and download clicks in one line; a count of one takes the singular
 ("1 country"). A month so far has headline numbers only, so it has no most used model. Its runs are those of the
 weeks that had ended by its last day, so they are labelled as the weeks reported and name the week they run up to in
-plain words ("the week of 2 November"), and are left out when no week of the month has ended. Under them, when the
-month so far has visits, its map and calendar, headed "Website visits: November 2026, so far, to 9 November". Then
-the census of the newest finished month, headed "Who runs Sedjem: October 2026"; it draws its own map and calendar
-only when there is no month so far, or the month so far has no visits. A part of a finished month with headline
+plain words ("the week of 2 November"), and are left out when no week of the month has ended. Under the periods,
+across the card and over a hairline, is one line for the website alone, "On this website: All time, since October
+2026": its page views, visitors and download clicks added up over every month of the totals, the month so far
+included. It names the first month with website totals and has no countries, since each month holds only how many
+there were. Then the website's visits of all time, headed with their first day, "Website visits: since 1 November
+2026": the world map with the list of countries, and under them, side by side from 700 px, "Visits each month" and
+"Visits each day". The block has no month switch and no note under it. Then
+the census of the newest finished month, headed "Who runs Sedjem: October 2026"; it draws no map and no calendar of
+its own. A part of a finished month with headline
 numbers only (`headline_only`, tools/usage_totals.py) adds no breakdown to the census, and an app part like that has
-no most used model; with both parts cut, the census holds the website's visits at most. A value with fewer than 3 installs,
+no most used model; with both parts cut, there is no census. A value with fewer than 3 installs,
 transcriptions or visitors is added to
 "other"; a breakdown that would show one group is left out, and so is a group with none, so a small month shows
 little, which is honest. Each breakdown takes the form that fits its data and has a table of its counts for screen
@@ -476,10 +486,17 @@ readers:
 - the devices as three line glyphs (Lucide's smartphone, tablet and monitor, ISC licence, one size and stroke, in the
   text colour, never teal) with the share large under each and a teal hairline under the largest;
 - local or hosted as one small ring, with its two parts named beside it;
-- the installs as the row of ears, and the website's visits as a choropleth world map and a calendar.
+- the installs as the row of ears.
 
-The Where group's moment is a world map of the website's visits, a choropleth across the whole card at its own aspect
-ratio (no Antarctic band, at most 460 px tall). The land is a quiet step of the palette's own line grey (light grey on
+The website's visits, over the census, are a choropleth world map, a quiet list of the months and a calendar. They
+are the published totals of every finished month and of the month so far, added up by country and by month; a month
+from before the visits were counted (October 2026) adds none. The list of countries is titled "Website visits by
+country", and a month's list in the census "Website visitors by country", which counts page views: no two lists
+share a title. A count in a tooltip takes the form of its number, which matters in Arabic: "زيارتين" for 2, "3 زيارات"
+for 3 to 10 and "196 زيارة" for 11 and more, the last two digits deciding past 100.
+
+The block's moment is a world map of the website's visits of all time, a choropleth across the whole card at its
+own aspect ratio (no Antarctic band, at most 460 px tall). The land is a quiet step of the palette's own line grey (light grey on
 the light card, graphite on the dark) with hairline country borders in the card's colour and no sea. Each country with
 a visit is the brand's teal in one of five steps, light to strong (opacity 0.22, 0.42, 0.62, 0.82 and 1 of the one
 hue), by its visits against the busiest country's; countries are not folded here, so a country with one visit is
@@ -491,7 +508,12 @@ the page views folded under 3, and Qatar was lit on the map but missing from the
 readers (the list's table of visits by country and the tooltips carry the numbers) and is not mirrored on the Arabic page, since a map has no reading
 direction. It is the equirectangular outline of Natural Earth's 1:110m countries (public domain, v5.1.2), drawn by
 docs/images/make/worldmap.py into site/worldmap.json, about 72 kB, which build.py inlines and never fetches.
-"Visits each day" is a calendar heatmap of the period's month that counts the same visits by day: seven columns from
+"Visits each month" is a quiet list with one row for each month with visits, the newest first, the month so far
+named as the row of periods names it ("December 2026, so far, to 9 December"): the month's visits in Plex Mono and,
+under the row, a hairline as long as its visits against the busiest month's, teal for the busiest and grey for the
+rest. The rows are in the order of time, so the teal row is not always the first, and they add up to the map's total.
+"Visits each day" is a calendar heatmap of the newest period alone (the month so far, else the newest finished
+month) that counts its visits by day: seven columns from
 Monday to Sunday, cells fluid up to 48 px, the day of the month small in the top-left corner (muted mono) and the
 visit count centred and larger only on days with visits, tinted teal by its share of the busiest day; a past day with
 none is a quiet step of the card, a day still to come an empty outline. Its legend is two swatches, "Fewer" to "More".
@@ -639,10 +661,10 @@ The pages load nothing from other sites, but they count their visits anonymously
 counts.js, deferred so that it never holds the page up, sends a page_view each time a page is opened and a download
 when a download link is clicked, to Aptabase, with fetch and nothing else. Each value is from a fixed list but the
 referrer, which is a host name. It sets no cookie and uses no storage, sends nothing when the browser asks for Do Not
-Track or Global Privacy Control, and sends only from the published host, which build.py puts on the script's
-element with the key, the address and the version, so a local preview sends nothing. The download links say what
-they are in data-download and data-place; the hero's is the label on show. Without a key in build.py the script is
-left out.
+Track or Global Privacy Control or when automation drives the browser (navigator.webdriver), and sends only from the
+published host, which build.py puts on the script's element with the key, the address and the version, so a local
+preview sends nothing. The download links say what they are in data-download and data-place; the hero's is the label
+on show. Without a key in build.py the script is left out.
 
 ## The share pictures
 

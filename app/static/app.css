@@ -649,6 +649,8 @@ label.set-row { cursor: pointer; }
 .switch:checked { background: var(--accent); }
 .switch:checked::after { transform: translateX(16px); }
 .switch:disabled { opacity: .45; cursor: not-allowed; }
+label.set-row.off { cursor: not-allowed; }  /* Settings → Desktop with no tray (#155): the switches can't act */
+.set-text .desk-entry { margin-top: 4px; color: var(--warn); }  /* the start-up entry differs from its switch */
 .seg { display: inline-flex; flex: none; border: 1px solid var(--border-strong); border-radius: 9px; overflow: hidden; }
 .seg button {
   display: inline-flex; align-items: center; gap: 5px; border: 0; border-left: 1px solid var(--border-strong);
@@ -822,6 +824,7 @@ label.set-row { cursor: pointer; }
 .set-nav button[aria-selected="true"] svg { color: var(--accent); }
 .set-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .set-panel { padding: 18px 22px 22px; overflow-y: auto; min-width: 0; }
+.set-panel:focus-visible, .set-item:focus-visible { outline-offset: -2px; }  /* the focus after its control is gone (app.js, keepSetFocus) */
 .set-panel > h3, .set-head h3 { font-size: 16px; margin: 0 0 12px; }
 .set-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .set-head h3 { margin: 0; }

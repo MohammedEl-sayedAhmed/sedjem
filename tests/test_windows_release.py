@@ -28,6 +28,7 @@ except ImportError:  # the workflow checks then skip
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from app import startup  # noqa: E402
 import app.config as config_module  # noqa: E402
 from app.config import Config, installer_choice  # noqa: E402
 
@@ -134,10 +135,15 @@ class VersionResource(unittest.TestCase):
 
             pyinstaller = types.ModuleType("PyInstaller")
             pyinstaller.__main__ = types.SimpleNamespace(run=run)
+            notices = types.ModuleType("notices")  # desktop/notices.py, with its own tests in test_notices.py
+            notices.write = lambda work, internal, root: (internal / "THIRD-PARTY-NOTICES", 3)
+            notices.bundled = lambda work: set()
             with mock.patch.object(build, "ROOT", root), mock.patch.object(build, "STAMP", stamp_file), \
                     mock.patch.object(build, "sys", types.SimpleNamespace(platform=platform, exit=sys.exit)), \
                     mock.patch.object(build, "git", lambda *args: None), mock.patch.object(sys, "argv", ["build.py"]), \
-                    mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__}), \
+                    mock.patch.object(build, "put_back"), \
+                    mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__,
+                                                  "notices": notices}), \
                     mock.patch.dict(build.os.environ, {"SEDJEM_VERSION": version, "SEDJEM_CHANNEL": ""}), \
                     mock.patch("builtins.print"):
                 build.main()
@@ -350,14 +356,68 @@ class InstallerChoice(unittest.TestCase):
                       False)
 
     def test_the_desktop_app_applies_it_before_it_starts_anything(self):
+        """(and --quit returns before: it only asks the copy that runs, and takes no choice from the installer)"""
         source = (ROOT / "app" / "desktop.py").read_text(encoding="utf-8")
         main = next(n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FunctionDef) and n.name == "main")
         body = ast.get_source_segment(source, main)
         start = body.index("cfg = Config()\n")
         self.assertRegex(body[start:], r"^cfg = Config\(\)\n\s+cfg\.apply_installer_choice\(\)")
         self.assertLess(start, body.index("make_server("))
-        for other in ("if args.mcp:", "if args.self_test:"):  # an assistant's server and the self-test return before
+        for other in ("if args.mcp:", "if args.self_test:", "if args.quit:"):  # each of these returns before
             self.assertLess(body.index(other), start)
+
+
+class InstallerAndTheTray(unittest.TestCase):
+    """Sedjem can run with no window, in the tray, and can start at sign-in (#155): setup and the uninstaller ask a
+    copy that runs to quit, and the uninstaller removes the start-up entry of this installation."""
+
+    def procedure(self, name):
+        return re.search(rf"^(?:procedure|function) {name}\b.*?\nbegin\n(.*?)\nend;", CODE, re.S | re.M).group(1)
+
+    def test_sedjem_is_asked_to_quit_and_setup_waits_for_it(self):
+        ask = self.procedure("AskSedjemToQuit")
+        self.assertIn("Exe := ExpandConstant('{app}\\Sedjem.exe');", ask)
+        self.assertIn("if FileExists(Exe) then\n    Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);", ask)
+        source = (ROOT / "app" / "desktop.py").read_text(encoding="utf-8")
+        self.assertIn('ap.add_argument("--quit", action="store_true"', source, "the flag that setup passes")
+        self.assertIn("sys.exit(quit_running(Config().storage))", source)
+
+    def test_before_an_installation_over_a_copy_that_runs(self):
+        prepare = self.procedure("PrepareToInstall")
+        self.assertRegex(prepare, r"^  Result := '';\n  AskSedjemToQuit;\n  if IsUpdate and not SedjemHasQuit then\n")
+        self.assertLess(CODE.index("procedure AskSedjemToQuit;"), CODE.index("function PrepareToInstall("))
+
+    def test_the_uninstaller_asks_waits_and_removes_the_start_up_entry(self):
+        step = self.procedure("CurUninstallStepChanged")
+        self.assertEqual(step, "  if CurUninstallStep <> usUninstall then\n    exit;\n"
+                               "  AskSedjemToQuit;\n  if not SedjemHasQuit then\n    Log('Sedjem.exe is still in use');\n"
+                               "  RemoveStartupEntry;")
+        self.assertEqual(CODE.count("AskSedjemToQuit;"), 3, "defined once, called in those two places only")
+
+    def test_the_start_up_entry_is_the_one_sedjem_writes(self):
+        self.assertIn(f"RunKey = '{startup.RUN_KEY}';", CODE)
+        entry = startup.Entry("win32", registry=object())
+        self.assertEqual(entry.name, "Sedjem")
+        remove = self.procedure("RemoveStartupEntry")
+        self.assertIn("RegQueryStringValue(HKEY_CURRENT_USER, RunKey, 'Sedjem', Command)", remove)
+        self.assertIn("RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'Sedjem');", remove)
+        self.assertEqual(CODE.count("RegDeleteValue("), 1)
+        self.assertNotIn("RegDeleteKey", CODE, "never the key, which holds other programs' entries")
+        self.assertNotIn("[Registry]", ISS)
+
+    def test_only_the_entry_of_this_installation_goes(self):
+        remove = self.procedure("RemoveStartupEntry")
+        self.assertIn("""(Pos(Lowercase('"' + ExpandConstant('{app}\\Sedjem.exe') + '"'), Lowercase(Command)) = 1) then""",
+                      remove)
+        # what the installed Sedjem writes starts with its own quoted path, so the test above finds it, and the
+        # entry of a copy from source, which starts app.cmd, stays
+        exe = r"C:\Users\you\AppData\Local\Programs\Sedjem\Sedjem.exe"
+        self.assertTrue(startup.windows_command(True, exe).startswith(f'"{exe}"'))
+        self.assertFalse(startup.windows_command(False, "python.exe", r"C:\src\sedjem").lower()
+                         .startswith(f'"{exe}"'.lower()))
+
+    def test_the_installer_asks_for_no_more_rights(self):
+        self.assertIn("PrivilegesRequired=lowest", ISS, "the Run value is the current user's own")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -394,6 +454,23 @@ class Workflow(unittest.TestCase):
         self.assertEqual(step["if"], "runner.os == 'Windows' && hashFiles('dist/Sedjem-*-setup.exe') != ''")
         self.assertIn('(Get-Item "dist\\Sedjem-${env:VERSION}-setup.exe").VersionInfo', step["run"])
         self.assertIn('"$($info.ProductName)".Trim() -ne "Sedjem" -or "$($info.ProductVersion)".Trim() -ne $env:VERSION', step["run"])
+
+    def test_the_installer_test_covers_quit_and_the_start_up_entry(self):
+        run = steps(self.jobs["build"])["Installer update mode (Windows)"]["run"]
+        self.assertIn(f'$run = "HKCU:\\{startup.RUN_KEY}"', run)
+        quit_, uninstall = run.index('"5. Sedjem.exe --quit'), run.index('"6. The uninstaller, while Sedjem runs')
+        for part in ('Start-Process -FilePath $exe -ArgumentList "--quit" -PassThru',
+                     'if ($quit.ExitCode -ne 0) { throw', 'if (@(Get-Installed).Count -gt 0) { throw "Sedjem still runs after Sedjem.exe --quit" }'):
+            self.assertTrue(quit_ < run.index(part) < uninstall, part)
+        # the uninstaller meets a Sedjem that runs and the entry as Sedjem writes it
+        written = 'Set-ItemProperty -Path $run -Name "Sedjem" -Value "`"$exe`" --hidden"'
+        self.assertEqual(startup.windows_command(True, "$exe"), '"$exe" --hidden')
+        order = [run.index(part, uninstall) for part in (
+            'Start-Process -FilePath $exe -ArgumentList "--server"', written, 'unins000.exe',
+            'if (@(Get-Installed).Count -gt 0) { throw "Sedjem still runs after the uninstaller" }',
+            'if (Get-StartupEntry) { throw "the uninstaller left the start-up entry')]
+        self.assertEqual(order, sorted(order))
+        self.assertNotIn("Stop-Sedjem", run[quit_:], "nothing but the uninstaller stops that Sedjem")
 
     def test_the_update_test_covers_silent_installations_and_the_switch(self):
         run = steps(self.jobs["build"])["Installer update mode (Windows)"]["run"]
@@ -581,8 +658,8 @@ class Policies(unittest.TestCase):
         readme = self.text("README.md")
         self.assertIn("[privacy policy](docs/privacy.md)", readme)
         self.assertIn("[Privacy policy](docs/privacy.md)", readme)
-        self.assertIn("once winget has accepted the package", readme)
         self.assertIn("winget install MohammedElsayedAhmed.Sedjem", readme)
+        self.assertRegex(readme, r"winget doesn't show the installer's Privacy page[^.]*first start tells[^.]*usage counts")
         self.assertIn("[Privacy policy](privacy.md)", self.text("docs/README.md"))
         self.assertIn("[privacy policy](privacy.md)", self.text("docs/10-desktop.md"))
         about = re.search(r"function aboutPanel\(\) \{(.*?)\n\}", (ROOT / "app/static/app.js").read_text(encoding="utf-8"),

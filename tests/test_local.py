@@ -290,32 +290,99 @@ class Api(unittest.TestCase):
         self.assertEqual([p.name for j in r["jobs"] for p in self.app.store.dir(j["id"]).glob("source.*")], [], "nothing copied")
         self.assertFalse(any(self.cfg.courses.rglob("*")), "no files in the courses folder")
         status, files = self.call("POST", "/api/export", {"ids": [j["id"] for j in r["jobs"]], "format": "txt", "as": "files"})
-        self.assertEqual((status, [f["path"] for f in files["files"]]),
-                         (200, ["Signals-and-systems/01-Lecture-1---Welcome.txt", "Signals-and-systems/03-Lecture-10---Filters.txt"]),
-                         "exported as a course")
+        self.assertEqual((status, [(f["path"], f["other"]) for f in files["files"]]),
+                         (200, [("Lecture 1 - Welcome.txt", "Lecture 1 - Welcome (ElevenLabs Scribe).txt"),
+                                ("Lecture 10 - Filters.txt", "Lecture 10 - Filters (ElevenLabs Scribe).txt")]),
+                         "Into a folder: flat, the recordings' names, else with the model")
         self.assertEqual(usage.library_facts(self.app.store.list())["courses"], "0", "only YouTube courses are counted")
         status, again = self.add(path=str(self.folder), entries=[ids[1]])
         self.assertEqual((status, again["jobs"][0]["course"]), (201, {**course, "index": 2}), "the same folder: the same course")
         self.wait(again["jobs"][0]["id"])
 
+    def second_folder(self):
+        """A recording in another folder, so that files picked with the folder's are from two folders."""
+        other = self.tmp / "Elsewhere"
+        other.mkdir(exist_ok=True)
+        return other / "Extra.wav" if (other / "Extra.wav").exists() else wav(other / "Extra.wav", freq=500)
+
     def test_2_files_picked_together_become_one_course(self):
         a, b = self.folder / "Lecture 2 - Signals.wav", self.folder / "Lecture 10 - Filters.wav"
-        status, found = self.call("POST", "/api/local/inspect", {"paths": [str(b), str(a), str(self.folder / "Slides.pdf")]})
-        self.assertEqual((status, [e["name"] for e in found["entries"]], found["skipped"]),
-                         (200, ["Lecture 2 - Signals.wav", "Lecture 10 - Filters.wav"], {"folders": 0, "files": 1}))
-        status, r = self.add(paths=[str(b), str(a)], title="  Week 1 \n")
+        c = self.second_folder()
+        status, found = self.call("POST", "/api/local/inspect", {"paths": [str(b), str(a), str(c), str(self.folder / "Slides.pdf")]})
+        self.assertEqual((status, found["kind"], found.get("picked"), [e["name"] for e in found["entries"]], found["skipped"]),
+                         (200, "files", None, ["Extra.wav", "Lecture 2 - Signals.wav", "Lecture 10 - Filters.wav"],
+                          {"folders": 0, "files": 1}), "files from two folders stay files picked together")
+        status, r = self.add(paths=[str(b), str(c)], title="  Week 1 \n")
         self.assertEqual(status, 201, r)
         cid = r["jobs"][0]["course"]["id"]
         self.assertRegex(cid, r"^files-[0-9a-f]{20}$")
         self.assertEqual([(j["title"], j["course"]) for j in r["jobs"]],
-                         [("Lecture 2 - Signals", {"id": cid, "title": "Week 1", "count": 2, "local": "files", "index": 1}),
+                         [("Extra", {"id": cid, "title": "Week 1", "count": 2, "local": "files", "index": 1}),
                           ("Lecture 10 - Filters", {"id": cid, "title": "Week 1", "count": 2, "local": "files", "index": 2})])
         for j in r["jobs"]:
             self.assertEqual(self.wait(j["id"])["job"]["status"], "done")
-        status, r = self.add(paths=[str(a)])
+        status, r = self.add(paths=[str(a), str(c)])
         self.assertEqual((status, r["jobs"][0]["course"]["title"]), (201, f"Files added on {local.day()}"), "a name of its own")
         self.assertNotEqual(r["jobs"][0]["course"]["id"], cid, "files picked again: another course")
-        self.wait(r["jobs"][0]["id"])
+        for j in r["jobs"]:
+            self.wait(j["id"])
+
+    def test_2b_files_picked_from_one_folder_are_that_folders_course(self):
+        a, b = self.folder / "Lecture 2 - Signals.wav", self.folder / "Lecture 10 - Filters.wav"
+        status, found = self.call("POST", "/api/local/inspect", {"paths": [str(b), str(a), str(self.folder / "Slides.pdf")]})
+        real = os.path.realpath(self.folder)
+        self.assertEqual((status, found["kind"], found["title"], found["path"], found["count"]),
+                         (200, "folder", "Signals and systems", real, 3), found)
+        self.assertEqual([(e["name"], e["index"]) for e in found["entries"]],
+                         [("Lecture 1 - Welcome.wav", 1), ("Lecture 2 - Signals.wav", 2), ("Lecture 10 - Filters.wav", 3)],
+                         "the folder's list, with the folder's numbers")
+        self.assertEqual(found["picked"], [os.path.join(real, a.name), os.path.join(real, b.name)],
+                         "only the files picked are marked, in the list's order")
+        self.assertEqual(found["skipped"], {"folders": 1, "files": 1, "links": 0})
+        # one file picked from the folder is a one-element list of paths: also the folder's
+        status, one = self.call("POST", "/api/local/inspect", {"paths": [str(a)]})
+        self.assertEqual((status, one["kind"], one["picked"]), (200, "folder", [os.path.join(real, a.name)]))
+        # a file that isn't a recording, from another folder, is skipped and doesn't count
+        notes = self.second_folder().parent / "notes.txt"
+        notes.write_text("notes")
+        status, also = self.call("POST", "/api/local/inspect", {"paths": [str(a), str(notes)]})
+        self.assertEqual((status, also["kind"], also["picked"]), (200, "folder", [os.path.join(real, a.name)]))
+        # a folder picked among files, or files of two folders, is not one folder's
+        status, mixed = self.call("POST", "/api/local/inspect", {"paths": [str(a), str(self.folder / "Exams")]})
+        self.assertEqual((status, mixed["kind"]), (200, "files"))
+        # Start sends the folder with the ids picked: the same course as the folder itself
+        status, first = self.add(path=found["path"], entries=found["picked"])
+        status2, later = self.add(path=str(self.folder), entries=[found["entries"][0]["id"]])
+        self.assertEqual((status, status2), (201, 201))
+        self.assertEqual(later["jobs"][0]["course"]["id"], first["jobs"][0]["course"]["id"],
+                         "files picked later from the folder join its course")
+        self.assertEqual([j["course"]["title"] for j in first["jobs"]], ["Signals and systems"] * 2)
+        # paths sent straight to POST /api/local without a title are the folder's too, numbered by their places in it
+        status, direct = self.add(paths=[str(a)])
+        self.assertEqual((status, direct["jobs"][0]["course"]),
+                         (201, {**first["jobs"][0]["course"], "index": 2}), "the folder's course, its number 2")
+        # with a title (the page's list of files from several folders, some unticked), the name typed is kept
+        status, named = self.add(paths=[str(a)], title="Week 1")
+        self.assertEqual((status, named["jobs"][0]["course"]["local"], named["jobs"][0]["course"]["title"]),
+                         (201, "files", "Week 1"))
+        for j in first["jobs"] + later["jobs"] + direct["jobs"] + named["jobs"]:
+            self.wait(j["id"])
+
+    def test_2d_files_past_the_folders_list_stay_files_picked_together(self):
+        a, b = self.folder / "Lecture 2 - Signals.wav", self.folder / "Lecture 10 - Filters.wav"  # 2nd and 3rd
+        with mock.patch.object(local, "MAX_FILES", 2):
+            found = local.inspect_picked([str(a), str(b)])
+        self.assertEqual((found["kind"], [e["name"] for e in found["entries"]]),
+                         ("files", ["Lecture 2 - Signals.wav", "Lecture 10 - Filters.wav"]),
+                         "the folder lists only its first 2, so the 3rd would be left out: files picked together")
+        with mock.patch.object(local, "MAX_FILES", 3):
+            found = local.inspect_picked([str(a), str(b)])
+        self.assertEqual((found["kind"], len(found["picked"])), ("folder", 2))
+
+    def test_2c_a_folder_of_files_picked_without_a_recording_says_so(self):
+        status, r = self.call("POST", "/api/local/inspect", {"paths": [str(self.folder / "Slides.pdf")]})
+        self.assertEqual(status, 400)
+        self.assertIn("none of these files is a recording", r["error"])
 
     def test_3_files_uploaded_together_become_one_course(self):
         a, b = self.folder / "Lecture 1 - Welcome.wav", self.folder / "Lecture 2 - Signals.wav"

@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="#install">Install from source</a>
-  · <a href="https://mohammedel-sayedahmed.github.io/sedjem/">Website</a>
+  · <a href="https://sedjem.app/">Website</a>
 </p>
 
 <p align="center">
@@ -68,8 +68,15 @@ a browser, Windows SmartScreen warns that its publisher is unknown; choose *More
 Sedjem's own updates don't show this warning. The installer's Privacy page has the box for the anonymous usage
 counts, and the [privacy policy](docs/privacy.md) lists everything Sedjem sends.
 
-winget doesn't have Sedjem yet; once winget has accepted the package, `winget install MohammedElsayedAhmed.Sedjem`
-will install it too.
+Or install it with winget, Windows' package manager, in PowerShell or the Command Prompt:
+
+```powershell
+winget install MohammedElsayedAhmed.Sedjem
+```
+
+`winget upgrade MohammedElsayedAhmed.Sedjem` updates it. Microsoft reviews each version first, so a new one can reach
+winget later than the release page. winget doesn't show the installer's Privacy page; Sedjem's first start tells you
+about the usage counts instead, with their switch, before anything is counted.
 
 From source, with Python 3.12 and [Git](https://git-scm.com/), in PowerShell or the Command Prompt:
 
@@ -239,7 +246,7 @@ Totals from the app's anonymous usage counts, published once a month
 ([how they are made](docs/13-usage-counts.md#public-totals)):
 
 <!-- usage-totals:start -->
-In October 2026, 4 installs ran Sedjem, in 1 country, and 3 were new. They made 5 transcriptions of 5.0 hours of audio, 0% of them with hosted services. Every month's totals are in [docs/usage.json](docs/usage.json).
+In November 2026, 22 installs ran Sedjem, in 5 countries, and 20 were new. They made 157 transcriptions of 98.5 hours of audio, 1% of them with hosted services. Every month's totals are in [docs/usage.json](docs/usage.json).
 <!-- usage-totals:end -->
 
 ## More
@@ -343,8 +350,9 @@ the fine-tune's card for its training data), Cohere Transcribe Arabic and the Wh
 Apache-2.0, NVIDIA TitaNet-small comes under the NeMo toolkit's Apache-2.0 licence and TitaNet-large
 is CC-BY-4.0, 3D-Speaker CAM++ is Apache-2.0, and
 NVIDIA Nemotron-3-Diarization is under the OpenMDW 1.1 licence, which allows commercial use. The desktop build bundles
-third-party packages under their own licences, including the FFmpeg libraries that come with PyAV
-(LGPL). The hosted services are used under their own terms. The full-colour logos of the models,
+third-party packages under their own licences, which its file `THIRD-PARTY-NOTICES` has in full;
+[Third-party notices](docs/10-desktop.md#third-party-notices) says how it is made, and what the FFmpeg libraries that
+come with PyAV are under. The hosted services are used under their own terms. The full-colour logos of the models,
 services and some systems are the brands' own files, taken from their brand pages and sites (and one
 from [LobeHub's icons](https://github.com/lobehub/lobe-icons), MIT); each file's source and the terms
 found for it are listed in [app/static/logos/SOURCES.md](app/static/logos/SOURCES.md). The

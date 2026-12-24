@@ -3,8 +3,8 @@
 The file is H.264 video and AAC audio in MP4, at most 720 pixels high, with its index (the moov atom)
 at the start so the browser plays and seeks before it has read all of it. A recording that already is
 that is copied as it is (remuxed: seconds even for an hour); anything else is re-encoded with the FFmpeg
-libraries that PyAV ships (libx264). Without an H.264 encoder, or without the disk space, the job goes
-on without the video and says why.
+libraries that PyAV ships. Where no H.264 encoder works, the same MP4 file gets VP9 video and Opus sound.
+Without an encoder, or without the disk space, the job goes on without the video and says why.
 """
 import shutil
 import time
@@ -19,8 +19,14 @@ from .config import replace_file
 NAME = "video.mp4"
 MAX_HEIGHT = 720
 MAX_FPS = 30
-# H.264 encoders to try, in order: the software ones PyAV's wheels have, then the system's own
-ENCODERS = ("libx264", "libopenh264", "h264_mf", "h264_videotoolbox")
+# Video encoders to try, in order: H.264 by a library in FFmpeg, H.264 by the system (Windows, macOS), then VP9
+ENCODERS = ("libx264", "libopenh264", "h264_mf", "h264_videotoolbox", "libvpx-vp9")
+OPTIONS = {"libx264": {"preset": "veryfast", "crf": "24", "profile": "high"},
+           "libvpx-vp9": {"deadline": "realtime", "cpu-used": "6", "crf": "33", "row-mt": "1", "tile-columns": "2"}}
+BIT_RATE = {"libx264": None, "libvpx-vp9": 2_500_000}  # None: the quality alone counts; VP9 keeps to about this
+# The sound: AAC, but Opus beside VP9, since a Linux system without H.264 often has no AAC decoder either.
+# (encoder, sample format, samples at a time, its sample rate, None for the recording's own)
+AAC, OPUS = ("aac", "fltp", 1024, None), ("libopus", "flt", 960, 48000)
 COPY_FORMATS = ("mov", "mp4", "matroska", "webm")  # containers whose H.264 and AAC go into MP4 unchanged
 BROWSER_PIX = ("yuv420p", "yuvj420p")  # what browsers decode in H.264 (not 4:2:2, 4:4:4 or 10 bit)
 
@@ -69,11 +75,11 @@ def rotation(container, stream):
     return 0
 
 
-_found = []  # the H.264 encoder that works here, once looked for ("" if none)
+_found = []  # the video encoder that works here, once looked for ("" if none)
 
 
 def encoder():
-    """The first H.264 encoder that opens and encodes a frame here, or None."""
+    """The first of ENCODERS that opens and encodes a frame here, or None."""
     if not _found:
         _found.append(next((n for n in ENCODERS if _works(n)), ""))
     return _found[0] or None
@@ -134,7 +140,9 @@ def make(source, dest, on_progress, cancelled):
         return None
     enc = None if p["copy_video"] else encoder()
     if not p["copy_video"] and not enc:
-        raise Skipped("this FFmpeg build has no H.264 encoder to convert the video with")
+        raise Skipped("this FFmpeg build has no encoder to convert the video with")
+    if enc == "libvpx-vp9":
+        p["copy_audio"] = False  # AAC becomes Opus too
     need = (p["bytes"] or 0) if p["copy_video"] else min(p["bytes"] or 0, (p["seconds"] or 0) * 2.5e6 / 8)
     free = shutil.disk_usage(dest.parent).free
     if free < need + 1e9:
@@ -197,10 +205,10 @@ def _write(source, tmp, p, enc, on_progress, cancelled):
             v_out.width, v_out.height, v_out.pix_fmt = p["width"], p["height"], "yuv420p"
             v_out.codec_context.time_base = v_in.time_base  # every frame keeps its own time
             v_out.codec_context.gop_size = 2 * MAX_FPS  # a key frame every 2 s or so: quick to seek
-            if enc == "libx264":
-                v_out.options = {"preset": "veryfast", "crf": "24", "profile": "high"}
-            else:
-                v_out.bit_rate = 2_000_000
+            v_out.options = OPTIONS.get(enc, {})
+            bit_rate = BIT_RATE.get(enc, 2_000_000)
+            if bit_rate:
+                v_out.bit_rate = bit_rate
             if p["turn"]:
                 v_out.set_display_rotation(p["turn"])  # shown upright, as the original
             scaler = Scaler(v_in.time_base, p["width"], p["height"])
@@ -208,17 +216,18 @@ def _write(source, tmp, p, enc, on_progress, cancelled):
         if a_in is not None and p["copy_audio"]:
             a_out = out.add_stream_from_template(a_in)
         elif a_in is not None:
-            rate = a_in.codec_context.sample_rate or 48000
+            codec, sample_format, at_a_time, rate = OPUS if enc == "libvpx-vp9" else AAC
+            rate = rate or a_in.codec_context.sample_rate or 48000
             rate = rate if 8000 <= rate <= 48000 else 48000
             layout = "stereo" if len(a_in.codec_context.layout.channels) > 1 else "mono"
-            a_out = out.add_stream("aac", rate=rate)
+            a_out = out.add_stream(codec, rate=rate)
             a_out.layout, a_out.bit_rate = layout, 128_000 if layout == "stereo" else 96_000
-            # AAC takes 1024 samples at a time; they are counted here rather than taken from the source, whose
-            # packets may have times the encoder can't keep in order (an MP3 in an AVI file)
-            resampler = av.AudioResampler(format="fltp", layout=layout, rate=rate, frame_size=1024)
+            # the encoder takes a fixed number of samples at a time; they are counted here rather than taken from
+            # the source, whose packets may have times the encoder can't keep in order (an MP3 in an AVI file)
+            resampler = av.AudioResampler(format=sample_format, layout=layout, rate=rate, frame_size=at_a_time)
         samples = None
 
-        def sound(frame):  # a decoded piece of the sound, or None at the end, to AAC
+        def sound(frame):  # a decoded piece of the sound, or None at the end, to the encoder
             nonlocal samples
             if samples is None:
                 samples = round(max(0.0, (frame.time or 0.0) - start) * rate) if frame else 0
@@ -258,6 +267,10 @@ def _write(source, tmp, p, enc, on_progress, cancelled):
                     if last_t is not None and frame.time - last_t < gap:  # more than 30 frames a second: drop some
                         continue
                     last_t = frame.time
+                    # A frame that was a key frame in the recording becomes one here too, and in Motion JPEG all
+                    # of them were: many times the size. x264 still does that, so that its files stay as they were.
+                    if enc != "libx264":
+                        frame.pict_type = 0  # none: the encoder chooses
                     for small in scaler(frame):
                         out.mux(dst.encode(small))
             t = packet.pts * packet.time_base if packet.pts is not None and packet.time_base else None

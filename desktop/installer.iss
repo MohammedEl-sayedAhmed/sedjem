@@ -12,10 +12,14 @@
 ; installation (winget, Sedjem's own updates) never shows it and never changes the setting, unless /USAGECOUNTS=0
 ; asks it to turn the counts off:
 ;   Sedjem-<version>-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /USAGECOUNTS=0
+;
+; Sedjem can run with no window, in the tray. So before setup replaces the program, and before the uninstaller
+; removes it, a copy that runs is asked to quit (Sedjem.exe --quit). The uninstaller also removes the entry that
+; starts this installation when the user signs in (Settings > Desktop in Sedjem). See [Code].
 
 #define AppVersion GetEnv("SEDJEM_VERSION")
 #if AppVersion == ""
-  #define AppVersion "0.3.5"
+  #define AppVersion "0.3.10"
 #endif
 
 ; the version as the four numbers of setup's own version resource: 0.3.1-preview.20261030 is 0.3.1.0
@@ -59,6 +63,10 @@ UninstallDisplayIcon={app}\Sedjem.exe
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+
+[Messages]
+; the licence page's own sentence, and where the licences of what Sedjem bundles are (desktop/notices.py)
+LicenseLabel3=Please read the following License Agreement. You must accept the terms of this agreement before continuing with the installation. The licences of the other projects in Sedjem will be in the file THIRD-PARTY-NOTICES, in the _internal folder where Sedjem is installed.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -120,11 +128,54 @@ begin
   Result := False;
 end;
 
+// Sedjem can run with no window, in the tray, where nobody thinks of closing it. Sedjem.exe --quit asks the copy
+// that runs to quit, as Settings > Quit does, and returns once it has stopped, or at once when none runs
+// (app/desktop.py). The transcriptions that run are stopped. A version from before the tray doesn't know --quit and
+// exits at once, which does no harm: such a version never runs without a window.
+procedure AskSedjemToQuit;
+var
+  Exe: String;
+  ResultCode: Integer;
+begin
+  Exe := ExpandConstant('{app}\Sedjem.exe');
+  if FileExists(Exe) then
+    Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+  AskSedjemToQuit;
   if IsUpdate and not SedjemHasQuit then
     Result := 'Sedjem is still running, so it can''t be updated. Quit Sedjem, then update it again.';
+end;
+
+// Start at sign-in (Settings > Desktop in Sedjem) is the value Sedjem under the current user's Run key
+// (app/startup.py). The uninstaller removes it when it starts this installation, so that nothing is left to run at
+// sign-in. The entry of a copy run from source, which starts its own app.cmd, stays, and so does the entry of
+// another Windows account, which this account can't reach.
+const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+
+procedure RemoveStartupEntry;
+var
+  Command: String;
+begin
+  if RegQueryStringValue(HKEY_CURRENT_USER, RunKey, 'Sedjem', Command) and
+     (Pos(Lowercase('"' + ExpandConstant('{app}\Sedjem.exe') + '"'), Lowercase(Command)) = 1) then
+    RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'Sedjem');
+end;
+
+// Uninstalling: Sedjem quits first, also a copy hidden in the tray, and setup waits until Sedjem.exe is free (up to
+// a minute; after that the uninstaller goes on as it always did). Then the start-up entry goes.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep <> usUninstall then
+    exit;
+  AskSedjemToQuit;
+  if not SedjemHasQuit then
+    Log('Sedjem.exe is still in use');
+  RemoveStartupEntry;
 end;
 
 // The Privacy page, after the licence in an installation by hand: what Sedjem sends, a link to the privacy policy,

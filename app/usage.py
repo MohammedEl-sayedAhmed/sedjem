@@ -102,6 +102,7 @@ VALUES = {"kind": ("installer", "linux-build", "source", "other"), "ui": ("deskt
           "language": ("ar", "en", "auto", "other"),
           "speaker_model": ("titanet_small", "titanet_large", "campp", "nemotron", "other"),
           "device": ("auto", "cpu"), "mcp_write": ("on", "off"),
+          "start_at_sign_in": ("on", "off"), "notifications": ("on", "off"),
           "cpu": ("intel", "amd", "arm", "other"), "gpu": ("none", "intel", "amd", "nvidia", "other"),
           "gpu_vram": ("none", "under 4", "4-8", "8-16", "over 16"), "cuda": ("yes", "no"), "vulkan": ("yes", "no"),
           "ram": ("under 8", "8-16", "16-32", "over 32"), "cores": ("under 4", "4-8", "8-16", "over 16"),
@@ -190,7 +191,7 @@ def system_name(platform_name=None):
 def windows_locale():
     import ctypes
     buf = ctypes.create_unicode_buffer(85)
-    return buf.value if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, 85) else ""
+    return buf.value if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, 85) else ""  # type: ignore[attr-defined]  # Windows only
 
 
 def system_locale(name=None):
@@ -299,7 +300,9 @@ def facts(kind, desktop, gpu, machine=None, power=None, free=None):
 
 def settings_facts(cfg):
     """active_month's props about the settings: the update channel and whether Sedjem checks by itself, the default
-    language, the speaker model chosen, whether the graphics card may be used, and whether assistants may save."""
+    language, the speaker model chosen, whether the graphics card may be used, whether assistants may save, and of
+    the desktop app's settings whether it starts at sign-in and whether it notifies (#155; these two and no other,
+    as the settings say: the default where neither was ever changed, in a browser too)."""
     s = cfg.settings()
     language = cfg.defaults.get("language")
     return {"channel": s.get("update_channel") if s.get("update_channel") in ("stable", "latest") else "stable",
@@ -307,7 +310,9 @@ def settings_facts(cfg):
             "language": language if language in LANGUAGES else "other",
             "speaker_model": SPEAKER_MODELS.get(cfg.speaker_model_choice(), "other"),
             "device": "cpu" if s.get("device") == "cpu" else "auto",  # as the app reads it: anything else is auto
-            "mcp_write": "on" if s.get("mcp_write") is True else "off"}
+            "mcp_write": "on" if s.get("mcp_write") is True else "off",
+            "start_at_sign_in": "on" if s.get("start_at_sign_in") is True else "off",
+            "notifications": "off" if s.get("notifications") is False else "on"}  # on unless turned off
 
 
 def library_facts(jobs):

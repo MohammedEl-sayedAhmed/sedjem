@@ -25,7 +25,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import transcribe  # noqa: E402
-from app import hub  # noqa: E402
+from app import hub, worker  # noqa: E402
 from app.config import Config  # noqa: E402
 from app.downloads import Downloads  # noqa: E402
 from app.engines import local_command  # noqa: E402
@@ -75,6 +75,13 @@ REPOS = {
                        {"config.json": json.dumps({"model_type": "whisper"}).encode(), "model.safetensors": b"W" * 4000,
                         "vocab.json": b"{}", "merges.txt": b"#version: 0.2\n", "tokenizer_config.json": b"{}",
                         "training_args.bin": b"t", "README.md": b"r"}, {"model.safetensors", "training_args.bin"}),
+    "org/whisper-pickle": ({}, {"config.json": json.dumps({"model_type": "whisper"}).encode(), "pytorch_model.bin": b"P" * 4000,
+                                "tokenizer.json": b"{}"}, {"pytorch_model.bin"}),
+    "org/whisper-pickle-shards": ({}, {"config.json": json.dumps({"model_type": "whisper"}).encode(), "tokenizer.json": b"{}",
+                                       "pytorch_model.bin.index.json": b"{}", "pytorch_model-00001-of-00002.bin": b"P",
+                                       "pytorch_model-00002-of-00002.bin": b"P"}, set()),
+    "org/whisper-both": ({}, {"config.json": json.dumps({"model_type": "whisper"}).encode(), "tokenizer.json": b"{}",
+                              "pytorch_model.bin": b"P" * 4000, "model.safetensors": b"W" * 4000}, set()),
     "org/wav2vec": ({}, {"config.json": json.dumps({"model_type": "wav2vec2"}).encode(), "model.safetensors": b"W"}, set()),
     "org/gated": ({"gated": "manual"}, {"model.bin": b""}, set()),
     "org/lora": ({}, {"adapter_config.json": b"{}", "adapter_model.safetensors": b"A"}, set()),
@@ -222,6 +229,7 @@ class LinkTests(unittest.TestCase):
 class GgufHeaderTests(unittest.TestCase):
     def test_architecture_first(self):
         self.assertEqual(hub.gguf_architecture(gguf_header("cohere_asr")), "cohere_asr")
+        self.assertEqual(hub.gguf_architecture(gguf_header("cohere_v2")), "cohere_v2")  # Cohere Transcribe 2
 
     def test_architecture_after_other_keys(self):
         before = [(b"general.alignment", 4, struct.pack("<I", 32)), (b"general.name", 8, pack_string(b"x")),
@@ -323,6 +331,17 @@ class InspectTests(unittest.TestCase):
                 hub.add(self.cfg, "org/whisper-hf")
         self.assertIn("run Sedjem from source with transformers and torch", str(e.exception))
         self.assertIn("faster-whisper (CTranslate2) version", str(e.exception))
+
+    def test_only_safetensors_are_converted(self):
+        """pytorch_model.bin is a pickle, which can run code when it is loaded."""
+        with mock.patch.object(hub, "can_convert", return_value=True):
+            for repo in ("org/whisper-pickle", "org/whisper-pickle-shards"):
+                self.refused(repo, "only in pytorch_model.bin, a format that can run code")
+                with self.assertRaisesRegex(hub.HubError, "safetensors"):
+                    hub.add(self.cfg, repo)
+            found = hub.find(self.cfg, "org/whisper-both")
+        self.assertEqual([f["path"].rsplit("/", 1)[1] for f in found["files"]],
+                         ["config.json", "tokenizer.json", "model.safetensors"], "the pickle isn't downloaded")
 
     def test_refusals(self):
         self.refused("org/llm-gguf", "“llama”, which transcribe.cpp can't run")
@@ -462,6 +481,30 @@ class DownloadTests(unittest.TestCase):
         status = dl.status(mid)
         self.assertEqual((status["installed"], status["missing"]), (False, 0), "downloaded, not converted yet")
 
+    def test_a_pickle_is_never_converted(self):
+        """The model worker refuses the weights of a model that an earlier version added, before it loads
+        anything, so this runs without transformers and torch."""
+        spec = {"from": "models/hf/t--old-src", "to": "models/hf/t--old"}
+        src = self.cfg.path(spec["from"])
+        src.mkdir(parents=True)
+        (src / "config.json").write_text('{"model_type": "whisper"}')
+        (src / "pytorch_model.bin").write_bytes(b"P")
+        with self.assertRaisesRegex(RuntimeError, "the conversion failed: its weights are not only in safetensors files"):
+            hub.convert(self.cfg, spec, lambda: False)
+        self.assertFalse(self.cfg.path(spec["to"]).exists())
+
+    def test_which_weights_the_worker_converts(self):
+        index = lambda *names: json.dumps({"weight_map": {str(i): n for i, n in enumerate(names)}})  # noqa: E731
+        name = "model.safetensors.index.json"
+        for files, want in (({"model.safetensors": ""}, True), ({name: index("model-00001-of-00001.safetensors")}, True),
+                            ({}, False), ({"pytorch_model.bin": ""}, False), ({"pytorch_model-00001-of-00001.bin": ""}, False),
+                            ({"model.safetensors": "", "pytorch_model.bin": ""}, False), ({name: index()}, False),
+                            ({name: index("model-00001-of-00002.safetensors", "merges.txt")}, False)):  # loaded as a pickle
+            with self.subTest(files=files), tempfile.TemporaryDirectory() as d:
+                for n, text in files.items():
+                    (Path(d) / n).write_text(text)
+                self.assertEqual(worker.only_safetensors(Path(d)), want)
+
     @unittest.skipUnless(all(importlib.util.find_spec(m) for m in hub.CONVERT_NEEDS), "needs transformers and torch")
     def test_real_conversion_of_a_tiny_checkpoint(self):
         """The model worker's --convert-whisper on a made-up two-layer Whisper with a byte-level tokenizer and
@@ -524,7 +567,8 @@ class CatalogTests(unittest.TestCase):
             for field in ("name", "good_for", "evidence", "licence"):
                 self.assertTrue(c.get(field), (c, field))
                 self.assertNotIn("—", c[field], "plain sentences, no em dashes")
-            self.assertTrue(c["evidence"].startswith("In the project's tests" if c.get("builtin") else "Not tested by the project"), c)
+            tested = c["evidence"].startswith("In the project's tests")
+            self.assertTrue(tested or not c.get("builtin") and c["evidence"].startswith("Not tested by the project"), c)
             self.assertIn(c["gpu"], ("any", "nvidia"))
             if c.get("builtin"):
                 self.assertIn(c["builtin"], self.cfg.models)

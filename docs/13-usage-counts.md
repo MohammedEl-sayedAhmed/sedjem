@@ -56,6 +56,8 @@ request, so it ties together only the events sent together.
 | `speaker_model` | `titanet_small`, `titanet_large`, `campp`, `nemotron`, `other` | the speaker model chosen in *Settings → Models*: TitaNet-small, TitaNet-large, 3D-Speaker CAM++, Nemotron-3-Diarization, or one added to the config |
 | `device` | `auto`, `cpu` | whether the graphics card may be used (*Settings → Speed*) |
 | `mcp_write` | `on`, `off` | whether assistants may save versions (*Settings → Assistants*) |
+| `start_at_sign_in` | `on`, `off` | whether the desktop app starts when you sign in to the computer (*Settings → Desktop*); `off` until it is turned on |
+| `notifications` | `on`, `off` | whether the desktop app shows a notification when a transcription ends (*Settings → Desktop*); `on` until it is turned off, also for a copy that runs in a browser tab, which shows none |
 | `cpu` | `intel`, `amd`, `arm`, `other` | the processor's maker, `arm` for any ARM processor |
 | `gpu` | `nvidia`, `amd`, `intel`, `other`, `none` | the maker of the graphics card that Sedjem's own check found and can use, NVIDIA first, then AMD, then Intel when there are several; `none` when it found none or couldn't look |
 | `gpu_vram` | `none`, `under 4`, `4-8`, `8-16`, `over 16` | the memory of the best dedicated graphics card in GB: a card with 4, 6 or 8 GB counts as `4-8`, one with 12 or 16 GB as `8-16`; `none` without a dedicated card, since integrated graphics share the computer's memory |
@@ -205,7 +207,21 @@ of the shared links it was opened from, and the download clicks by platform. A t
 beside GitHub's downloads, stars and page views, in its section of numbers; before the first month, it says when
 the first totals come. The website's part also totals its visits (`visits`): how many there were, how many came from each country and how
 many on each day of the month. Aptabase's session ids and daily hashes are used in memory to group the events and are
-never written. The website draws the visits as a world map and a calendar.
+never written.
+
+The website draws the visits of all time, under a title that says their first day ("Website visits: since 1 November
+2026"). `site/build.py` adds up the `visits` of every finished month and of the month so far in `docs/usage.json`:
+by country, for a world map and the list of countries under it, and by month, for a list with one line for each
+month. A calendar shows each day of the newest period alone: the month so far, or else the newest finished month.
+A month without `visits` adds none. That is October 2026, which has page views, visitors and download clicks but no
+visits, because the visits were first counted on 1 November. A month whose `visits` can't be read is left out, with
+a line in the build's log. Under its two periods the website also has one line for all time: the page views, the
+visitors and the download clicks of every month of the website's totals, the month so far included, added up
+("All time, since October 2026"). The visitors are each day's, added up, so that line counts a person once for each
+day they came. The countries are not added up, because a month holds only how many there were. Only these published
+totals are added up: the website's build reads no export, and no finished month is totalled again for it, since a
+second copy of a month can be compared with the first
+([ADR 17](adr/0017-the-month-so-far-weekly-with-headline-numbers-only.md)).
 
 The month under way is not a finished month, and the table below lists finished months only. To show it on the website
 all the same, export the same files during the month (a weekly export is enough) and run the script with `--so-far`:
@@ -226,8 +242,8 @@ only, the difference shows none of these values. The finished month's run keeps 
 
 The months, the README and the table below are not touched. A later `--so-far` run replaces the month so far, and the
 run for that month once it is finished (the monthly step below), or for a later month, removes it. The website shows
-its numbers beside the newest finished month, marked "so far, to 9 November", and draws its visits, by country on the
-map and by day in the calendar. The website's breakdowns are those of the newest finished month.
+its numbers beside the newest finished month, marked "so far, to 9 November", adds its visits to those of all time,
+and draws its days in the calendar. The website's breakdowns are those of the newest finished month.
 
 One copy came before this rule. November 2026 so far, to 9 November, went into the repository with every breakdown
 (commit 5373008), and the git history keeps it. A reader can subtract it from the finished November too. So the
@@ -258,6 +274,7 @@ are kept in `aptabase/`, which git ignores, and never go into the repository. Th
 <!-- usage-totals:start -->
 | Month | Active installs | New installs | Countries | Transcriptions | Hours | Hosted |
 |---|---|---|---|---|---|---|
+| November 2026 | 22 | 20 | 5 | 157 | 98.5 | 1% |
 | October 2026 | 4 | 3 | 1 | 5 | 5.0 | 0% |
 
 Each month's other totals (retention, settings, hardware, the models downloaded, weekly use, the runs, speed, failures and features) are in [docs/usage.json](usage.json).
@@ -274,7 +291,7 @@ Each month's other totals (retention, settings, hardware, the models downloaded,
 | `usage.json` in the data folder | the day and month counted, how far the assistants' log was counted, the counts of weeks not sent yet, and the events waiting |
 | `tools/usage_totals.py` | the public totals, from Aptabase's monthly exports of the app's and the website's events |
 | `docs/usage.json` | the public totals, month by month, the app's and the website's |
-| `site/build.py` | the website's section of numbers, which shows the newest month |
+| `site/build.py` | the website's section of numbers, which shows the newest month and the website's visits of all time |
 | `tests/test_usage.py`, `tests/test_ui_usage.py` | the tests: the events and their fields, each counting point, each period once, the switch and the variables, the sending against a stand-in for Aptabase, the totals, and the switch and the notice in the browser |
 
 Scripts can read the switch in `GET /api/status`, whose `usage` field says whether this copy can send counts

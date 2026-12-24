@@ -4,13 +4,11 @@ This page weighs, for each part of Sedjem that holds secrets or talks to other p
 already stops it, and what is left. It was made on 18 November 2026 from the code at 2585786, with STRIDE (spoofing,
 tampering, repudiation, information disclosure, denial of service, elevation of privilege) applied to each place where
 data crosses from one side to another. [How Sedjem fits together](16-architecture.md) shows the parts. The part on
-assistants was brought up to date on 20 November 2026, when they could start transcriptions.
+assistants was brought up to date on 20 November 2026, when they could start transcriptions, and the part on the
+tray was added on 9 December 2026.
 
-Three changes would make Sedjem harder to attack, and each has an issue:
-[#125](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/125) (the page and the local server),
-[#126](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/126) (code from outside) and
-[#127](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/127) (file permissions and one parser). A security
-problem that this page misses goes privately to the maintainer, as [the security policy](../SECURITY.md) says.
+A security problem that this page misses goes privately to the maintainer, as [the security policy](../SECURITY.md)
+says.
 
 ## The local server and its page
 
@@ -20,6 +18,14 @@ The app's page and its API are served by a local server, which asks for no passw
   server listens on this computer only and doesn't start on another host. It answers only requests addressed to
   127.0.0.1, `localhost` or `[::1]`, refuses another site's Origin, and needs the `X-Sedjem: 1` header, which another
   site can't send, on every request that changes something.
+- A media element, an image or a link on another website sends no Origin, but the browser marks its request in
+  `Sec-Fetch-Site`. For data the server refuses `cross-site` and `same-site`, which is a page on another port of this
+  computer, before it looks at the secret or the signature. So another site can't play a recording or open it in the
+  tab, even with its full address. Such a site can also have the browser ask for an address ahead (a speculation
+  rule), and Chromium marks that request `none`, like one of the user's own; the server refuses it by its
+  `Sec-Purpose` header. A plain `none` is allowed, since the browser's *Save video as* sends it. Two requests may come
+  from another site: opening the page itself, which holds no data, from a link; and the login page's form, a local
+  file, which carries the secret.
 - Another program on the computer, including one that another user account runs, could connect to the server. Every
   request for data needs a secret that only the user's own window has. It is kept in a file only the user can read,
   and it never appears in a command line or an address the app opens. Before a second start trusts a copy that is
@@ -46,11 +52,54 @@ The app's page and its API are served by a local server, which asks for no passw
 - A video added with streaming plays in YouTube's player, a frame from `www.youtube-nocookie.com` that the page loads
   only when the video is played ([AgDR 20](agdr/AgDR-0020-youtube-player-driven-by-postmessage.md)). The frame's
   address is built from a video ID that the page checks first, the page reads only messages from that frame with
-  YouTube's origin, and its Content-Security-Policy allows no other frame. The frame is another origin, so it can't
+  YouTube's origin, and its policy (below) allows no other frame. The frame is another origin, so it can't
   read the page, its secret or the API.
-- Left: requests that only read (GET) need no header, so another site could play a recording in a media element if it
-  guessed the job's ID; it can't read the bytes. The page's Content-Security-Policy limits only frames, so it is not
-  yet a second layer against script. Both are in [#125](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/125).
+- The page's Content-Security-Policy is a second layer behind the escaping. Only the app's own script files run, so
+  script in an injected text, an event handler or a `javascript:` link doesn't, and the page connects only to the app
+  and loads nothing from another host but YouTube's player. No other page can show it in a frame. Inline `style`
+  attributes are allowed, since the page uses them everywhere. Every browser test fails when a page goes against the
+  policy ([AgDR 28](agdr/AgDR-0028-a-strict-policy-and-eval-in-the-native-window-only.md)).
+- Left: the native window's page also allows `eval`, which pywebview's bridge needs; script has to run already to use
+  it. A browser too old to send `Sec-Fetch-Site` is held back by the signature in the recording's address alone, and
+  so is one that asks ahead for another site without marking it.
+
+## The tray, the start at sign-in and the installer
+
+The desktop app keeps running in the tray, can start when the user signs in, and shows notifications
+([the tray](10-desktop.md#the-tray)).
+
+- `POST /api/show` is how a second start asks the running copy for its window. It needs the secret, like every
+  request for data, and can only show the window and name a transcription to open. The id must have the form of a
+  transcription's id and be one of the library's; the window's address is then made by Sedjem from that id alone,
+  and the login page that a browser window opens takes the id the same way. Nothing in the request is ever used as
+  an address.
+- `Sedjem --quit` reads the port and the secret from the user's own data folder, as a second start does, and sends
+  the secret only once the server on that port has proved that it knows it. A program that can read that folder
+  runs as the user, and could stop Sedjem's process anyway.
+- On Linux the icon, its menu and the notifications go over the user's session bus. Any program of the same user
+  can call the menu there, so it can open the window or quit Sedjem; it gets no data that way. Such a program could
+  also pose as the tray or as the notification service, and then see the titles in the notifications, or make
+  Sedjem believe that a tray exists, so that a closed window is hidden with no icon to bring it back; starting
+  Sedjem again shows the window. Other accounts can't reach the bus. A click on a notification gives back only a
+  number that Sedjem matches with an id it sent itself.
+- The start-up entry runs a command at every sign-in: a value under the user's own `Run` key on Windows, a file in
+  the user's own autostart folder on Linux. Only the user's account can write either, and Sedjem needs no more
+  rights for it. The command is Sedjem's own full path in quotes with `--hidden`; a path with a character that
+  can't be quoted safely is refused, and on Linux every character the desktop would expand is escaped. A program of
+  the same user could change the entry, as it could add one of its own.
+- *Quit* also ends the browser that shows the window. Its process id comes from a lock file in the browser's profile,
+  which can be old. So on Linux Sedjem signals that process only when the lock has this computer's name and the
+  process was started on this profile. Otherwise it ends only the process it started itself.
+- A notification shows a transcription's title on the screen, and on the lock screen where the system shows
+  notifications there. It never has the file's name or path, and a failure's reason is shown only when it has no
+  path, address, file name or key in it. *Show notifications* turns them off.
+- The Windows installer and uninstaller run `Sedjem.exe --quit` from the installation folder before they replace
+  or remove it, with the rights setup already has, and the uninstaller removes the start-up entry only when its
+  command starts with this installation's `Sedjem.exe`.
+- A notification's text can come from outside, such as a YouTube video's title. It is shown as plain text: on
+  Linux it is escaped where the notification service reads markup, and the Windows notification reads none.
+- Left: a program of the same user that poses as the tray on the session bus, as above. Nothing in this part was
+  checked by hand on Windows yet.
 
 ## The model worker
 
@@ -64,8 +113,10 @@ were checked when they were downloaded, or models already in the Hugging Face ca
   Sedjem deletes the uploaded file or the transcript afterwards where the service's API can (ElevenLabs, Speechmatics,
   Google Gemini, AssemblyAI). Each service's own terms say what it keeps ([privacy policy](privacy.md)).
 - The API keys come from environment variables or from `secrets.json` in the data folder, which only its owner can
-  read on Linux and macOS. On Windows only the profile folder's permissions protect it; checking that is part of
-  [#127](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/127).
+  read on Linux and macOS. On Windows the folder's permissions protect it. The installed app keeps it in the user's
+  profile, where by default only the user, the system and the computer's administrators can read it; a test checks
+  this on a Windows CI computer. A data folder elsewhere has that place's permissions: the project folder when Sedjem
+  runs from source, or a folder set with `SEDJEM_HOME` or `[storage] dir`.
 - The data folder's `config.toml` can change where a service is reached, but only someone who can already write the
   user's files can change it.
 
@@ -82,9 +133,9 @@ were checked when they were downloaded, or models already in the Hugging Face ca
 - Too many requests: 32 connections at a time, 4 from one address, time-outs, and 10 jobs and 6 GB for each paired
   computer.
 - What comes back from the other computer is treated as data and checked before it is shown.
-- Left: the list of paired computers, with their pinned certificates, and the settings file are written with the
-  default file permissions; [#127](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/127) makes them private
-  like the keys.
+- The list of paired computers, with their pinned certificates, and the settings file are written like the API keys,
+  so on Linux and macOS only their owner can read them. A file from an older version becomes private the next time
+  Sedjem writes it.
 
 ## Assistants over MCP
 
@@ -120,9 +171,16 @@ only programs the user runs can reach it.
 - Only links to YouTube's own addresses are accepted, only YouTube's extractors run, and media and captions are taken
   only from YouTube's hosts.
 - yt-dlp runs a script from YouTube to read the video's address. It runs in Deno without permissions or in Node.js
-  with its permission model. Left: without either, it can run in QuickJS, which has no sandbox; and a Whisper model
-  added from Hugging Face can be converted from a `pytorch_model.bin`, which can hold code. Both are in
-  [#126](https://github.com/MohammedEl-sayedAhmed/sedjem/issues/126).
+  with its permission model, and never in QuickJS or Bun, which have no sandbox. Without Deno and Node.js the script
+  doesn't run, and YouTube may hold some formats back. Left: Node.js's permission model isn't meant to stop malicious
+  code. A tampered script could read environment variables, where an API key may be, and before Node.js 25 it could
+  use the network. Deno allows neither.
+
+## Whisper models converted from Hugging Face
+
+- A checkpoint is converted only from safetensors weights, which hold numbers and no code. One that has only
+  `pytorch_model.bin`, which can run code when it is loaded, is refused when it is added, and again before the
+  conversion, for a model added by an earlier version.
 
 ## Google Drive links
 

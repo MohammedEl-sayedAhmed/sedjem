@@ -78,7 +78,8 @@ MACHINE = {"ram_gb": 15.4, "threads": 12, "cpu": "12th Gen Intel(R) Core(TM) i5-
 FACTS = {"kind": "source", "ui": "desktop", "cpu": "intel", "gpu": "intel", "gpu_vram": "none", "cuda": "no",
          "vulkan": "yes", "ram": "8-16", "cores": "8-16", "power": "balanced", "disk_free": "50-200",
          "channel": "stable", "update_check": "on", "language": "ar", "speaker_model": "titanet_small",
-         "device": "auto", "mcp_write": "off", "library": "10-49", "courses": "1-4",
+         "device": "auto", "mcp_write": "off", "start_at_sign_in": "off", "notifications": "on",
+         "library": "10-49", "courses": "1-4",
          **dict.fromkeys(usage.FLAGS, 0), "has_cohere": 1, "key_elevenlabs": 1}
 # What a transcription holds that must never leave the computer
 SECRETS = {"title": "Board meeting about the salaries", "source_name": "ceo-private-call.m4a",
@@ -375,11 +376,24 @@ class Events(UsageCase):
     def test_the_settings_library_and_adoption(self):
         cfg = self.cfg
         self.assertEqual(usage.settings_facts(cfg), {"channel": "stable", "update_check": "unasked", "language": "ar",
-                                                     "speaker_model": "titanet_small", "device": "auto", "mcp_write": "off"})
+                                                     "speaker_model": "titanet_small", "device": "auto", "mcp_write": "off",
+                                                     "start_at_sign_in": "off", "notifications": "on"})
         cfg.save_settings(update_channel="latest", update_check=True, device="cpu", mcp_write=True,
-                          speaker_model="nemotron-3-diarization")
+                          speaker_model="nemotron-3-diarization", start_at_sign_in=True, notifications=False)
         self.assertEqual(usage.settings_facts(cfg), {"channel": "latest", "update_check": "on", "language": "ar",
-                                                     "speaker_model": "nemotron", "device": "cpu", "mcp_write": "on"})
+                                                     "speaker_model": "nemotron", "device": "cpu", "mcp_write": "on",
+                                                     "start_at_sign_in": "on", "notifications": "off"})
+        # of the desktop app's settings these two are counted and no other (#155): where the window's close goes and
+        # whether the first-close notice was shown change nothing that is sent
+        before = usage.settings_facts(cfg)
+        cfg.save_settings(close_to_tray=False, tray_notice_shown=True)
+        self.assertEqual(usage.settings_facts(cfg), before)
+        self.assertFalse({k for k in usage.VALUES if "tray" in k or "close" in k})
+        cfg.settings_path.write_text(json.dumps({"start_at_sign_in": "yes", "notifications": 0}), encoding="utf-8")
+        self.assertEqual((usage.settings_facts(cfg)["start_at_sign_in"], usage.settings_facts(cfg)["notifications"]),
+                         ("off", "on"), "a value changed by hand counts as the app reads it")
+        cfg.settings_path.unlink()
+        cfg.save_settings(update_channel="latest", update_check=True)
         cfg.save_settings(update_check=False, speaker_model="campplus")
         self.assertEqual((usage.settings_facts(cfg)["update_check"], usage.settings_facts(cfg)["speaker_model"]), ("off", "campp"))
         for language, sent in (("en", "en"), ("auto", "auto"), ("fr", "other")):
@@ -1487,7 +1501,7 @@ class Totals(unittest.TestCase):
 
     def test_the_website_reads_what_the_script_writes(self):
         """The page's section of numbers (site/build.py monthly) reads back the newest month docs/usage.json has, with
-        the website's totals for the same month."""
+        the website's totals for the same month, and its visits and numbers of all time."""
         spec = importlib.util.spec_from_file_location("site_build", ROOT / "site" / "build.py")
         build = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(build)
@@ -1505,8 +1519,10 @@ class Totals(unittest.TestCase):
                                        "transcriptions": 17, "hours": 7.8, "model": "cohere"})
         self.assertEqual(read["website"], {"page_views": 16, "visitors": 8, "countries": 3, "clicks": 5})
         self.assertIsNone(read["so_far"])
-        self.assertEqual((read["census"]["month"], read["census"]["through"], read["census"]["visits"]["total"]), ("2026-11", None, 1),
+        self.assertEqual((read["census"]["month"], read["visits"]["total"], read["visits"]["months"]), ("2026-11", 1, [("2026-11", None, 1)]),
                          "the export's rows share one session, so one visit")
+        self.assertEqual(read["all_time"], {"since": "2026-11", "page_views": 16, "visitors": 8, "clicks": 5},
+                         "October has no website totals, so all time is November")
         self.assertEqual(dict(read["census"]["groups"])["where"][0], ("countries", [("EG", 4), ("SA", 3), ("other", 4)]))
         self.assertEqual(build.ENGINES, totals.ENGINES)
 
@@ -1705,7 +1721,8 @@ class Totals(unittest.TestCase):
 
     def test_the_site_reads_the_month_so_far_the_script_writes(self):
         """What --so-far writes is what the page's section reads: the month so far's headline numbers beside the newest
-        month, its visits (by country and by day) under them, and the census of the newest finished month."""
+        month, its visits added to the finished month's for all time (by country, by month, and its own by day), and
+        the census of the newest finished month."""
         spec = importlib.util.spec_from_file_location("site_build", ROOT / "site" / "build.py")
         build = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(build)
@@ -1719,13 +1736,16 @@ class Totals(unittest.TestCase):
             totals.main([*app, "--website", site, "--so-far", "--exported", "2026-12-04", "--root", str(root)])
         read = build.monthly(root / "docs" / "usage.json")
         self.assertEqual((read["app"]["month"], read["so_far"]["month"], read["so_far"]["through"]), ("2026-11", "2026-12", "2026-12-04"))
-        self.assertEqual((read["so_far"]["website"]["page_views"], read["census"]["month"], read["census"]["through"]),
-                         (1, "2026-11", None))
+        self.assertEqual((read["so_far"]["website"]["page_views"], read["census"]["month"]), (1, "2026-11"))
         self.assertEqual(read["so_far"]["app"], {"month": "2026-12", "weeks": 0, "last_week": "", "installs": 0, "countries": 0,
                                                  "transcriptions": 7, "hours": 0.0, "model": None},
                          "December's export has a week of December and no active install; no week has ended by the 4th")
-        self.assertEqual((read["visits"]["month"], read["visits"]["through"], read["visits"]["visits"]["total"]), ("2026-12", "2026-12-04", 1))
-        self.assertIsNone(read["census"]["visits"], "the map and the calendar are the month so far's")
+        self.assertEqual((read["visits"]["total"], read["visits"]["months"], read["visits"]["since"].isoformat()),
+                         (2, [("2026-11", None, 1), ("2026-12", "2026-12-04", 1)], "2026-11-01"), "November's visit and December's")
+        self.assertEqual((read["visits"]["newest"]["month"], [d.isoformat() for d, _ in read["visits"]["newest"]["days"]][-1]),
+                         ("2026-12", "2026-12-04"), "the calendar is the month so far's")
+        self.assertEqual((read["all_time"]["since"], read["all_time"]["page_views"]),
+                         ("2026-11", read["website"]["page_views"] + read["so_far"]["website"]["page_views"]))
         self.assertEqual(dict(read["census"]["groups"])["where"][0], ("countries", [("EG", 4), ("SA", 3), ("other", 4)]))
 
     def test_a_finished_month_with_a_full_copy_in_git_history(self):
@@ -1767,8 +1787,8 @@ class Totals(unittest.TestCase):
         self.assertIn("November 2026 has headline numbers only, for the reason given above.", " ".join(docs.split()))
         page = build.monthly(root / "docs" / "usage.json")
         self.assertEqual((page["app"]["installs"], page["app"]["model"], page["website"]["visitors"]), (11, None, 8))
-        self.assertEqual([key for _, shown in page["census"]["groups"] for key, _ in shown], ["wcountries"],
-                         "the map of the website's visits, and no breakdown")
+        self.assertEqual((page["census"]["groups"], page["visits"]["total"]), ([], 1),
+                         "no breakdown; the website's visits are drawn for all time")
 
         # 3 of each after the copy: every breakdown; and a month without a copy keeps them all
         copy = {"2026-11": {"through": "2026-11-09", "app": 8, "website": 5}}

@@ -19,7 +19,7 @@ Local models that aren't on the computer yet can be downloaded from the app, fro
 or from *Settings → Models*. Downloads resume after a dropped connection and are checked against a
 pinned checksum.
 
-*Settings* has eight tabs. *Models* has the *Default model*, the one a new transcription starts with,
+*Settings* has nine tabs. *Models* has the *Default model*, the one a new transcription starts with,
 kept across restarts; the models on the computer, with their downloads and removal; and under *Speaker
 labels* the speaker models, with the choice of the one that labels the speakers
 ([speaker models](#speaker-models)). A default model that isn't ready yet, with no key or not downloaded,
@@ -28,7 +28,8 @@ Hugging Face*. *Hosted services* holds the API keys, *Speed* the graphics card, 
 processor threads, *Assistants* what assistants connected over MCP may see and do, how to connect them and
 what they asked ([assistants](11-assistants.md)), *Other computers* the pairing with another computer of yours that
 runs transcriptions for this one, and the switch that lets this one run them for others
-([running jobs on another computer](15-remote-runs.md)), *About* the version, the licence, the folder where
+([running jobs on another computer](15-remote-runs.md)), *Desktop* the desktop app's switches for the tray
+([the Desktop tab](#the-desktop-tab)), *About* the version, the licence, the folder where
 the app keeps its data and the switch for the anonymous usage counts ([usage counts](13-usage-counts.md)),
 and *Updates* the version that runs and what is newer ([updates](12-updates.md)).
 
@@ -39,6 +40,26 @@ its arrow, opens everything known about it: the Hugging Face repository and pinn
 come from, the file, the sizes, whether it runs on the graphics card on this computer, the project's
 measured results where there are any, and for a service its privacy terms, key and region. Values the
 app doesn't have are shown as not stated.
+
+## The Desktop tab
+
+*Settings → Desktop* has three switches for the desktop app, which keeps running in the tray:
+
+- *Start Sedjem when you sign in*, off at first. Sedjem starts in the tray, without a window, so assistants and
+  your other computers can reach it. Turning it on or off writes or removes the start-up entry at once; when that
+  fails, a message says why and the switch goes back. When the entry was removed outside Sedjem, a line under the
+  switch says so; turning the switch off and on again adds it back.
+- *Show notifications*, on at first: a notification when a transcription finishes, fails or is cancelled while
+  the window is closed. It shows the transcription's title, never its file.
+- *Keep running when the window is closed*, on at first. When it is off, closing the window quits Sedjem.
+
+On a desktop that shows no tray icons, such as GNOME without the AppIndicator extension, the switches can't be
+turned, and a line says how to get a tray. A start at sign-in that is on can still be turned off. In a browser,
+and with `--server`, the tab has only a line that says these settings are in the desktop app.
+
+*Quit* in the tray's menu while transcriptions run opens the window and asks the same question as *Quit Sedjem* in
+*Settings*, which says how many run and how many of them are for other computers. When more than one page is open,
+only one of them asks.
 
 ## What it does
 
@@ -57,6 +78,17 @@ come from the speaker model chosen in *Settings → Models*.
 While a local model works you see the stage, a progress bar with the time left, and the transcript
 growing chunk by chunk. You can cancel at any time, and a cancelled hosted job is deleted on the
 service too.
+
+Closing the app stops its work. At the next start, the recordings that were waiting or being prepared start again, and
+one that a model was working on is marked as interrupted, to be tried again by hand. If the app itself stops without a
+proper exit while it reads a recording, because of a crash or a power cut, it reads that one once more at the next
+start, with no other recording being read meanwhile. If the app stops on it a second time, the next start marks that
+transcription as failed and says so, and the app stays open and goes on with the others. *Try again* on its page reads
+the recording again as if for the first time, as it does for any recording that couldn't be read. When it was the
+video for the page that stopped the app, only the video is given up, and the transcription goes on without it.
+Quitting Sedjem, an update, and on Linux a logout, a shutdown or a closed terminal are proper exits. On Windows, a
+shutdown, or closing the console window of an app started from source, may count as a stop, because Windows can end
+the app without telling it. Only the jobs being read count, never the ones waiting in the queue.
 
 In the transcript, clicking a timestamp plays from there, and the line being played is highlighted
 and followed. Search highlights the matches. You can rename speakers (Speaker 1 becomes a name),
@@ -82,7 +114,7 @@ clicking a timestamp moves the video there, and the keys work as before. Clickin
 or pauses it and a double click fills the screen. Its buttons make it larger (the choice is
 remembered), show it in a picture-in-picture window, or fill the screen.
 
-The video is `video.mp4` in the job's folder: H.264 and AAC in MP4, at most 720 pixels high, with its
+The video is `video.mp4` in the job's folder: normally H.264 and AAC in MP4, at most 720 pixels high, with its
 index at the start so the browser can seek at once. A recording that already is H.264 up to 720p and
 30 frames a second, as many meeting recordings are, is copied as it is, which takes seconds. Anything
 else is converted with the libx264 encoder in PyAV's FFmpeg, keeping a phone video's rotation and
@@ -91,16 +123,34 @@ real time on a Core i5-12450H in balanced mode, so an hour of such video takes a
 video is made on its own thread once the audio is ready, at a lower priority on Linux, so the
 transcript doesn't wait for it; the page shows its progress meanwhile. An uploaded original is deleted after the video is made, and
 a run with another model shares the file as it shares the audio. When the video can't be made (no
-H.264 encoder in the FFmpeg build, not enough disk space, a file it can't convert), the transcription
-goes on without it, and the job's log and the Video line under *More details* say why. Audio files,
-including mp3 and m4a files with an album cover, get no video.
+encoder that works, not enough disk space, a file it can't convert, or one that stopped the app
+twice), the transcription goes on without it, and the job's log and the Video line under *More details* say why.
+
+When FFmpeg has no libx264, the video is converted with OpenH264 if FFmpeg has that, or else with the system's own
+H.264 encoder, which Windows and macOS normally have. Where no H.264 encoder works, the same `video.mp4` gets
+VP9 video and Opus sound. Chromium plays that, and so does GTK WebKit on a Linux desktop without an H.264
+decoder. Some older players may not open such a file when you save it. On three test clips, VP9 took 1.2 to 1.8
+times the processor time of libx264.
+
+Audio files, including mp3 and m4a files with an album cover, get no video.
 
 Exports are plain text, SRT and WebVTT subtitles, Markdown and JSON, with your names and edits
 applied, or you can copy the text. *Export…* at the foot of the sidebar exports many at once: tick
 transcriptions, a whole course or all of them, pick one format, and get a zip with a file for each (a
 course's lectures numbered in a folder of their own), one combined file in text, Markdown or JSON, or,
 in Chrome, Edge and the desktop app, the files in a folder you pick. *Export course* on a lecture's page
-opens it with the course ticked. Arabic lines are laid out right to left automatically. There are
+opens it with the course ticked. An exported file's name has the model in brackets after the title, for
+example `Sprint planning (Cohere Transcribe Arabic).srt`, so two models' transcripts of one recording have
+two names. A version from *History* has its number after the title: `Sprint planning v2 (Cohere Transcribe
+Arabic).srt`. The model is the transcription's model title, else the model's id; a transcript made from
+YouTube's captions has `(YouTube captions)`. A name keeps its spaces. The characters that Windows, macOS or
+Linux refuse (`< > : " / \ | ? *` and control characters) become spaces, a name has no dot or space at its
+start or end, and the title and the model are cut so that a name stays under 255 bytes. The zip and the
+combined file are named after the course when every transcript is a lecture of one course, else
+`sedjem-transcripts`. *Into a folder* never replaces a file: a name that is already in the folder gives way to
+another name (`-2`, `-3`), and the message says how many files got another name. A folder course's files go
+beside its recordings, with the recordings' names ([folders and files as
+courses](#folders-and-files-as-courses)). Arabic lines are laid out right to left automatically. There are
 light and dark themes, the layout works in a narrow window, and the page loads nothing from outside
 (no CDN, web fonts or analytics scripts; the app's anonymous usage counts are sent by its server, as
 [privacy](#privacy) says). The one exception is YouTube's player, which the page loads only to play a
@@ -226,8 +276,10 @@ names on every system, and nothing is written outside the courses folder.
 ### The JavaScript runtime
 
 YouTube hides the addresses of its streams behind a small JavaScript challenge, which yt-dlp answers with
-its yt-dlp-ejs scripts in a JavaScript runtime. The app uses Deno, Node.js 22 or later, or QuickJS when
-one is installed. When none is found, the YouTube panel says so and offers to download Deno, pinned by
+its yt-dlp-ejs scripts in a JavaScript runtime. The app uses Deno, or Node.js 22 or later, when
+one is installed. Deno gives the script no permissions. Node.js keeps it from files and from starting
+programs, but not from environment variables or, before version 25, from the network. QuickJS and Bun have
+no limits, so the app never uses them. When neither Deno nor Node.js is found, the YouTube panel says so and offers to download Deno, pinned by
 size and checksum like the models (about 40 MB, unpacked under `models/deno/`); *Settings → Models* lists
 it too. Without a runtime yt-dlp still gets many videos, but YouTube may hold some formats back.
 
@@ -306,7 +358,10 @@ from a folder: each recording is read where it is, as a file's path is.
   its own as before. The browser's own way to pick a folder isn't used, because it would upload a copy of every file.
 - In the desktop app, *Choose folder* under the drop area opens the system's folder picker. Its file picker takes one
   recording or several at once: one is read in place on its own, and several are listed as a course, also read in
-  place.
+  place. Files picked together that are all in one folder are that folder's course: the page lists the folder, in its
+  own order and with its own numbers, and ticks only the files you picked. Files you pick later from that folder, or
+  the folder itself, join the same course. Files from different folders are a course of picked files, as below; it
+  keeps the name you type, even when the files left ticked are all in one folder.
 - Several files dropped on the drop area, or picked together in a browser's file picker, are listed in the same way
   and become one course. They are uploaded, one after another, as one file is. A folder dropped with them is counted
   and skipped, with a note that a folder is added by its path.
@@ -328,6 +383,20 @@ adds to the same course. Files added together get the name typed in *Course name
 and the day; they are numbered 1, 2, 3 among the ones picked, and each time they are added they make a new course.
 When one of them fails to upload, the ones before it stay in the course and are marked as added in the list, and
 *Start* adds the rest to the same course.
+
+In the desktop app, the dialogs for a folder course's transcripts open in the folder of its recordings: *Export* on a
+lecture's page, *Export course*, and *Export…* when every transcript ticked is a lecture of that course. *Into a
+folder*, in the desktop app and in Chrome and Edge, writes a folder course's files flat into the folder you choose,
+with no course subfolder and no number, each with its recording's name and the format's extension: `Lecture 1.mp4`
+gives `Lecture 1.srt`. The name is the recording's name in the folder, not the transcription's title, which you may
+change. A recording's name keeps up to 249 bytes, but a character that Windows refuses, such as `?`, becomes a space,
+so that file's name isn't the video's exact name. When a file with that name is already in the folder, or the export has another transcript of the same
+recording, the file has the model too: `Lecture 1 (Cohere Transcribe Arabic).srt`, then `-2`, `-3`. Video players
+show a subtitle file with the video's exact name: VLC shows it first, and mpv by default loads no other name. VLC also
+loads the files whose names contain the video's name, so `Lecture 1 (Whisper).srt` is in its subtitle menu for
+`Lecture 1.mp4`, and so is `Lecture 10.srt`. Other courses keep the course subfolder and the numbers, and so do the
+lectures of two or more folder courses exported together; a zip keeps them for every course. Why, and what was tested, is in
+[AgDR 25](agdr/AgDR-0025-folder-course-exports-and-export-names.md).
 
 The course works as a Drive folder's: shown once in the sidebar with its lectures, the lectures before and after it on
 each lecture's page, *Export course*, and the button that hides the course from assistants. It has no files in the
@@ -483,7 +552,7 @@ All model settings live in [`app/config.toml`](../app/config.toml). Each `[[mode
 | Model | Kind | Best for | Settings |
 |---|---|---|---|
 | whisper-medium code-switching (default) | local | keeping English terms in English (90% on the public set, 57% on the test meetings) | `whisper_model` folder; accepts a vocabulary hint |
-| Cohere Transcribe Arabic | local | Arabic-heavy meetings; the fewest Arabic-word errors; the fastest (about 0.3× real time) | `cohere_model` GGUF path |
+| Cohere Transcribe Arabic | local | Arabic-heavy meetings; of the built-in models, the fewest Arabic-word errors and the fastest (about 0.3× real time) | `cohere_model` GGUF path |
 | Whisper large-v3 + hint | local | stock Whisper (slow on the test laptop) | `whisper_model = "large-v3"`; gets the Egyptian style hint, and your terms are added to it |
 | ElevenLabs Scribe | hosted | minutes people rely on; the best published result for Egyptian–English | `api_model = "scribe_v2"`, `tag_audio_events`, `delete_after`, API key |
 | OpenAI | hosted | keeping no copy of the audio; `gpt-transcribe` is told to expect Arabic and English | `api_model`, `diarize_model` (for speaker labels), `carry_speakers`, upload settings, API key |
@@ -541,6 +610,7 @@ from the app* deletes it and its files.
 
 *Settings → Add models → Recommended* lists the models worth trying for these meetings, from
 [`app/catalog.toml`](../app/catalog.toml): the three built-in ones, Cohere at higher precision,
+Cohere Transcribe 2 Nano for recordings that are mostly Arabic, the larger Cohere Transcribe 2 2B,
 the Egyptian code-switching whisper-small, and Whisper large-v3 and large-v3-turbo, in GGUF for any
 graphics card and for faster-whisper. Each entry gives what it is good for, the evidence (the
 figures from the project's tests, or *Not tested by the project*), the download size, the licence
@@ -551,14 +621,16 @@ before it; large-v3-turbo gets only your terms, since the hint was measured on l
 | Kind | What the repository has | How it runs |
 |---|---|---|
 | faster-whisper | `model.bin`, `config.json` and `vocabulary.json` (or `.txt`): Whisper converted to CTranslate2 | like whisper-medium; the pinned Whisper tokenizer is added if the model has none, so it runs offline |
-| GGUF | `.gguf` files of a family transcribe.cpp runs: whisper, cohere_asr, parakeet, canary, moonshine, qwen3_asr, granite_speech, voxtral, sensevoice and a few more | like Cohere (`engine = "gguf"`); the family is read from the file's header before anything is downloaded |
-| Transformers | a Whisper checkpoint: `config.json` with `"model_type": "whisper"`, and `.safetensors` or `pytorch_model.bin` | converted to CTranslate2 (float16) after the download, then like faster-whisper |
+| GGUF | `.gguf` files of a family transcribe.cpp runs: whisper, cohere_asr, cohere_v2, parakeet, canary, moonshine, qwen3_asr, granite_speech, voxtral, sensevoice and a few more | like Cohere (`engine = "gguf"`); the family is read from the file's header before anything is downloaded |
+| Transformers | a Whisper checkpoint: `config.json` with `"model_type": "whisper"`, and `.safetensors` weights | converted to CTranslate2 (float16) after the download, then like faster-whisper |
 
 When a repository has several GGUF files, Sedjem picks Q4_K_M (else Q5_K_M, Q8_0 or the smallest),
 and the others can be chosen from a list. A GGUF family that doesn't take a language setting runs
 without one. Converting a Transformers checkpoint needs the `transformers` and `torch` packages. A
 source installation can have them (`pip install transformers torch`), but the desktop build
 doesn't, and Sedjem then says so; a faster-whisper version of the same model avoids the conversion.
+A checkpoint that has only `pytorch_model.bin` is refused, because that format can run code when it is
+loaded, and one added by an earlier version is no longer converted.
 Gated and private repositories, language models in GGUF, adapters (LoRA) and other model types are
 refused with the reason.
 
@@ -814,7 +886,11 @@ the speaker step with a stand-in model process).
 
 - The server listens on this computer only: the app doesn't start if `[server] host` names an address that other
   computers can reach, and says why. It answers only requests addressed to 127.0.0.1, and refuses changes that
-  don't carry the app's own header, so other websites open in the same browser can't use it.
+  don't carry the app's own header, so other websites open in the same browser can't use it. It also refuses every
+  request that the browser marks as another site's, so such a website can't play a recording either. A link to the
+  page itself still opens it.
+- The page runs only the app's own scripts and connects only to the app: its Content-Security-Policy tells the
+  browser so ([the threat model](17-threat-model.md#the-local-server-and-its-page)).
 - Every request for data needs a secret that only your own window has. The app makes a new one each time it starts,
   on a new port, and keeps it in `session.key` in the data folder, a file that only your account can read (on
   Windows, the data folder's own permissions keep it, as they keep `secrets.json` and the transcripts). So other
@@ -895,7 +971,7 @@ Local jobs run one at a time. Hosted jobs have their own queue and don't wait fo
 | `app/config.toml` | settings and model definitions |
 | `app/server.py` | web server and JSON API (Python standard library) |
 | `app/jobs.py` | job folders; the prepare (PyAV conversion), queue and run steps; cancel; re-run |
-| `app/video.py` | the job page's `video.mp4`: copied or converted to H.264 and AAC, or skipped with the reason |
+| `app/video.py` | the job page's `video.mp4`: copied or converted to H.264 and AAC, or to VP9 and Opus, or skipped with the reason |
 | `app/engines.py` | local runs (`app/worker.py` running `transcribe.py --progress-file`), and the ElevenLabs and Speechmatics clients |
 | `app/hosted_more.py` | the Gemini, Deepgram, AssemblyAI and Azure Speech clients, and cutting long recordings at pauses |
 | `app/downloads.py` | model downloads, resumable and checked against the pinned size and SHA-256 |
@@ -905,6 +981,7 @@ Local jobs run one at a time. Hosted jobs have their own queue and don't wait fo
 | `app/drive.py` | Google Drive links: a file's link read and the file itself downloaded with yt-dlp's Drive extractor; a folder's audio and video files listed from Drive's embedded folder view, read with `html.parser`, in natural name order |
 | `app/courses.py` | the courses folder: each lecture's Markdown and SRT files, and `course.md` |
 | `app/desktop.py`, `app/selftest.py` | the desktop window and the installation check ([desktop app](10-desktop.md)) |
+| `app/background.py`, `app/tray_windows.py`, `app/tray_linux.py`, `app/startup.py` | the desktop app in the tray: what closing the window does and which notifications show, the icon with its menu and notifications on Windows and on Linux, and the start-up entry ([the tray](10-desktop.md#the-tray)) |
 | `app/updates.py` | checking GitHub for a newer version, *Update now* and the restart ([updates](12-updates.md)) |
 | `app/usage.py` | the anonymous usage counts and their sending to Aptabase ([usage counts](13-usage-counts.md)) |
 | `app/transcript.py` | lines from words, and the exports |
@@ -923,28 +1000,32 @@ Run the tests with `.venv/bin/python -m unittest discover -s tests -v`.
 Every request needs the header `X-Sedjem-Token` with the secret in `session.key` in the data folder, and every change
 also needs the header `X-Sedjem: 1`. The app's port is in `port` in the data folder. The secret is new each time the
 app starts, and so is the port, unless `--port` or `[server] port` names one. `GET /api/ping` needs neither header: it
-says only whether Sedjem answers.
+says only whether Sedjem answers. A request that a browser marks as another website's (`Sec-Fetch-Site: cross-site` or
+`same-site`) or as asked ahead (`Sec-Purpose`) is refused; a script sends no such headers.
 
 | Call | What |
 |---|---|
 | `GET /api/prefs`, `PATCH /api/prefs` | the page's preferences (theme, the library's order, the video size, the YouTube form's choice to download or stream the video, the update notices), kept in `page.json` in the data folder; PATCH takes `{name: text, or null to forget it}` |
 | `GET /api/status` | models (ready, or what's missing), defaults, power profile, free space, and in `usage` the state of the usage counts ([usage counts](13-usage-counts.md)) |
 | `POST /api/settings` with `{"usage_counts": …}` | the usage counts on (`true`) or off (`false`) |
+| `POST /api/settings` with `{"start_at_sign_in": …}`, `{"notifications": …}` or `{"close_to_tray": …}` | the switches of *Settings → Desktop*, each `true` or `false`; start at sign-in writes or removes the start-up entry before the answer, and when that fails the answer is 500 with the reason and the setting stays as it was. `GET /api/status` gives in `background` whether a tray and the start-up entry exist now, or `null` in a browser and with `--server` |
+| `POST /api/show` with `{}` or `{"job": id}` | the desktop app shows its window, also one hidden in the tray, at that transcription when one of the library's ids is given (any other id is refused). The answer's `shown` says whether a window is in front now: `false` in a browser, with `--server`, and for a browser tab, which Sedjem can't see. A second start of Sedjem asks this of the copy that runs ([the tray](10-desktop.md#the-tray)) |
+| `POST /api/quit/question`, `POST /api/quit` | the question of the tray's *Quit*: `GET /api/jobs` says in `quit_question` that one waits, and in `served` how many jobs for other computers run or wait here; `{"ask": true}` goes to the first page that takes it, which asks and then quits |
 | `POST /api/settings` with `{"default_model": …}` | the model a new transcription starts with, as in *Settings → Models*: one of the `id`s that `GET /api/status` lists under `models`, or `null` for `[defaults] model`. `GET /api/status` gives the one in use as `defaults.model`, and a job that names no model gets it |
 | `POST /api/settings` with `{"speaker_model": …}` | the speaker model chosen in *Settings → Models*, one of the `id`s that `GET /api/status` lists under `speaker_models` with their downloads, the one chosen and the one used |
 | `POST /api/jobs?model=&speakers=&language=&prompt=&title=&name=&modified=&confirm_upload=` | the body is the file; `modified` is the file's modified time in milliseconds, kept as the recording's date when its tags have none |
 | `POST /api/jobs` with JSON `{"path": …, "model": …, …}` | a file on this computer, read in place |
 | `POST /api/jobs?…&course_title=&course_index=&course_count=&course=` | an uploaded file that is one of several added together as a course: its number among them, how many there are and the course's name; the first one's answer gives the course's `id` in `course`, which the others send as `course` |
-| `POST /api/local/inspect` with `{"path": …}`, `{"paths": […]}` or `{"names": […], "folders": …}` | a file's path: the file, as `POST /api/probe` gives it, with `"kind": "file"`; a folder's full path (`"kind": "folder"`): its name, its real `path`, its recordings in natural name order, each with its real path as `id`, `name`, `title`, `index` and `size`, and in `skipped` how many subfolders (`folders`), other files (`files`) and links to files outside it (`links`) were left out, with `"cut": true` when there were more than 300; paths picked together, or the names of files to upload (`"kind": "files"`), listed in the same way, with the course's suggested name as `title` |
-| `POST /api/local` with `{"path": …, "entries": […], "model": …, …}` or `{"paths": […], "title": …, …}` | one transcription for each recording of a folder (all of them without `entries`, which are their real paths), or for each of the paths, read in place and queued in the list's order with the folder, or the files, as their `course` (`id`, `title`, `count`, `index`, and `local`: `"folder"` with the folder's real `path`, or `"files"`); takes `run_on` and `confirm_send` as `POST /api/jobs` does |
+| `POST /api/local/inspect` with `{"path": …}`, `{"paths": […]}` or `{"names": […], "folders": …}` | a file's path: the file, as `POST /api/probe` gives it, with `"kind": "file"`; paths whose recordings are all directly in one folder, with no folder among the paths: that folder's listing (`"kind": "folder"`, as below), with `"picked"`, the ids of the entries picked, unless the folder can't be listed or a picked file is past its first 300, when they are paths picked together as below; a folder's full path (`"kind": "folder"`): its name, its real `path`, its recordings in natural name order, each with its real path as `id`, `name`, `title`, `index` and `size`, and in `skipped` how many subfolders (`folders`), other files (`files`) and links to files outside it (`links`) were left out, with `"cut": true` when there were more than 300; paths picked together, or the names of files to upload (`"kind": "files"`), listed in the same way, with the course's suggested name as `title` |
+| `POST /api/local` with `{"path": …, "entries": […], "model": …, …}` or `{"paths": […], "title": …, …}` | one transcription for each recording of a folder (all of them without `entries`, which are their real paths), or for each of the paths, read in place and queued in the list's order with the folder, or the files, as their `course` (`id`, `title`, `count`, `index`, and `local`: `"folder"` with the folder's real `path`, or `"files"`); paths without a `title` whose recordings are all directly in one folder are that folder's course, as `{"path", "entries"}` with those files; paths with a `title` are a course of files picked together with that name; takes `run_on` and `confirm_send` as `POST /api/jobs` does |
 | `"assistant": "<name>"` in `POST /api/jobs`, `POST /api/link/inspect`, `POST /api/link` and `POST /api/jobs/<id>/cancel` | a request from the MCP server for an assistant: held to the rules the user set in *Settings → Assistants*, and each job it starts has `"assistant": {"client": "<name>"}` ([starting transcriptions](11-assistants.md#starting-transcriptions)) |
 | `GET /api/jobs`, `GET /api/jobs/<id>` | the list, newest first, each with `changed` (when its latest version was saved, else when it finished or was added) and `recorded` (when the recording was made, else when it was added); one job with its lines (partial while it runs), its `details`, and the same as the labelled `detail_groups` the page shows |
 | `PATCH /api/jobs/<id>` | `title`, `speaker_names`, `lines`, or `merge: {from, into}`; with `base_version`, 409 and no change when that isn't the latest version |
-| `POST /api/jobs/<id>/cancel`, `POST /api/jobs/<id>/rerun`, `DELETE /api/jobs/<id>` | |
+| `POST /api/jobs/<id>/cancel`, `POST /api/jobs/<id>/rerun`, `DELETE /api/jobs/<id>` | `rerun` makes a new job on the same audio; when a job has no audio yet, as when its download or its reading failed, it starts that job again |
 | `POST /api/jobs/<id>/branch` with `{"version": …, "name": …}` | a branch: a new transcript of the recording that starts as that version |
 | `POST /api/jobs/<id>/main` with `{"main": true}` | the recording's main transcript (`false` unmarks it) |
 | `GET /api/jobs/<id>/audio`, `GET /api/jobs/<id>/export/{txt,srt,vtt,md,json}` | `?details=0` leaves the details out of an export |
-| `POST /api/export` with `{"ids": […], "format": …}` | many transcripts at once, in the order given: a zip with a file for each; with `"combined": true`, one file (`txt`, `md` or `json`); with `"as": "files"`, the files as JSON (`path` and `text`). Transcriptions without a transcript are left out |
+| `POST /api/export` with `{"ids": […], "format": …}` | many transcripts at once, in the order given: a zip with a file for each; with `"combined": true`, one file (`txt`, `md` or `json`); with `"as": "files"`, the files as JSON for *Into a folder*: `path`, `text`, and `other`, the name to use when `path` is taken in the folder (a folder course's lecture, which is flat and has its recording's name), else `null`. Each file's name has the model in brackets, except a folder course's lecture in `"as": "files"`, which has it only in `other`. Transcriptions without a transcript are left out |
 | `GET /api/jobs/<id>/video` | the job's `video.mp4`, when its `video` field (`{"width", "height"}`) is set; both media calls answer byte ranges |
 | `POST /api/link/inspect` with `{"url": …}` | a YouTube video or playlist: its videos in order, their lengths, and which have captions made by people; a Google Drive file: its name and length; or a Drive folder (`"kind": "folder"`): its name, its audio and video files in natural name order, each with its `name`, `title`, `index` and `type`, and in `skipped` how many subfolders (`folders`) and other files (`files`) were left out, with `"cut": true` when there were more than 300 (`"site"` says which site). `POST /api/youtube/inspect`, its name before Drive links, does the same |
 | `POST /api/link` with `{"url": …, "model": …, "entries": […], "captions": true, "stream": false, …}` | one transcription per video (all of them without `entries`), queued in playlist order, one for a Drive file, or one for each file of a Drive folder (all of them without `entries`), queued in the folder's order with the folder as their `course` (`id`, `title`, `url`, `count`, `index`); with `"stream": true`, each YouTube video downloads only the sound, and its job has `"stream": true` so that its page plays the video from YouTube. A Drive job has `drive_id`, and ignores `captions` and `stream`. `POST /api/youtube` does the same |

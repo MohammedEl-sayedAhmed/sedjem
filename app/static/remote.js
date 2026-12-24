@@ -266,7 +266,7 @@ function bindRemoteForm() {
   $$(".model-card[data-rm-model]").forEach((card) => {
     const pick = () => { if (f.model !== card.dataset.rmModel) { f.model = card.dataset.rmModel; renderNew(); } };
     card.onclick = pick;
-    card.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick());
+    card.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
   });
   const cs = $("#confirmSend");
   if (cs) cs.onchange = () => { f.confirm = cs.checked; renderNew(); };
@@ -313,7 +313,8 @@ function bindRemoteJob() {
     try {
       const r = await api.post(`/api/jobs/${S.job.id}/rerun`, { model: S.job.model, run_on: b.dataset.rmRerun });
       await refreshJobs();
-      location.hash = `#/job/${r.id}`;
+      if (r.id === S.job?.id) await loadJob(r.id);  // the same job, read again before it goes there
+      else location.hash = `#/job/${r.id}`;
     } catch (e) { toast(e.message, "error"); }
   }));
 }

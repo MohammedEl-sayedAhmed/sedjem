@@ -201,7 +201,7 @@ class History(UiTestCase):
         self.page.click("#history [data-menu='verExport0']")
         self.page.click("#verExport0 a[data-fmt='txt']")
         saved = self.page.wait_for_function("() => window.__saved").json_value()
-        self.assertEqual(saved["name"], "Exports-v0.txt")
+        self.assertEqual(saved["name"], "Exports v0 (Cohere Transcribe Arabic).txt")
         self.assertIn(LINES[1]["text"], saved["text"], "version 0 as the model wrote it")
         self.assertNotIn("محتاج وقت", saved["text"])
 
@@ -220,7 +220,7 @@ class History(UiTestCase):
         self.page.click("[data-menu='exportMenu']")
         self.page.click("#exportMenu a[data-fmt='txt']")
         saved = self.page.wait_for_function("() => window.__saved").json_value()
-        self.assertEqual(saved["name"], "Exports.txt")
+        self.assertEqual(saved["name"], "Exports (Cohere Transcribe Arabic).txt")
         self.assertIn("the project ده محتاج وقت", saved["text"])
 
 

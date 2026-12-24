@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app import engines  # noqa: E402
-from app.config import Config  # noqa: E402
+from app.config import Config, _read_json  # noqa: E402
 from app.server import make_server  # noqa: E402
 from media import make_clip  # noqa: E402
 
@@ -122,7 +122,7 @@ def launch(playwright, args=()):
 
 class UiTestCase(unittest.TestCase):
     """One Sedjem server and one browser per test class; a fresh page per test. A test fails if the page
-    logs a JavaScript error. Subclasses list demo jobs as `jobs = ({"jid": ..., ...}, ...)`, and may give
+    logs a JavaScript error, or if any page of the browser goes against its Content-Security-Policy. Subclasses list demo jobs as `jobs = ({"jid": ..., ...}, ...)`, and may give
     `config`, TOML for the data folder's config.toml (a stand-in key for the usage counts, say)."""
     jobs = ()
     config = ""
@@ -159,6 +159,18 @@ class UiTestCase(unittest.TestCase):
         except BaseException:
             cls.stop()
             raise
+        cls.policy_errors = []  # of every page a test opens, those of a context of its own included
+        cls.browser.on("context", lambda context: context.on("console", cls.policy_error))
+
+    @classmethod
+    def policy_error(cls, message):
+        if "Content Security Policy" in message.text:  # (Chromium's words for all of them)
+            cls.policy_errors.append(message.text)
+
+    def no_policy_errors(self):
+        found = self.policy_errors[:]
+        self.policy_errors.clear()
+        self.assertEqual(found, [], "a page went against its Content-Security-Policy (app/server.py, PAGE_POLICY)")
 
     @classmethod
     def stop(cls):
@@ -174,6 +186,7 @@ class UiTestCase(unittest.TestCase):
         cls.stop()
 
     def setUp(self):
+        self.addCleanup(self.no_policy_errors)
         # each test starts without the page's preferences, which the server keeps in the data folder (app/server.py)
         (self.app.cfg.storage / "page.json").unlink(missing_ok=True)
         self.context = self.browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
@@ -201,7 +214,7 @@ class UiTestCase(unittest.TestCase):
 
     def failed(self):
         """Whether this test has failed so far: an assertion or an error in it, or an error its page logged."""
-        if self.errors or self.outcome is None:
+        if self.errors or self.policy_errors or self.outcome is None:
             return True
         return any(getattr(t, "test_case", t) is self for t, _ in self.outcome.failures + self.outcome.errors)
 
@@ -226,11 +239,10 @@ class UiTestCase(unittest.TestCase):
         self.page.wait_for_function("() => typeof S !== 'undefined' && S.status", timeout=30_000)
 
     def prefs(self):
-        """The page's preferences as the server keeps them, in the data folder (app/server.py)."""
-        try:
-            return json.loads((self.app.cfg.storage / "page.json").read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            return {}
+        """The page's preferences as the server keeps them, in the data folder (app/server.py). Read as the server
+        reads them (app/config.py, _read_json): on Windows a read while the server replaces the file fails, so it
+        is tried again (#157)."""
+        return _read_json(self.app.cfg.storage / "page.json")
 
     def set_prefs(self, **changes):
         """Change the page's preferences as the page would (/api/prefs); names with _ for -, None to forget one."""

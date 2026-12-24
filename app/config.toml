@@ -91,8 +91,10 @@ path = "models/diarization/3dspeaker_speech_campplus_sv_zh_en_16k-common_advance
 [[local.speaker_models.files]]
 url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
 path = "models/diarization/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
-size = 28281164
-sha256 = "aa3cfc16963a10586a9393f5035d6d6b57e98d358b347f80c2a30bf4f00ceba2"
+# The file of 19 November 2026 (k2-fsa/sherpa-onnx#4237): the earlier one, 28281164 bytes, gave voiceprints that
+# depended on the length of the audio under onnxruntime 1.28 and older, which sherpa-onnx 2.0 bundles (#149).
+size = 28281165
+sha256 = "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"
 
 [[local.speaker_models]]
 id = "nemotron-3-diarization"
@@ -157,7 +159,7 @@ unpack = { "nvidia/cuda_nvrtc/lib/libnvrtc.so.12" = 106244480, "nvidia/cuda_nvrt
 
 # Deno, the JavaScript runtime yt-dlp uses to answer YouTube's challenge for YouTube links (app/youtube.py),
 # taken from the deno package on PyPI for this system and processor. The new transcription page offers the
-# download when no Deno, Node.js or QuickJS is found on the computer.
+# download when no Deno or Node.js is found on the computer.
 [[local.deno_files]]
 platform = "win32"
 arch = "x86_64"
@@ -255,9 +257,9 @@ engine = "cohere"
 cohere_model = "models/cohere-transcribe-arabic-07-2026-gguf/cohere-transcribe-arabic-07-2026-Q4_K_M.gguf"
 title = "Cohere Transcribe Arabic"
 maker = "Cohere"               # Cohere Labs; the GGUF build is handy-computer's
-tagline = "Arabic-heavy meetings, fastest"
+tagline = "Arabic-heavy meetings, fastest built-in"
 facts = ["13.4% WER on the public Egyptian set", "43.8% different from ElevenLabs on real meetings",
-         "Fewest errors on Arabic words", "English kept: 77% / 46%"]
+         "Fewest Arabic-word errors of the built-in models", "English kept: 77% / 46%"]
 rtf = 0.3
 rtf_gpu = 0.15
 prompt = false

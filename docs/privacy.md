@@ -70,9 +70,10 @@ here.
 - Aptabase ([privacy policy](https://aptabase.com/legal/privacy)), for anonymous usage counts, at `eu.aptabase.com`
   (a copy built with a key from Aptabase's US region uses `us.aptabase.com`). A few times a month Sedjem sends
   anonymous counts, so that the project knows how many installs use it and what they use: the version, the system
-  and the computer in broad terms, some settings, which models are downloaded, and how many transcriptions, exports
-  and other actions there were, with which models. It never sends recordings, transcripts, titles, speaker names,
-  file names, paths, links or keys, and no identifier.
+  and the computer in broad terms, some settings (among them whether Sedjem starts when you sign in and whether it
+  shows notifications), which models are downloaded, and how many transcriptions, exports and other actions there
+  were, with which models. It never sends recordings, transcripts, titles, speaker names, file names, paths, links
+  or keys, and no identifier, and nothing of a notification: not its text, nor that one was shown.
   By its terms, Aptabase uses the IP address only in memory, to find the country and region and to make a
   pseudonymous hash that changes every day, and doesn't store it. [Usage counts](13-usage-counts.md) lists every
   event and value, and how the public totals are made from them.
@@ -107,11 +108,12 @@ Once they are off, nothing is counted, and the counts not sent yet are deleted.
 
 ## The website
 
-Sedjem's website, [mohammedel-sayedahmed.github.io/sedjem](https://mohammedel-sayedahmed.github.io/sedjem/), counts
-its visits anonymously, so that the project knows how people find it and what they download. GitHub Pages serves it,
-and sees each visit as any web host does, under GitHub's
+Sedjem's website, [sedjem.app](https://sedjem.app/), counts its visits anonymously, so that the project knows how
+people find it and what they download. GitHub Pages serves it, and sees each visit as any web host does, under
+GitHub's
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). The
-pages load nothing from other sites; the counts are the one thing they send elsewhere.
+name sedjem.app is looked up at Cloudflare, the domain's DNS service; the pages do not pass through it. The pages load
+nothing from other sites; the counts are the one thing they send elsewhere.
 
 What is counted:
 
@@ -141,8 +143,9 @@ button is kept there). It never sends the full address of the page that linked t
 anything that would tie one visit to another.
 
 Nothing is counted when the browser has Do Not Track or Global Privacy Control turned on, or when a blocker stops
-requests to Aptabase. A copy of the pages anywhere but the published address, a local preview or a page opened from
-the disk sends nothing either.
+requests to Aptabase. A browser that automation drives (one whose `navigator.webdriver` is true, as Playwright,
+Selenium and Puppeteer set it) isn't counted either. A copy of the pages anywhere but the published address, a local
+preview or a page opened from the disk sends nothing either.
 
 Their totals are published as the app's are ([usage counts](13-usage-counts.md#public-totals)): once a month, and
 while a month runs, the month so far about once a week, each newer copy replacing the last. The month so far holds
@@ -157,8 +160,8 @@ of them have a value the finished month names, such as a country or a graphics c
 value they all share, such as their country, and to a value that goes with it, as CUDA goes with an NVIDIA card. So it
 can show much of one install's values, as the totals of one month with three installs can, since the hardware counts
 are not folded. A country, a system, a site that linked to the website or a tag is named only when at least three
-visitors came with it that month. One part has no such rule: the visits, which the website draws as a world map and a
-calendar. A visit is
+visitors came with it that month. One part has no such rule: the visits, which the website draws as a world map, a
+list of countries, a list of months and a calendar. A visit is
 one session of page views and download clicks, and the totals hold only how many visits there were, how many came from
 each country and how many on each day. The countries of the visits are not folded, so a country with one or two visits
 shows on the map. Nothing is kept for a single visit: no hour, system or device of one, no region, no language, no tag
@@ -169,8 +172,9 @@ The website shows these numbers in its section "Sedjem in numbers": the newest f
 headline numbers of the month so far, then the breakdowns of the newest finished month: those of the desktop app's
 totals (countries, regions, the computers' system, graphics card and memory, how Sedjem was installed, its version, the
 model, language and length of recordings) and of the website's (the visitors' countries, their devices and systems, the
-sites and tags of links they came from). The visits, by country on the map and by day in the calendar, are those of
-the month so far, or of the newest finished month when there is no month so far or it has no visits. Every breakdown
+sites and tags of links they came from). The visits are those of all time: the totals of every month, added up by
+country on the map and by month in a list, with the days of the newest period in the calendar. One line adds up the
+website's page views, visitors and download clicks of every month. Every breakdown
 but the visits folds a value
 into "other" when it has fewer than three of what it counts: installs for the app's, transcriptions for the runs,
 visitors for the website's countries, systems, sites and tags, and page views for the devices, which the totals count

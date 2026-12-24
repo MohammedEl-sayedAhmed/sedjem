@@ -104,10 +104,10 @@ def main():
                   "speech_s": round(float((active > 0).sum()) * FRAME_S, 1),
                   "overlap_s": round(float((active >= 2).sum()) * FRAME_S, 1)}
         for mode, n in (("given", item["n_speakers"]), ("estimated", None)):
-            for model, tl, took in (("TitaNet-small", speakers.timeline(*prints, n), titanet_s),
+            for model, tl, took in (("TitaNet-small", speakers.timeline(*prints, n), titanet_s),  # type: ignore[call-arg]  # prints is four values
                                     ("Nemotron-3-Diarization", speakers.activity_timeline(probs, n), meta["seconds"])):
                 labels = [tl.speaker_over(s, e) for s, e, *_ in words]  # as transcribe.py does
-                found = len(set(tl.labels.tolist()))
+                found = len(set(tl.labels.tolist()))  # type: ignore[assignment]  # another found than above
                 r = score(turns, words, labels, overlapped)
                 rows.append({**common, "model": model, "mode": mode, "found_speakers": found,
                              "seconds": round(took, 1), **r})

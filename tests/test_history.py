@@ -264,6 +264,13 @@ class HistoryInStore(unittest.TestCase):
         self.assertEqual(history.version(self.store, jid, 0)["version"]["kind"], "model output")
         self.assertEqual(history.version(self.store, jid, 1)["lines"][1]["text"], "Yes, go on")
 
+    def test_old_hosted_job_whose_reply_has_a_time_that_is_not_a_number(self):
+        jid, _ = make_job(self.store, kind="hosted", start=False,
+                          edited=changed(engines.elevenlabs_lines(HOSTED_REPLY), 1, "Yes, go on"))
+        reply = {**HOSTED_REPLY, "words": [{**HOSTED_REPLY["words"][0], "start": float("nan")}]}
+        (self.store.dir(jid) / "hosted.json").write_text(json.dumps(reply), encoding="utf-8")
+        self.assertIsNone(history.model_output(self.store, jid, self.store.get(jid)), "as if it wasn't kept")
+
     def test_old_job_never_edited(self):
         jid, lines = make_job(self.store, start=False, names={"2": "Ali"})
         v0, v1 = history.version(self.store, jid, 0), history.version(self.store, jid, 1)
@@ -395,10 +402,11 @@ class HistoryApi(unittest.TestCase):
         job = self.app.store.get(jid)
         status, txt, headers = self.call("GET", f"{base}/export/txt?version=1&details=0")
         self.assertEqual(txt.decode(), T.to_txt({**job, "title": "Weekly sync", "speaker_names": {}}, fixed))
-        self.assertIn("Weekly-sync-v1.txt", headers["Content-Disposition"])
+        self.assertIn("Weekly%20sync%20v1%20%28whisper-medium%20code-switching%29.txt", headers["Content-Disposition"],
+                      "the version after the title, then the model")
         status, txt, headers = self.call("GET", f"{base}/export/txt?version=0&details=0")
         self.assertEqual(txt.decode(), T.to_txt(job, lines), "version 0: the model's output")
-        self.assertIn("Weekly-sync-v0.txt", headers["Content-Disposition"])
+        self.assertIn("Weekly%20sync%20v0%20%28whisper-medium%20code-switching%29.txt", headers["Content-Disposition"])
         self.assertEqual(self.call("GET", f"{base}/export/txt?details=0")[1].decode(), T.to_txt(job, lines),
                          "the current version")
         # the details that come with an export say whether that version was corrected by hand

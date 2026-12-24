@@ -2,11 +2,16 @@
 which the app reads for updates. The version and channel come from SEDJEM_VERSION and SEDJEM_CHANNEL or from
 app/__init__.py, the commit and its date from git; a wrong version or a channel that contradicts the version
 stops the build. The stamp is bundled, removed from the source tree afterwards, and never committed.
+Also what the build leaves out, and that a package only the tests need stops it, and so does a library that Linux
+can't load.
 PyInstaller is not run: its entry point is replaced.
 Run: .venv/bin/python -m unittest discover -s tests -v
 """
 import importlib.util
 import json
+import re
+import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -96,17 +101,90 @@ class Bundle(unittest.TestCase):
 
             pyinstaller = types.ModuleType("PyInstaller")
             pyinstaller.__main__ = types.SimpleNamespace(run=run)
+            notices = types.ModuleType("notices")  # desktop/notices.py, with its own tests in test_notices.py
+            notices.write = mock.Mock(return_value=(root / "THIRD-PARTY-NOTICES", 3))
+            notices.bundled = mock.Mock(return_value={"numpy", "pyinstaller"})
             with mock.patch.object(build, "ROOT", root), mock.patch.object(build, "STAMP", stamp_file), \
                     mock.patch.object(build, "git", fake_git), mock.patch.object(sys, "argv", ["build.py"]), \
-                    mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__}), \
+                    mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__,
+                                                  "notices": notices}), \
                     mock.patch.dict(build.os.environ, {"SEDJEM_VERSION": "0.2.1-preview.20261021", "SEDJEM_CHANNEL": "preview"}), \
-                    mock.patch("builtins.print"):
+                    mock.patch.object(build, "put_back") as put_back, mock.patch("builtins.print"):
                 build.main()
-            self.assertFalse(stamp_file.exists(), "a source checkout never keeps a stamp")
+                self.assertFalse(stamp_file.exists(), "a source checkout never keeps a stamp")
+                self.assertEqual(put_back.mock_calls, [mock.call(root / "dist" / "Sedjem" / "_internal")]
+                                 if sys.platform.startswith("linux") else [], "only strip changes a library")
+                notices.write.assert_called_once_with(root / "build" / "Sedjem", root / "dist" / "Sedjem" / "_internal", root)
+                # the same build, from an environment that has the test tools
+                shutil.rmtree(root / "dist")
+                notices.bundled.return_value = {"numpy", "pyinstaller", "mcp", "pydantic-core"}
+                with self.assertRaises(SystemExit) as stop:
+                    build.main()
+                self.assertIn("only the tests need: mcp, pydantic-core. Build in", str(stop.exception.code))
+                notices.bundled.assert_called_with(root / "build" / "Sedjem")
+                # and one with a library that strip broke
+                shutil.rmtree(root / "dist")
+                notices.bundled.return_value = {"numpy", "pyinstaller"}
+                with mock.patch.object(build, "misaligned", return_value=["_internal/libggml.so"]) as check, \
+                        self.assertRaises(SystemExit) as stop:
+                    build.main()
+                self.assertIn("can't load these files after strip: _internal/libggml.so", str(stop.exception.code))
+                check.assert_called_once_with(root / "dist" / "Sedjem")
         opts = seen["opts"]
         self.assertIn(f"{stamp_file}{build.os.pathsep}app", [opts[i + 1] for i, o in enumerate(opts) if o == "--add-data"])
+        # mypy, which a developer's environment may have, and NumPy imports; and Python's modules for a prompt and dbm files
+        for module in ("mypy", "readline", "_gdbm", "_dbm"):
+            self.assertIn(("--exclude-module", module), list(zip(opts, opts[1:])))
+        self.assertEqual("--strip" in opts, sys.platform.startswith("linux"), "the debug symbols go on Linux alone")
         self.assertEqual(seen["stamp"]["version"], "0.2.1-preview.20261021")
         self.assertEqual(set(seen["stamp"]), {"version", "commit", "date", "channel", "built"})
+
+    def test_the_packages_that_only_the_tests_need(self):
+        found = build.tests_only()
+        self.assertLessEqual({"mcp", "pydantic", "pydantic-core", "starlette", "uvicorn", "opentelemetry-api", "jsonschema",
+                              "playwright", "coverage", "ruff", "mypy", "pywin32"}, found)
+        self.assertFalse(found & {"pyyaml", "anyio", "numpy", "pyinstaller", "pywebview"}, "the app or its build needs them")
+        self.assertEqual(found, {re.sub(r"[-_.]+", "-", name).lower() for name in found}, "spelled as notices.bundled() does")
+
+    def test_the_library_that_stays_as_its_package_has_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            site, internal = Path(d) / "site", Path(d) / "internal"
+            ours, other = (Path("ctranslate2.libs", name) for name in ("libctranslate2-1a2b.so.4", "libgomp-3c4d.so.1"))
+            for root, data in ((site, b"as it came"), (internal, b"stripped")):
+                (root / "ctranslate2.libs").mkdir(parents=True)
+                (root / ours).write_bytes(data)
+                (root / other).write_bytes(data)
+            package = types.SimpleNamespace(locate_file=lambda path: site / path)
+            with mock.patch.object(build.importlib.metadata, "distribution", return_value=package):
+                build.put_back(internal)
+                self.assertEqual([(internal / path).read_bytes() for path in (ours, other)], [b"as it came", b"stripped"])
+                for gone in (internal / ours, site / ours):  # another name in the build, then in a new version
+                    gone.unlink()
+                    with self.assertRaises(SystemExit) as stop:
+                        build.put_back(internal)
+                    self.assertIn("libctranslate2-* isn't both in", str(stop.exception.code))
+
+    def test_the_libraries_that_linux_cannot_load(self):
+        def elf(*segments):
+            """An ELF file's header and its table of segments, each (kind, offset, address, align)."""
+            head = b"\x7fELF\x02\x01" + bytes(26) + struct.pack("<QQIHHHHHH", 64, 0, 0, 64, 56 if segments else 0,
+                                                               len(segments), 0, 0, 0)
+            return head + b"".join(struct.pack("<IIQQQQQQ", kind, 0, offset, address, address, 0, 0, align)
+                                   for kind, offset, address, align in segments)
+
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            (folder / "libs").mkdir()
+            for name, data in {"good.so": elf((1, 0, 0, 0x1000), (1, 0x2100, 0x5100, 0x1000)),
+                               "libs/bad.so": elf((1, 0, 0, 0x1000), (1, 0x2108, 0x5100, 0x1000)),
+                               "libs/not-loaded.so": elf((1, 0, 0, 0x1000), (4, 0x2108, 0x5100, 0x1000)),  # a note
+                               # the loader goes by pages, whatever alignment the segment names: 1 or 16 is no way
+                               # around it, and one that fits a page but not its own larger alignment loads
+                               "libs/bad-1.so": elf((1, 0x2108, 0x5100, 1)), "libs/bad-16.so": elf((1, 0x2110, 0x5100, 16)),
+                               "libs/fits-a-page.so": elf((1, 0x2100, 0x5100, 0x4000)),
+                               "libs/object.o": elf(), "text.so": b"not a library", "empty.so": b""}.items():
+                (folder / name).write_bytes(data)
+            self.assertEqual(build.misaligned(folder), ["libs/bad-1.so", "libs/bad-16.so", "libs/bad.so"])
 
     def test_a_build_without_its_stamp_fails(self):
         with tempfile.TemporaryDirectory() as d:
@@ -116,7 +194,8 @@ class Bundle(unittest.TestCase):
             pyinstaller.__main__ = types.SimpleNamespace(run=lambda opts: None)  # builds nothing
             with mock.patch.object(build, "ROOT", root), mock.patch.object(build, "STAMP", root / "app" / "_build.json"), \
                     mock.patch.object(build, "git", fake_git), mock.patch.object(sys, "argv", ["build.py"]), \
-                    mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__}), \
+                    mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__,
+                                                  "notices": types.ModuleType("notices")}), \
                     mock.patch.dict(build.os.environ, {"SEDJEM_VERSION": "0.3.0", "SEDJEM_CHANNEL": ""}):
                 with self.assertRaises(SystemExit) as stop:
                     build.main()

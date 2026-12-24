@@ -14,9 +14,10 @@ English), they are saved as captions.vtt and the job uses them as its transcript
 
 YouTube hides the addresses of its streams behind a JavaScript challenge. yt-dlp solves it with the
 yt-dlp-ejs scripts in a JavaScript runtime: the Deno that Settings can download (pinned like the models),
-else Deno, Node.js or QuickJS found on this computer. Without one, yt-dlp falls back to what YouTube serves
+else Deno or Node.js found on this computer. Without one, yt-dlp falls back to what YouTube serves
 without the challenge, which works for many videos for now but may miss formats; the app says so.
 """
+import contextlib
 import heapq
 import html
 import re
@@ -176,10 +177,11 @@ def deno_path(cfg):
 
 
 def js_runtimes(cfg):
-    """yt-dlp's js_runtimes: every runtime it can use safely (Bun runs code without a sandbox, so it is left
-    out); yt-dlp picks the best one it finds."""
+    """yt-dlp's js_runtimes: the runtimes that limit what YouTube's script can do (Node.js less than Deno:
+    docs/17-threat-model.md). Bun and QuickJS set no limits, so they are left out, and yt-dlp uses no runtime that
+    isn't named here; it picks the best one it finds."""
     deno = deno_path(cfg)
-    return {"deno": {"path": str(deno)} if deno else {}, "node": {}, "quickjs": {}}
+    return {"deno": {"path": str(deno)} if deno else {}, "node": {}}
 
 
 _runtime = {}
@@ -200,11 +202,10 @@ def runtime(cfg):
 
 def _find_runtime(deno):
     try:
-        from yt_dlp.utils._jsruntime import DenoJsRuntime, NodeJsRuntime, QuickJsRuntime
+        from yt_dlp.utils._jsruntime import DenoJsRuntime, NodeJsRuntime
     except ImportError:
         return None
-    for name, cls, path in (("Deno", DenoJsRuntime, deno), ("Node.js", NodeJsRuntime, None),
-                            ("QuickJS", QuickJsRuntime, None)):
+    for name, cls, path in (("Deno", DenoJsRuntime, deno), ("Node.js", NodeJsRuntime, None)):
         try:
             info = cls(path=str(path) if path else None).info
         except Exception:  # noqa: BLE001 — a runtime that can't be started counts as missing
@@ -400,13 +401,14 @@ def pick_formats(formats):
     return best(video, vkey), best(audio, akey), best(both, vkey), best(sound, akey)
 
 
-def download(cfg, job, folder, on_progress, cancelled):
+def download(cfg, job, folder, on_progress, cancelled, joining=contextlib.nullcontext):
     """Download a job's video into its folder. Returns the fields the job records: "video" ({"width",
     "height"} of video.mp4, or None when only the sound could be had), "captions" ({"lang", "name"} when
     captions.vtt is to be the transcript), "source_name" and "download_note" (why there is no video).
     A job with "stream" takes only the sound (source.<ext>, the best AAC stream, else the best in any codec),
     with no note, since that was chosen; if YouTube offers no sound on its own, the video is downloaded as
-    usual. on_progress(done, total) counts bytes; cancelled() is checked while it runs."""
+    usual. on_progress(done, total) counts bytes; cancelled() is checked while it runs. joining: a context
+    manager for the time the video and the sound are joined (app/jobs.py, Runner.reading)."""
     folder = Path(folder)
     with _ydl(cfg) as ydl:
         info = _extract(ydl, job["source_url"])
@@ -459,13 +461,14 @@ def download(cfg, job, folder, on_progress, cancelled):
             files[role] = name
             base[0] += name.stat().st_size
         title = re.sub(r'[\\/:*?"<>|]+', " ", job.get("title") or info.get("title") or "video").strip() or "video"
-        out = {"video": None, "captions": None, "download_note": note, "source_name": f"{title}.mp4"}
+        out: dict = {"video": None, "captions": None, "download_note": note, "source_name": f"{title}.mp4"}
         if "sound" in files:
             out["source_name"] = f"{title}.{files['sound'].suffix.lstrip('.')}"
         else:
             parts = [files["both"]] if "both" in files else [files["video"], files["audio"]]
             try:
-                width, height = remux(parts, folder / "video.mp4", cancelled)
+                with joining():
+                    width, height = remux(parts, folder / "video.mp4", cancelled)
             except Cancelled:
                 raise
             except Exception as e:  # noqa: BLE001

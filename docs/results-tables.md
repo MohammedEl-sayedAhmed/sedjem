@@ -10,7 +10,9 @@ WER with a 95% bootstrap confidence interval over clips. Speed = processing time
 | Cohere Transcribe Arabic (Q4) | Arabic forced, GPU | 13.4% (9%–18%) | 8.2% | 5.1% | 24% | 77% | 0.15 |
 | whisper-medium code-switching fine-tune | Arabic forced + hint *(whole clip)* | 18.4% (15%–22%) | 6.3% | 17.8% | 7% | 94% | 1.14 |
 | whisper-medium code-switching fine-tune | Arabic forced | 18.5% (15%–22%) | 7.1% | 17.8% | 11% | 90% | 1.08 |
+| Cohere Transcribe 2 2B (Q4) | Arabic forced | 19.1% (14%–24%) | 14.1% | 3.0% | 41% | 61% | 0.32 |
 | Whisper large-v3 | Arabic forced + hint | 20.8% (16%–25%) | 8.3% | 17.8% | 17% | 88% | 2.15 |
+| Cohere Transcribe 2 Nano (Q8) | Arabic forced | 34.6% (30%–39%) | 26.6% | 5.6% | 77% | 27% | 0.09 |
 | Whisper large-v3 | Arabic forced *(whole clip)* | 39.7% (34%–45%) | 29.0% | 15.2% | 76% | 25% | 1.52 |
 
 ## Perle through 8 kHz

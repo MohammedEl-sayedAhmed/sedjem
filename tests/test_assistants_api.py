@@ -244,6 +244,10 @@ class AssistantsApi(unittest.TestCase):
                     {"mcp_folders": [str(self.home / "x\0y")]}, {"mcp_folders": [str(self.home / ("x" * 1001))]},
                     {"mcp_folders": [str(self.home / f"f{i}") for i in range(51)]}):
             self.assertEqual(self.call("POST", "/api/settings", bad)[0], 400, bad)
+        status, body = self.call("POST", "/api/settings", {"mcp_folders": ["recordings"]})
+        self.assertEqual(status, 400)
+        self.assertTrue(body["error"].startswith("give the folder's full path, such as "), body)
+        self.assertTrue(body["error"].endswith(", not recordings"), "the Settings page shows this text as it is")
         self.assertEqual(self.cfg.settings()["mcp_folders"], [str(folder), str(self.home / "gone")], "unchanged")
 
     def test_an_assistants_requests_are_held_to_the_rules_by_the_app_itself(self):

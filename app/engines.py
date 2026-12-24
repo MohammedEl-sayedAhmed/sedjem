@@ -4,6 +4,7 @@ Every runner takes on_progress(dict) and cancelled() callbacks and returns
 {"lines": [...], "meta": {...}} with lines as {start, end, speaker ("1", "2", ... or None), text}.
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -45,7 +46,7 @@ def gpu_info(cfg, timeout=90):
     """What transcribe.py finds on this computer ({"devices": [...], "cuda_devices", "cuda_libs"}), from a
     short run of the model process, so the heavy GPU libraries never load into the app itself."""
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONPATH": str(ROOT)}
-    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0  # type: ignore[attr-defined]  # Windows only
     try:
         r = subprocess.run(worker_command(cfg) + ["--gpu-info", "--cuda-libs", str(cfg.cuda_dir())], cwd=ROOT, env=env,
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
@@ -97,7 +98,7 @@ def partial_lines(job_dir):
 def spawn(cmd, log, env):
     """Start a model run in its own process group, without a console window on Windows."""
     if os.name == "nt":
-        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW  # type: ignore[attr-defined]  # Windows only
         return subprocess.Popen(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env=env, creationflags=flags)
     return subprocess.Popen(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
 
@@ -213,7 +214,7 @@ def check(r, service):
     """Raise EngineError with a readable message for an error response."""
     if r.status_code < 400:
         return
-    detail = ""
+    detail: object = ""
     if "json" in r.headers.get("Content-Type", ""):
         try:
             body = r.json()
@@ -244,6 +245,18 @@ def upload_progress(on_progress, service):
 def split_terms(text):
     """A vocabulary hint as separate terms: comma-separated or one per line."""
     return [t.strip() for t in re.split(r"[,\n،]", text or "") if t.strip()]
+
+
+def finite(value):
+    """A time in a service's reply as a float. float() and Python's JSON reader also take "nan" and "inf", which the
+    app would write as NaN and Infinity: that isn't JSON, and the browser couldn't open the job's page (#127)."""
+    try:
+        t = float(value)
+    except OverflowError:  # an integer too large for a float
+        t = math.inf
+    if not math.isfinite(t):
+        raise EngineError(f"the service sent a transcript with a time that isn't a finite number ({t})")
+    return t
 
 
 def elevenlabs(cfg, model, job_dir, job, on_progress, cancelled):
@@ -290,8 +303,8 @@ def elevenlabs_lines(data):
         text = (w.get("text") or "").strip()
         if not text:
             continue
-        start = float(w["start"]) if w.get("start") is not None else t
-        end = float(w["end"]) if w.get("end") is not None else start
+        start = finite(w["start"]) if w.get("start") is not None else t
+        end = finite(w["end"]) if w.get("end") is not None else start
         t = end
         tokens.append({"start": start, "end": end, "text": text, "speaker": names.get(w.get("speaker_id")),
                        "glue": all(not c.isalnum() for c in text)})  # a lone punctuation mark
@@ -375,7 +388,7 @@ def speechmatics_lines(data):
         if attach == "next":  # e.g. an opening quote: joins the following word
             prefix += text
             continue
-        tokens.append({"start": float(x.get("start_time", 0)), "end": float(x.get("end_time", 0)),
+        tokens.append({"start": finite(x.get("start_time", 0)), "end": finite(x.get("end_time", 0)),
                        "text": prefix + text, "speaker": names.get(who(x)), "glue": attach in ("previous", "both")})
         prefix = ""
     return lines_from_words(tokens)

@@ -579,11 +579,10 @@ function updRestartDialog() {
   let dlg = $("#updRestart");
   if (dlg) return dlg;
   const installer = updAvailable(UPD.data)?.action === "installer";
-  const again = UPD.data?.running?.kind === "source" ? "start it again with <code>./app.sh</code> in the project folder" : "open Sedjem again";
   document.body.insertAdjacentHTML("beforeend", `<dialog id="updRestart" class="upd-restart" aria-labelledby="updRestartTitle" aria-describedby="updRestartText">
     <img src="/static/icon.svg" alt="" width="52" height="52">
     <h2 id="updRestartTitle">Sedjem is restarting…</h2>
-    <p id="updRestartText">${installer ? "The installer is updating it. " : ""}It opens again in a new window when it's ready, and this one can be closed. If no new window opens, ${again}.</p></dialog>`);
+    <p id="updRestartText">${installer ? "The installer is updating it. " : ""}It opens again in a new window when it's ready, and this one can be closed. If no new window opens, ${startAgain()}.</p></dialog>`);
   dlg = $("#updRestart");
   // it stays: this page has no access to the new copy (the browser may still close it on a second Escape: it opens again)
   dlg.addEventListener("cancel", (e) => e.preventDefault());

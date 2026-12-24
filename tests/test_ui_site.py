@@ -5,8 +5,9 @@ or without scripts. The theme on the page's attribute wins over the system's, th
 page before it is drawn, the theme button switches to the other theme, its icon the one on show, the pictures of the
 app follow the pick and only the ones on show are fetched, and without scripts the page follows the system, the
 phone's menu still opens and the download is Windows'. The pictures of the app are never drawn smaller than their
-own size, from a 320 px phone to a desktop; the speakers' names are in their colours, which read on the card in both
-themes; the commands fade at the edge where more of them is to the side, and the subtitles are left out on a phone.
+own size, from a 320 px phone to a desktop, and fill their column up to 1.3 times it, centred beyond; the speakers'
+names are in their colours, which read on the card in both themes; the commands fade at the edge where more of them
+is to the side, and the subtitles are left out on a phone.
 The grid of numbers, built from tests/site_support.py's made-up stats and totals and again without any, fits every
 width from a phone's to a desktop's on both pages, its dates never touching and never smaller, and is whole without
 scripts; with them, a chart tells its points on hover and from the keyboard. The downloads are the made-up latest
@@ -15,8 +16,9 @@ no browser.
 
 The anonymous counts are checked on a second build that counts on 127.0.0.1, with a stand-in key: one page_view for
 each page opened, with the right values, as the one request off this computer; a download for each download link;
-nothing with Do Not Track or Global Privacy Control, nothing from the ordinary build on this computer, and no cookie
-or storage. Nothing reaches Aptabase or any other site: every request off this computer is answered in the browser
+nothing with Do Not Track or Global Privacy Control, nothing from a browser that automation drives, nothing from the
+ordinary build on this computer, and no cookie or storage. Playwright's browser is one that automation drives
+(navigator.webdriver is true), so every page is opened as an ordinary browser's unless a test asks otherwise. Nothing reaches Aptabase or any other site: every request off this computer is answered in the browser
 (route), and Aptabase's names resolve to nowhere in this browser in case one ever got past.
 
 The browser comes from tests/ui_support.py: the tests skip without Playwright or a browser, unless
@@ -69,6 +71,8 @@ PRIVACY = {"Do Not Track": 'Object.defineProperty(navigator, "doNotTrack", {get:
            "window.doNotTrack": 'window.doNotTrack = "1";',
            "Global Privacy Control": 'Object.defineProperty(navigator, "globalPrivacyControl", {get: () => true});'}
 OS_NAMES = ("Windows", "macOS", "Linux", "Android", "iOS", "other")
+# navigator.webdriver as the page reads it: true in a browser that automation drives, as Playwright's is
+WEBDRIVER = 'Object.defineProperty(Navigator.prototype, "webdriver", {{get: () => {}, configurable: true}});'
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -129,16 +133,18 @@ class SiteInBrowserTest(unittest.TestCase):
         cls.stop()
 
     def open(self, path, width, motion="reduce", system="light", stored=None, scripts=True, platform=None, base=None,
-             scripts_before=(), locale=None, referer=None):
+             scripts_before=(), locale=None, referer=None, automated=False):
         """A page at a width, with every request and error it causes recorded: the system's theme as given, the
         reader's pick of theme stored before the page loads, and the computer's system as the page asks for it;
-        base is the counting build's address to open that one, and scripts_before run before the page's own. Every
+        base is the counting build's address to open that one, and scripts_before run before the page's own. The
+        browser is an ordinary one (navigator.webdriver false), or one that automation drives when automated. Every
         request off this computer is answered here: a count gets what Aptabase answers and is kept in page.sent,
         and anything else (a download link's page) an empty page."""
         base = base or self.base
         context = self.browser.new_context(viewport={"width": width, "height": 800}, reduced_motion=motion,
                                            color_scheme=system, java_script_enabled=scripts, locale=locale)
         self.addCleanup(context.close)
+        context.add_init_script(WEBDRIVER.format("true" if automated else "false"))
         if stored:
             context.add_init_script(f"localStorage.setItem({KEY!r}, {stored!r});")
         if platform:
@@ -468,6 +474,39 @@ class SiteInBrowserTest(unittest.TestCase):
                             self.assertGreaterEqual(h, pixels[1] / density[form] - 0.01, name)
                         self.assert_no_sideways_scroll(page, width)
 
+    def test_the_pictures_fill_their_column_up_to_1_3_times_their_size(self):
+        """Each picture of the app on show fills its column, its frame's edges on the column's, while that needs no more
+        than 1.3 times its own size; in a wider column it is 1.3 times its size, centred. Never more, on both pages,
+        from a 320 px phone to a desktop. The column is measured as the figure's width with its own width taken off."""
+        boxes = """() => Array.from(document.querySelectorAll('figure.shot')).map(f => {
+            const img = Array.from(f.querySelectorAll('img')).find(i => i.getClientRects().length);
+            const own = parseFloat(getComputedStyle(f).getPropertyValue(innerWidth < 750 ? '--shot-w-narrow' : '--shot-w'));
+            const frame = f.querySelector('.frame').getBoundingClientRect(), css = f.style.cssText;
+            f.style.setProperty('width', 'auto', 'important');
+            f.style.setProperty('margin-inline', '0', 'important');
+            const column = f.getBoundingClientRect();
+            f.style.cssText = css;
+            return [img.currentSrc.split('/').pop(), own, img.getBoundingClientRect().width,
+                    frame.left - column.left, column.right - frame.right, column.width];
+        })"""
+        for path in PAGES:
+            for width in (320, 390, 420, 699, 749, 750, 999, 1000, 1180, 1279, 1280, 1440, 1920):
+                with self.subTest(path, width=width):
+                    page = self.open(path, width)
+                    for img in page.locator(".frame img").all():
+                        if img.is_visible():
+                            img.scroll_into_view_if_needed()
+                    shown = page.evaluate(boxes)
+                    self.assertEqual(len(shown), 5)
+                    for name, own, drawn, start, end, column in shown:
+                        self.assertLessEqual(drawn, own * 1.3 + 0.5, name)
+                        self.assertAlmostEqual(start, end, delta=0.5, msg=name)
+                        if column - 8 <= own * 1.3:  # the column needs no more than 1.3 times: filled
+                            self.assertAlmostEqual(start, 0, delta=0.5, msg=name)
+                        else:  # a wider column: 1.3 times, centred
+                            self.assertAlmostEqual(drawn, own * 1.3, delta=0.5, msg=name)
+                    self.assert_no_sideways_scroll(page, width)
+
     def test_the_speakers_names_read_in_both_themes(self):
         """The hero's names are drawn in their speakers' colours, bold, with nothing before them, and each colour is
         4.5:1 or more on the transcript's card, in light and in dark, on both pages."""
@@ -601,9 +640,6 @@ class SiteInBrowserTest(unittest.TestCase):
     def test_the_404_page_counts_too(self):
         """The page for a missing address sends its page_view as the others do, as page 404."""
         page = self.open("/", 1024, base=self.counting_base, stored="dark")
-        # the 404 page finds the site's files under /sedjem/, as GitHub Pages serves them; here they are at the top
-        page.route(self.counting_base + "/sedjem/**",
-                   lambda route: route.continue_(url=route.request.url.replace("/sedjem/", "/", 1)))
         page.goto(self.counting_base + "/404.html", wait_until="load")
         view, missing = self.counts(page, 2)
         self.assertEqual(missing["props"], {"page": "404", "device": "tablet", "theme": "dark", "referrer": "none",
@@ -652,6 +688,24 @@ class SiteInBrowserTest(unittest.TestCase):
                          scripts_before=['Object.defineProperty(navigator, "doNotTrack", {get: () => "0"});'])
         self.counts(page, 1)
 
+    def test_a_browser_that_automation_drives_sends_nothing(self):
+        """A browser whose navigator.webdriver is true, as Playwright, Selenium and Puppeteer set it, sends neither a
+        page view nor a download, on either page, and nothing at all leaves the page; the same page in an ordinary
+        browser sends both."""
+        for path in PAGES:
+            with self.subTest(path):
+                page = self.open(path, 1440, base=self.counting_base, scripts_before=[HOLD], automated=True)
+                self.assertIs(page.evaluate("navigator.webdriver"), True)
+                page.locator('[data-download="windows"]').click()
+                page.locator(".actions [data-download]").click()
+                self.counts(page, 0)
+                self.assertEqual(page.outside, [])
+                self.assertEqual(page.errors, [])
+        page = self.open("/", 1440, base=self.counting_base, scripts_before=[HOLD])
+        self.assertIs(page.evaluate("navigator.webdriver"), False)
+        page.locator('[data-download="windows"]').click()
+        self.assertEqual([e["eventName"] for e in self.counts(page, 2)], ["page_view", "download"])
+
     def test_the_ordinary_build_sends_nothing_here(self):
         """The site as published counts only on its own host, so opened on this computer it sends nothing, page view
         or download."""
@@ -693,7 +747,7 @@ class SiteInBrowserTest(unittest.TestCase):
             });
             const tops = Array.from(sec.querySelectorAll('.card')).map(c => [c.id, Math.round(c.getBoundingClientRect().top), Math.round(c.getBoundingClientRect().width)]);
             return {out, figures: sec.querySelectorAll('.card data').length, soon: sec.querySelectorAll('.soon').length, tops}; }"""
-        for base, figures, soon in ((self.base, 13, 0), (self.plain_base, 0, 1)):
+        for base, figures, soon in ((self.base, 16, 0), (self.plain_base, 0, 1)):
             for path in PAGES:
                 for width in (320, 390, 768, 1024, 1280, 1440):
                     for scripts in (True, False) if width in (390, 1440) else (True,):
@@ -723,6 +777,55 @@ class SiteInBrowserTest(unittest.TestCase):
                                 else:
                                     self.assertEqual(len(rows), 6)
                             self.assertEqual(page.errors, [])
+
+    def test_the_list_of_countries_under_the_map_has_three_columns_from_1000_px(self):
+        """Under the map the list of countries is one column on a phone, two from 700 px and three from 1000 px, on
+        both pages, and no row reaches past the card."""
+        columns = """() => { const list = document.querySelector('#numbers-counts .crowd-map .quiet');
+            const box = list.getBoundingClientRect(), rows = [...list.children].map(li => li.getBoundingClientRect());
+            return {set: getComputedStyle(list).columnCount, rows: rows.length,
+                    starts: new Set(rows.map(r => Math.round(r.left))).size,
+                    inside: rows.every(r => r.left >= box.left - 0.5 && r.right <= box.right + 0.5)}; }"""
+        for path in PAGES:
+            for width, want in ((390, 1), (699, 1), (700, 2), (999, 2), (1000, 3), (1280, 3), (1440, 3)):
+                with self.subTest(path, width=width):
+                    page = self.open(path, width)
+                    page.locator("#numbers-counts").scroll_into_view_if_needed()
+                    page.evaluate("document.fonts.ready.then(() => true)")
+                    at = page.evaluate(columns)
+                    self.assertGreaterEqual(at["rows"], 3)
+                    self.assertEqual((at["starts"], at["inside"]), (want, True), at)
+                    self.assertEqual(page.errors, [])
+
+    def test_the_websites_numbers_of_all_time_take_their_places(self):
+        """In the counts' card the website's line of all time runs across the card under the periods, over a hairline.
+        In the block of visits the map with its list runs across the card too, and under it "Visits each month" and
+        "Visits each day" stand side by side from 700 px, the months on the start side (the right on the Arabic page),
+        and one under the other on a phone."""
+        places = """() => { const card = document.querySelector('#numbers-counts');
+            const box = s => { const b = card.querySelector(s).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+            return {periods: box('.periods'), period: box('.period'), all: box('.all-time'), group: box('.group-visits'),
+                    map: box('.crowd-map'), months: box('.crowd-months'), days: box('.chart-box'),
+                    line: getComputedStyle(card.querySelector('.all-time')).borderTopWidth}; }"""
+        for path in PAGES:
+            for width in (390, 768, 1280):
+                with self.subTest(path, width=width):
+                    page = self.open(path, width)
+                    page.locator("#numbers-counts").scroll_into_view_if_needed()
+                    page.evaluate("document.fonts.ready.then(() => true)")
+                    at = page.evaluate(places)
+                    self.assertEqual((at["all"][0], at["all"][2], at["line"]), (at["periods"][0], at["periods"][2], "1px"))
+                    self.assertGreaterEqual(at["all"][1], at["period"][3], "under the periods")
+                    self.assertEqual((at["map"][0], at["map"][2]), (at["group"][0], at["group"][2]), "the map across the card")
+                    self.assertGreaterEqual(at["months"][1], at["map"][3])
+                    if width >= 700:
+                        self.assertEqual(at["months"][1], at["days"][1], "side by side")
+                        first, second = (at["days"], at["months"]) if path == "/ar/" else (at["months"], at["days"])
+                        self.assertLessEqual(first[2], second[0], "the months on the start side")
+                    else:
+                        self.assertGreaterEqual(at["days"][1], at["months"][3], "one under the other")
+                        self.assertEqual((at["months"][0], at["months"][2]), (at["group"][0], at["group"][2]))
+                    self.assertEqual(page.errors, [])
 
     def test_the_benchmarks_fit_and_their_bars_start_at_zero(self):
         """The benchmarks from 320 to 1440 px on both pages, light and dark: nothing reaches past its card or the column
@@ -782,6 +885,41 @@ class SiteInBrowserTest(unittest.TestCase):
                         for row in rows.values():
                             self.assertEqual(len({card["beside"] for card in row}), 1)
                         self.assertEqual(page.errors, [])
+
+    def test_a_share_under_1_per_cent_reads_left_to_right(self):
+        """A share under 1% reads "<1%" on screen on both pages, as drawn: its characters from left to right are "<",
+        "1" and "%", in the lists, the bar's legend and the tooltip of a list's row. On the Arabic page, without a
+        direction of its own, it was drawn as "1%>" (issue #193)."""
+        order = """(el) => { const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+              const at = node.data.indexOf("<");
+              if (at < 0) continue;
+              const range = document.createRange(), seen = [];
+              for (let i = at; i < at + 3; i++) {
+                range.setStart(node, i); range.setEnd(node, i + 1);
+                const b = range.getBoundingClientRect();
+                seen.push([b.left + b.width / 2, node.data[i]]);
+              }
+              return seen.sort((a, b) => a[0] - b[0]).map((x) => x[1]).join("");
+            }
+            return null; }"""
+        for path in PAGES:
+            with self.subTest(path):
+                page = self.open(path, 1440)
+                shares = page.locator("section[aria-labelledby='numbers'] :is(.quiet-share, .glyph-share, .legend .share)",
+                                      has_text="<1%")
+                self.assertGreaterEqual(shares.count(), 2, "the made-up memory over 32 GB and the previews")
+                for i in range(shares.count()):
+                    share = shares.nth(i)
+                    share.scroll_into_view_if_needed()
+                    self.assertEqual(share.evaluate(order), "<1%", share.evaluate("e => e.closest('[data-tip-a], li').outerHTML"))
+                row = page.locator(".quiet-row", has=page.locator(".quiet-share", has_text="<1%")).first
+                row.scroll_into_view_if_needed()
+                row.hover()
+                tip = page.locator(".tipbox span")
+                self.assertIn("<1%", tip.text_content())
+                self.assertEqual(tip.evaluate(order), "<1%", tip.text_content())
+                self.assertEqual(page.errors, [])
 
     def test_a_chart_tells_its_points_on_hover_and_from_the_keyboard(self):
         """With scripts, a pointer over a small line shows the nearest day's value and date, the same as its table's

@@ -52,6 +52,7 @@ import requests
 
 from . import __version__
 from .config import FROZEN, ROOT, _read_json, replace_file
+from .startup import FLAG as HIDDEN
 
 REPO = "MohammedEl-sayedAhmed/sedjem"  # [updates] repo and api in app/config.toml; the tests point api at a stand-in
 API = "https://api.github.com"
@@ -213,7 +214,7 @@ def run_git(root, *args, timeout=60):
         return subprocess.run([exe, "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
                               env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-                              creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                              creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)  # type: ignore[attr-defined]  # Windows only
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -445,7 +446,7 @@ def parse_sums(text):
 def spawn(cmd, **kw):
     """Start a program that keeps running after this process quits: the restarted app, or the installer."""
     if os.name == "nt":
-        kw.setdefault("creationflags", subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+        kw.setdefault("creationflags", subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)  # type: ignore[attr-defined]  # Windows only
     else:
         kw.setdefault("start_new_session", True)
     return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, close_fds=True, **kw)
@@ -453,8 +454,9 @@ def spawn(cmd, **kw):
 
 def restart_command():
     """The command line that started this process, to start it again: the same interpreter and options, and
-    -m app or -m app.desktop with the arguments it was given."""
-    return [sys.executable, *sys.orig_argv[1:]]
+    -m app or -m app.desktop with the arguments it was given, but --hidden (a start at sign-in, app/startup.py):
+    after an update the window opens, so the user sees that Sedjem is back."""
+    return [sys.executable, *(a for a in sys.orig_argv[1:] if a != HIDDEN)]
 
 
 def port_free(port):
@@ -486,7 +488,7 @@ def run_installer(cmd, cwd):
     """Install requirement files with uv or pip (the tests replace this)."""
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                           timeout=1800, stdin=subprocess.DEVNULL,
-                          creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                          creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)  # type: ignore[attr-defined]  # Windows only
 
 
 def requirement_names(text):

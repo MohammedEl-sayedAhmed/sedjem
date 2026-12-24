@@ -3,15 +3,17 @@
    that linked here only its host name, and of a shared link's tag (?src= or utm_source=) only a name on the list.
    With them go the browser's language, its system in one word and the version the page offers. No cookie and no
    storage: the session number is drawn when the page is opened and kept nowhere, so nothing links two visits.
-   Nothing is sent when the browser asks for Do Not Track or Global Privacy Control, or anywhere but the published
-   site, so a local preview, a copy elsewhere or a page opened from the disk sends nothing. build.py puts the key,
-   the address, the site's host, the version and the page on this script's element, and leaves the script out
-   without a key. It is deferred, so it never holds the page up; it never throws, waits or tries again, and a count
-   that fails is lost. */
+   Nothing is sent when the browser asks for Do Not Track or Global Privacy Control, when automation drives it
+   (navigator.webdriver, as Playwright, Selenium and Puppeteer set it), or anywhere but the published site, so a
+   local preview, a copy elsewhere or a page opened from the disk sends nothing. build.py puts the key, the address,
+   the site's host, the version and the page on this script's element, and leaves the script out without a key. It
+   is deferred, so it never holds the page up; it never throws, waits or tries again, and a count that fails is
+   lost. */
 (function () {
   "use strict";
   var script = document.currentScript, nav = window.navigator || {};
   if (nav.doNotTrack === "1" || window.doNotTrack === "1" || nav.globalPrivacyControl === true) return;
+  if (nav.webdriver === true) return;  // a browser that automation drives: a test or a crawler, not a visit
   if (!script || !window.fetch || location.hostname !== script.getAttribute("data-host")) return;
   var key = script.getAttribute("data-key"), endpoint = script.getAttribute("data-endpoint");
   var page = script.getAttribute("data-page");

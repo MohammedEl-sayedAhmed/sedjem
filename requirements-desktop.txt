@@ -4,4 +4,7 @@
 #   made with --system-site-packages) or Qt (pip install "pywebview[qt]"); without them the app opens
 #   in Chrome/Edge app mode or a browser tab instead.
 pywebview==6.2.1
+# Linux: the tray icon and the notifications speak D-Bus through jeepney, which is pure Python (app/tray_linux.py).
+# Without it the app runs as before, with no tray. Windows uses pythonnet, which is there already.
+jeepney==0.9.0 ; sys_platform == "linux"
 pyinstaller==6.22.3

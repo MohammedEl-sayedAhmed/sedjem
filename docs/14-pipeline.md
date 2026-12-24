@@ -30,6 +30,9 @@ after it passes:
   ([Locks](#locks));
 - ruff on the Python, with the rules in [`ruff.toml`](../ruff.toml): syntax errors and the pyflakes rules, such
   as undefined names and unused imports;
+- mypy on the Python except the tests, with the settings in [`mypy.ini`](../mypy.ini), which aren't strict: wrong
+  arguments, attributes that don't exist and values of the wrong type
+  ([AgDR-0030](agdr/AgDR-0030-mypy-not-strict-without-the-apps-packages.md));
 - `node --check` on every JavaScript file;
 - shellcheck on the shell scripts;
 - actionlint on the workflows, which also runs shellcheck on their bash steps;
@@ -45,6 +48,15 @@ the nightly preview and the Release workflow look for a passed run of the commit
 downloads in a cache between runs. The Desktop build doesn't: it publishes, and a cache written by an earlier run
 could be restored into a release (CodeQL calls this cache poisoning), so each build downloads its packages afresh.
 The browser tests drive the runner's own Chrome, so there is no Playwright browser to download or cache.
+
+The tests of the Linux tray (`tests/test_tray_linux.py`) start a `dbus-daemon` of their own for each test, with no
+display, and speak to stand-ins for the tray and the notification service on it. They need the runner's
+`dbus-daemon` and jeepney, which is in the lock for Linux only. Without either they skip, unless
+`SEDJEM_DBUS_REQUIRED=1` is set, which makes them fail; the Tests workflow and the Desktop build set it on Linux and
+not on Windows, where neither exists. The tests of the Windows icon (`tests/test_tray_windows.py`) run where
+pythonnet loads, so on the Windows runner, with the lock's pythonnet. The Desktop build's installer test also
+covers `Sedjem.exe --quit` and the start-up entry after the uninstaller
+([the desktop app](10-desktop.md#releases-and-nightly-previews)).
 
 ## Before main
 
@@ -76,8 +88,9 @@ each job wrote there:
   opens the trace, and so does [trace.playwright.dev](https://trace.playwright.dev), which reads the file in the
   browser without uploading it. The trace has every step of the test with the page before and after it, its
   console and its network requests.
-- The Desktop build prints the self-tests' reports at the end of each build job, and keeps the Windows installer
-  for 7 days, also when a later check of it failed, so that it can be tried by hand.
+- The Desktop build prints the self-tests' reports, the sizes and the list of the projects in the build at the end
+  of each build job, and keeps the Windows installer for 7 days, also when a later check of it failed, so that it
+  can be tried by hand.
 - Repository stats fails on purpose when it can't read the clones, views and referrers, after it has recorded the
   downloads, stars and forks. GitHub keeps the traffic for 14 days only, so set the `STATS_TOKEN` secret again
   within that time: a fine-grained token for this repository with "Administration: Read-only" permission.
@@ -92,6 +105,7 @@ The same checks run locally:
 ```sh
 python .github/scripts/locks.py check                 # the locks
 ruff check .                                          # pip install -r requirements-dev.txt
+mypy                                                  # the same findings on every system
 .venv/bin/python .github/scripts/run_tests.py --coverage
 .venv/bin/python -m unittest tests.test_public_text -v
 ```
@@ -158,7 +172,7 @@ microsoft/winget-pkgs if it is still open; once it is merged, the next version's
   soundfile, ONNX Runtime) come in a pull request of their own, any kind of release: the tests use stand-ins for the
   models, so a passing run says nothing about the transcripts, and that pull request is merged only after the
   models have run on real recordings with the new versions. It
-  leaves a range such as `av>=11,<19` alone while new releases fit it, and never proposes PyAV 19, which
+  leaves a range such as `av>=18.1.1,<19` alone while new releases fit it, and never proposes PyAV 19, which
   faster-whisper 1.2.1 can't use. Its pull requests change the requirement files, not the locks, so their quick
   checks fail until the locks are made again on their branch ([Locks](#locks)).
 - pip-audit looks up every package of every lock, those that only Windows installs too, in the Python Packaging
@@ -244,10 +258,18 @@ locks, with `pip install --require-hashes`, which refuses any file whose hash is
 
 | Lock | Made from | Installed by |
 |---|---|---|
-| `ci.txt` | `requirements.txt`, `requirements-desktop.txt` and `requirements-dev.txt` | the test jobs, and the Desktop build, which bundles what it installs |
-| `source.txt` | `requirements.txt` and `requirements-desktop.txt`, at `ci.txt`'s versions | the setup from source on Windows (`windows-source`), with pip and with uv |
+| `ci.txt` | `requirements.txt`, `requirements-desktop.txt` and `requirements-dev.txt` | the test jobs, and the Desktop build for its tests |
+| `source.txt` | `requirements.txt` and `requirements-desktop.txt`, at `ci.txt`'s versions | the Desktop build for the app, which bundles what it installs, and the setup from source on Windows (`windows-source`), with pip and with uv |
 | `setuptools.txt` | setuptools, at `ci.txt`'s version | the jobs that install `ci.txt` or `source.txt`, first |
-| `tools.txt` | ruff at `requirements-dev.txt`'s version, uv and pip-audit at those in `tools.in` | the quick checks, the Security workflow, and `windows-source` for uv |
+| `tools.txt` | ruff and mypy at `requirements-dev.txt`'s versions, uv and pip-audit at those in `tools.in` | the quick checks, the Security workflow, and `windows-source` for uv |
+
+The Desktop build uses three of them, and has two environments, each with `setuptools.txt` first. It runs the tests in
+the one with `ci.txt`, and then builds the app in the one with `source.txt`, so that the test tools' packages can't
+get into the app ([AgDR-0032](agdr/AgDR-0032-the-app-built-in-an-environment-of-its-own.md)). Both have the same
+versions, so the app is built from what was tested. `desktop/build.py` stops when a package that is in `ci.txt` alone
+is in the build.
+One step makes both environments. Its first lines must stay as they are, since the CodeQL ratchet knows a finding by
+them.
 
 pywebview needs proxy-tools, which comes only as source code, so installing it builds it. For an isolated build pip
 would fetch the newest setuptools without checking a hash, so setuptools comes first, from its lock, and pip builds
@@ -264,6 +286,10 @@ python .github/scripts/locks.py                                     # the locks,
 python .github/scripts/locks.py --upgrade-package urllib3           # one package to its newest version allowed
 python .github/scripts/locks.py --upgrade                           # every package
 ```
+
+A new version of a package that `desktop/licences/bundled.toml` has a version for also fails `tests/test_notices.py`,
+until its libraries and licences have been looked at again
+([how](10-desktop.md#a-new-version-of-a-package)).
 
 The last line of each lock's header holds the SHA-256 of what it was made from and of the lock itself. The quick
 checks compare it (`python .github/scripts/locks.py check`), so a requirement changed without its locks, or a lock
@@ -313,6 +339,8 @@ These were decided for now, and can change:
 - Pull requests: required for agents and larger changes; the maintainer may push small fixes to main.
 - The linter: ruff with the error rules only, the existing code fixed in one go. More rules can follow the same
   way, one set at a time.
+- The type checker: mypy, not strict. It doesn't report a value that may be None, and doesn't check the calls into
+  other packages. Either can be switched on later.
 - Approval: the maintainer approves each stable release in the `release` environment. The review is by one
   person, who may also approve their own run; a second reviewer would need a second maintainer.
 - Signing: none for now, as above.

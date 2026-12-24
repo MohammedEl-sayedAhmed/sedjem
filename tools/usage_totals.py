@@ -117,6 +117,7 @@ VALUES = {"kind": ("installer", "linux-build", "source", "other"), "ui": ("deskt
           "language": ("ar", "en", "auto", "other"),
           "speaker_model": ("titanet_small", "titanet_large", "campp", "nemotron", "other"),
           "device": ("auto", "cpu"), "mcp_write": ("on", "off"),
+          "start_at_sign_in": ("on", "off"), "notifications": ("on", "off"),
           "cpu": ("intel", "amd", "arm", "other"), "gpu": ("none", "intel", "amd", "nvidia", "other"),
           "gpu_vram": ("none", "under 4", "4-8", "8-16", "over 16"), "cuda": ("yes", "no"), "vulkan": ("yes", "no"),
           "ram": ("under 8", "8-16", "16-32", "over 32"), "cores": ("under 4", "4-8", "8-16", "over 16"),
@@ -125,7 +126,8 @@ VALUES = {"kind": ("installer", "linux-build", "source", "other"), "ui": ("deskt
           "library": ("0", "1-9", "10-49", "50-199", "200+"), "courses": ("0", "1-4", "5-19", "20+")}
 MODELS = ("cohere", "whisper_medium", "whisper_large", "other_local", "titanet_large", "campp", "nemotron")
 FLAGS = (*(f"has_{m}" for m in MODELS), *(f"key_{s}" for s in SERVICES))
-SETTINGS = ("channel", "update_check", "language", "speaker_model", "device", "mcp_write")
+SETTINGS = ("channel", "update_check", "language", "speaker_model", "device", "mcp_write", "start_at_sign_in",
+            "notifications")
 HARDWARE = ("kind", "ui", "cpu", "gpu", "gpu_vram", "cuda", "vulkan", "ram", "cores", "power", "disk_free")
 # The most a week can hold: the times in minutes (a week of the local and the hosted queue both busy), the days of
 # use, and any other count
@@ -263,8 +265,8 @@ def fold_visitors(rows, key, least=LEAST, most=None):
     for r in rows:
         views[key(r)] += 1
         visitors.setdefault(key(r), set()).add(r["visitor"])
-    shown = [k for k in sorted(views, key=lambda k: (-views[k], k)) if len(visitors[k]) >= least and k != "other"]
-    shown = {k: views[k] for k in shown[:most]}
+    listed = [k for k in sorted(views, key=lambda k: (-views[k], k)) if len(visitors[k]) >= least and k != "other"]
+    shown = {k: views[k] for k in listed[:most]}
     rest = sum(views.values()) - sum(shown.values())
     return {**shown, **({"other": rest} if rest else {})}
 
@@ -632,7 +634,7 @@ def main(argv=None):
             why = (f"{plural(more, unit)} came after it, fewer than {LEAST}" if more >= 0 else
                    f"the exports have fewer {unit}s than it ({copy + more} against {copy}): check that they are complete")
             print(f"{month_name(month)}, the {part}: headline numbers only. Git history holds a copy of the month to "
-                  f"{int(through[8:])} {MONTHS[int(through[5:7]) - 1]} with every breakdown, and {why}.")
+                  f"{int(through[8:])} {MONTHS[int(through[5:7]) - 1]} with every breakdown, and {why}.")  # type: ignore[index]  # a date
     print(f"Wrote {OUT.as_posix()}" + (", README.md and docs/13-usage-counts.md" if t and not args.so_far else "") + ". Keep the exports in aptabase/ (git ignores it); they never go into the repository.")
 
 

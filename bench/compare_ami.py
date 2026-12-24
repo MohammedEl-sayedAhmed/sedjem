@@ -211,7 +211,7 @@ def main():
             heard = probs > 0.5
             talk = heard.sum(0)
             keep = [int(s) for s in np.argsort(-talk, kind="stable") if talk[s]][:count]
-            systems = {name: (speakers.timeline(*prints[name], count), took[name]) for name in voiceprints}
+            systems = {name: (speakers.timeline(*prints[name], count), took[name]) for name in voiceprints}  # type: ignore[call-arg]  # prints is four values
             systems["Nemotron, as the app"] = (speakers.activity_timeline(probs, count), took["Nemotron"])
             systems["Nemotron, overlap included"] = (heard[:, keep] if keep else heard[:, :0], took["Nemotron"])
             for system, (out, secs) in systems.items():
