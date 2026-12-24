@@ -28,6 +28,11 @@ LECTURE = lambda n: {"course": {**COURSE, "index": n}, "youtube_id": f"vidpython
 CLIENTS = ["Claude Desktop", "Claude Code", "Cursor", "VS Code"]
 
 
+def clipboard(page):
+    """The text in the clipboard. Windows' own gives \\r\\n for every line end."""
+    return page.evaluate("() => navigator.clipboard.readText()").replace("\r\n", "\n")
+
+
 class Assistants(UiTestCase):
     jobs = ({"jid": MEETING, "title": "Sprint planning", "created": "2026-10-19T10:00:00+03:00"},
             {"jid": INTRO, "title": "Introduction", **LECTURE(1)},
@@ -301,7 +306,7 @@ class Assistants(UiTestCase):
         self.open_tab()
         self.page.click("#settings [data-ai-copy='1']")
         self.page.wait_for_selector(".toast >> text=Copied for Claude Code")
-        self.assertEqual(self.page.evaluate("() => navigator.clipboard.readText()"), assistants.snippets(self.cfg)[1]["text"])
+        self.assertEqual(clipboard(self.page), assistants.snippets(self.cfg)[1]["text"])
 
     def test_copy_without_the_clipboard(self):
         # the clipboard refused (some browsers, the desktop window): a hidden text box and the copy command instead
@@ -512,7 +517,7 @@ class OverHttp(UiTestCase):
                                      ("[data-ai-http-copy='2']", "Copied for VS Code", texts[2])):
             self.page.click(selector)
             self.toast(said)
-            self.assertEqual(self.page.evaluate("() => navigator.clipboard.readText()"), text)
+            self.assertEqual(clipboard(self.page), text)
             self.assertFalse(self.in_page(token), "copied, and still hidden")
 
     def test_copy_after_a_slow_answer(self):
