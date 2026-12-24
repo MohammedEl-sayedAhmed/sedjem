@@ -23,7 +23,7 @@ MAX_FPS = 30
 ENCODERS = ("libx264", "libopenh264", "h264_mf", "h264_videotoolbox", "libvpx-vp9")
 OPTIONS = {"libx264": {"preset": "veryfast", "crf": "24", "profile": "high"},
            "libvpx-vp9": {"deadline": "realtime", "cpu-used": "6", "crf": "33", "row-mt": "1", "tile-columns": "2"}}
-BIT_RATE = {"libx264": None, "libvpx-vp9": 2_500_000}  # None: the quality alone counts; for VP9 it is the most to use
+BIT_RATE = {"libx264": None, "libvpx-vp9": 2_500_000}  # None: the quality alone counts; VP9 keeps to about this
 # The sound: AAC, but Opus beside VP9, since a Linux system without H.264 often has no AAC decoder either.
 # (encoder, sample format, samples at a time, its sample rate, None for the recording's own)
 AAC, OPUS = ("aac", "fltp", 1024, None), ("libopus", "flt", 960, 48000)
@@ -267,6 +267,10 @@ def _write(source, tmp, p, enc, on_progress, cancelled):
                     if last_t is not None and frame.time - last_t < gap:  # more than 30 frames a second: drop some
                         continue
                     last_t = frame.time
+                    # A frame that was a key frame in the recording becomes one here too, and in Motion JPEG all
+                    # of them were: many times the size. x264 still does that, so that its files stay as they were.
+                    if enc != "libx264":
+                        frame.pict_type = 0  # none: the encoder chooses
                     for small in scaler(frame):
                         out.mux(dst.encode(small))
             t = packet.pts * packet.time_base if packet.pts is not None and packet.time_base else None

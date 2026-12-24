@@ -49,6 +49,11 @@ def frames(path):
         return sum(1 for p in c.demux(video=0) if p.size)
 
 
+def key_frames(path):
+    with av.open(str(path)) as c:
+        return sum(1 for p in c.demux(video=0) if p.size and p.is_keyframe)
+
+
 def faststart(path):
     data = Path(path).read_bytes()
     return 0 <= data.find(b"moov") < data.find(b"mdat")
@@ -69,6 +74,24 @@ class MakeVideo(unittest.TestCase):
 
     def test_an_encoder_is_found(self):
         self.assertIn(video.encoder(), video.ENCODERS, "PyAV's FFmpeg should have libvpx-vp9 at least")
+
+    @unittest.skipUnless("libx264" in av.codecs_available, "this FFmpeg has no x264")
+    def test_x264_comes_first_where_there_is_one(self):
+        with mock.patch.object(video, "_found", []):
+            self.assertEqual(video.encoder(), "libx264")
+
+    def check_key_frames(self, name):
+        """In Motion JPEG every picture is a key frame. In the video made from it they must not all be."""
+        src = make_clip(self.tmp / f"{name}.avi", 320, 180, vcodec="mjpeg", acodec="libmp3lame", rate=44100,
+                        pix_fmt="yuvj420p")
+        self.assertEqual((key_frames(src), frames(src)), (20, 20))
+        with mock.patch.object(video, "_found", [name]):
+            _, dst = self.make(src)
+        self.assertEqual(frames(dst), 20)
+        self.assertLessEqual(key_frames(dst), 2, "the encoder places the key frames, one every 2 seconds or so")
+
+    def test_vp9_places_its_own_key_frames(self):
+        self.check_key_frames("libvpx-vp9")
 
     def test_without_an_h264_encoder_it_is_vp9_and_opus_in_mp4(self):
         webm = make_clip(self.tmp / "vp9.webm", 320, 180, vcodec="libvpx-vp9", acodec="libopus")
@@ -100,6 +123,7 @@ class MakeVideo(unittest.TestCase):
             self.assertEqual(sum(1 for _ in c.decode(video=0)), 20, "every picture can be read back")
         self.assertTrue(faststart(dst))
         self.assertAlmostEqual(seconds, 2.0, delta=0.15)
+        self.check_key_frames("h264_mf")
 
     def test_audio_only_has_no_video(self):
         wav = self.tmp / "call.wav"
