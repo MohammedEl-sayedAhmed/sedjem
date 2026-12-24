@@ -6,13 +6,19 @@
 #   version    the version all of this was checked at. The build and tests/test_notices.py stop at any other, so
 #              that somebody looks again: at the libraries in the new wheel, at their versions and at their licences
 #   licence    the package's licence, where its metadata is wrong or too long for a line
+#   only       for a package with parts under the GPL alone, which can't be in a build: the paths of the other parts
 #   texts      the licence's text, for a wheel that has none
+#   source     the address of the source, which everything under the LGPL needs: at this version, or, where nobody can
+#              tell the version, a page with all of them and a note that says so. The package's is also its libraries'
 #   own        the names of the native libraries that are the package's own code
 #   libraries  other projects' code in the package: name; version, when it is known better than "as in the package";
 #              licence; files, the names of its libraries, or of those it is compiled into (without files, it is
 #              compiled into the package's own); texts, or none when the package's own licence files have it; note,
-#              which also names the smaller projects inside a library, whose texts are among its texts
+#              which also names the smaller projects inside a library, whose texts are among its texts; source
 # [[libraries]]  the same, for files that come from anywhere
+# [system]       the licence of each library that a Linux build takes from Ubuntu, by its source package without the
+#                number at its end (gcc-14 is gcc). Only for the library: Ubuntu's own file, which goes into the
+#                notices, also has the licences of the package's programs. One that isn't here stops the build
 # [texts]        each text in this folder, word for word, and where it is from
 
 [packages.python]
@@ -48,9 +54,11 @@ files = ["_lzma.pyd"]
 texts = ["python/xz-COPYING.txt"]
 
 [packages.av]
-version = "18.1.1"
-# The versions are those of the recipe that built the libraries, github.com/PyAV-Org/pyav-ffmpeg at 8.1.3-1
-# (scripts/pkg.py), which PyAV 18.1.1 names in scripts/ffmpeg-8.1.json; libXau, libdrm and libxcb are AlmaLinux 8's,
+version = "18.1.1+lgpl1"
+source = "https://wheels.invalid/tag/18.1.1-1"  # with how all of it was built
+# Our own wheels, without x264 and x265 (docs/10-desktop.md, FFmpeg in PyAV). The versions are those of the recipe that
+# built the libraries, github.com/PyAV-Org/pyav-ffmpeg at 8.1.3-1 (scripts/pkg.py), which PyAV 18.1.1 names in
+# scripts/ffmpeg-8.1.json; libXau, libdrm and libxcb are AlmaLinux 8's,
 # by the wheel's own list (sboms/auditwheel.cdx.json), and the last five on Windows are MSYS2's.
 
 [[packages.av.libraries]]
@@ -62,25 +70,8 @@ texts = [
     "ffmpeg/LICENSE.txt", "ffmpeg/COPYING.LGPLv3.txt", "ffmpeg/COPYING.GPLv3.txt", "libvpx/x86inc-LICENSE.txt",
 ]
 note = """\
-Configured with --enable-version3, --enable-libx264 and --enable-libx265, without --enable-gpl and \
---enable-nonfree. FFmpeg's own configure refuses libx264 and libx265 without --enable-gpl; PyAV's build changes \
-it (patches/ffmpeg.patch in github.com/PyAV-Org/pyav-ffmpeg, 8.1.3-1). libavcodec loads the libx264 and libx265 \
-listed below, which are GPL-2.0-or-later. FFmpeg also has x264's x86inc.asm (ISC)."""
-
-[[packages.av.libraries]]
-name = "x264"
-version = "b35605ace3ddf7c1a5d67a2eb553f034aef41d55"
-licence = "GPL-2.0-or-later"
-files = ["libx264-*"]
-texts = ["x264/COPYING.txt"]
-
-[[packages.av.libraries]]
-name = "x265"
-version = "4.3"
-licence = "GPL-2.0-or-later"
-files = ["libx265-*"]
-texts = ["x265/COPYING.txt", "libvpx/x86inc-LICENSE.txt"]
-note = "With x264's x86inc.asm (ISC)."
+Configured with --enable-version3, without --enable-gpl, --enable-nonfree, libx264 and libx265. With x264's \
+x86inc.asm (ISC)."""
 
 [[packages.av.libraries]]
 name = "LAME (bwlame)"
@@ -231,7 +222,7 @@ texts = ["libdrm/xf86drm.c.txt"]
 
 [[packages.av.libraries]]
 name = "GNU libiconv"
-version = "1.19"
+version = "1.19.1"
 licence = "LGPL-2.1-or-later"
 files = ["libiconv-2-*.dll"]
 texts = ["gnutls/COPYING.LESSERv2.txt"]
@@ -251,9 +242,9 @@ texts = ["winpthreads/COPYING.txt"]
 
 [[packages.av.libraries]]
 name = "zlib"
-version = "1.3.2"
+version = "1.4"
 licence = "Zlib"
-files = ["zlib1-*.dll"]
+files = ["libz-1-*.dll"]
 texts = ["zlib/LICENSE.txt"]
 
 [packages.cryptography]
@@ -424,6 +415,8 @@ texts = ["libyaml/License.txt"]
 version = "6.22.3"
 # Its License field is longer than a line, and its classifier has neither "or later" nor the exception
 licence = "GPL-2.0-or-later WITH Bootloader-exception, and Apache-2.0 for the run-time hooks and modules"
+# Its licence file names the folders that the exception and the Apache licence are for
+only = ["*/pyinstaller/bootloader/*", "*/pyinstaller/loader/*", "*/pyinstaller/hooks/rthooks/*", "*/pyinstaller/fake-modules/*"]
 
 [[packages.pyinstaller.libraries]]
 name = "zlib"
@@ -435,6 +428,7 @@ note = "In the start-up program, on Windows. On Linux that program uses the syst
 [packages.pyinstaller-hooks-contrib]
 version = "2026.9"
 licence = "GPL-2.0-or-later for the standard hooks, Apache-2.0 for the run-time hooks, the ones in a build"
+only = ["*/_pyinstaller_hooks_contrib/rthooks/*"]
 
 [packages.clr-loader]
 own = ["clrloader.dll"]
@@ -483,6 +477,7 @@ licence = "Apache-2.0"
 name = "ALSA library"
 version = "1.2.12"
 licence = "LGPL-2.1-or-later"
+source = "https://github.com/alsa-project/alsa-lib/tree/v1.2.12"  # what build-wheels-linux.yaml of its v2.0.4 takes
 files = ["libasound-*"]
 texts = ["alsa-lib/COPYING.txt"]
 
@@ -586,12 +581,15 @@ note = "Part of simple-sentencepiece."
 
 [packages.soundfile]
 version = "0.14.0"
-# With FLAC, LAME, mpg123, Ogg, Opus and Vorbis compiled in, which the wheel's license_notes.md lists
+# With FLAC, LAME, mpg123, Ogg, Opus and Vorbis compiled in, which the wheel's license_notes.md lists. The library is a
+# file of github.com/bastibe/libsndfile-binaries at a3e6f97, a submodule of the package at 0.14.0. Its linux_build.sh
+# names the versions for Linux. On Windows they come from vcpkg: libsndfile and LAME tell theirs, mpg123 doesn't
 
 [[packages.soundfile.libraries]]
 name = "libsndfile"
 version = "1.2.2"
 licence = "LGPL-2.1-or-later"
+source = "https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz"
 files = ["libsndfile_*"]
 texts = [
     "gnutls/COPYING.LESSERv2.txt", "libsndfile/ALAC-LICENSE.txt", "libsndfile/GSM610-COPYRIGHT.txt",
@@ -599,7 +597,32 @@ texts = [
 ]
 note = """\
 With Apple's ALAC (Apache-2.0), GSM 06.10 and Sun's G.72x, whose texts are here. FLAC, LAME, mpg123, Ogg, Opus and \
-Vorbis are compiled in too; the package's license_notes.md, above, lists them."""
+Vorbis are compiled in too; the package's license_notes.md, above, lists them. How it was built: \
+https://github.com/bastibe/libsndfile-binaries/tree/a3e6f9769d0c7e91d2d036cf0fdbe5b4bbf18b87"""
+
+[[packages.soundfile.libraries]]
+name = "LAME"
+version = "3.100"
+licence = "LGPL-2.0-or-later"
+source = "https://sourceforge.net/projects/lame/files/lame/3.100/lame-3.100.tar.gz"
+files = ["libsndfile_*"]
+texts = ["gnutls/COPYING.LESSERv2.txt"]
+
+[[packages.soundfile.libraries]]
+name = "mpg123"
+version = "1.32.3"
+licence = "LGPL-2.1"
+source = "https://sourceforge.net/projects/mpg123/files/mpg123/1.32.3/mpg123-1.32.3.tar.bz2"
+files = ["libsndfile_*.so"]
+texts = ["gnutls/COPYING.LESSERv2.txt"]
+
+[[packages.soundfile.libraries]]
+name = "mpg123"
+licence = "LGPL-2.1"
+source = "https://sourceforge.net/projects/mpg123/files/mpg123/"
+files = ["libsndfile_*.dll"]
+texts = ["gnutls/COPYING.LESSERv2.txt"]
+note = "Neither the library nor its build tells the version, so the address has the source of every version."
 
 [packages.tokenizers]
 version = "0.23.3"
@@ -659,6 +682,18 @@ files = ["api-ms-win-*.dll", "ucrtbase.dll", "vcruntime140*.dll", "msvcp140*.dll
 texts = ["microsoft-runtime/crtlicense.txt"]
 note = "The text is the one Python for Windows gives for the same files."
 
+[system]
+bzip2 = "bzip2-1.0.6"
+gcc = "GPL-3.0-or-later WITH GCC-exception-3.1"
+glibc = "LGPL-2.1-or-later"
+libffi = "MIT"
+openssl = "Apache-2.0"
+sqlite3 = "public domain"
+util-linux = "BSD-3-Clause"  # libuuid
+vulkan-loader = "Apache-2.0"
+xz-utils = "public domain"  # liblzma, before 5.6
+zlib = "Zlib"
+
 [texts]
 "alsa-lib/COPYING.txt" = "https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.16.1.tar.bz2, COPYING (the same file in 1.2.12)"
 "amf-headers/Factory.h.txt" = "https://github.com/GPUOpen-LibrariesAndSDKs/AMF/releases/download/v1.5.3/AMF-headers-v1.5.3.tar.gz, AMF/core/Factory.h, the licence at its top"
@@ -686,7 +721,7 @@ note = "The text is the one Python for Windows gives for the same files."
 "gmp/COPYING.LESSERv3.txt" = "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz, COPYING.LESSERv3 (the same file as COPYING.LIB in GNU libunistring 1.5)"
 "gmp/COPYINGv2.txt" = "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz, COPYINGv2 (the same file in Nettle 4.0)"
 "gmp/COPYINGv3.txt" = "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz, COPYINGv3 (the same file in Nettle 4.0)"
-"gnutls/COPYING.LESSERv2.txt" = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz, COPYING.LESSERv2 (the same file as COPYING.LIB in GNU libiconv 1.19)"
+"gnutls/COPYING.LESSERv2.txt" = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz, COPYING.LESSERv2 (the same file as COPYING.LIB in GNU libiconv 1.19.1)"
 "gnutls/crau-LICENSE.txt" = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz, lib/crau/LICENSE"
 "gnutls/cryptogams-license.txt" = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz, lib/accelerated/x86/license.txt"
 "gnutls/inih-LICENSE.txt" = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz, lib/inih/LICENSE.txt"
@@ -709,7 +744,7 @@ note = "The text is the one Python for Windows gives for the same files."
 "libvpl/LICENSE.txt" = "https://github.com/intel/libvpl/archive/refs/tags/v2.17.0.tar.gz, LICENSE"
 "libvpx/LICENSE.txt" = "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz, LICENSE"
 "libvpx/PATENTS.txt" = "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz, PATENTS"
-"libvpx/x86inc-LICENSE.txt" = "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz, third_party/x86inc/LICENSE (the licence at the top of x86inc.asm in FFmpeg 8.1.3, x265 4.3, dav1d 1.5.4, SVT-AV1 4.3.0 and VMAF 3.2.1 differs from it only in the years and the authors)"
+"libvpx/x86inc-LICENSE.txt" = "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz, third_party/x86inc/LICENSE (the licence at the top of x86inc.asm in FFmpeg 8.1.3, dav1d 1.5.4, SVT-AV1 4.3.0 and VMAF 3.2.1 differs from it only in the years and the authors)"
 "libwebp/COPYING.txt" = "https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz, COPYING"
 "libwebp/PATENTS.txt" = "https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz, PATENTS"
 "libxau/COPYING.txt" = "https://www.x.org/releases/individual/lib/libXau-1.0.9.tar.gz, COPYING"
@@ -763,6 +798,4 @@ note = "The text is the one Python for Windows gives for the same files."
 "vmaf/svm.h.txt" = "https://github.com/Netflix/vmaf/archive/refs/tags/v3.2.1.tar.gz, libvmaf/src/svm.h, the licence at its top"
 "webview2/LICENSE.txt" = "NuGet's Microsoft.Web.WebView2 1.0.3856.49, whose WebView2Loader.dll is the bundled file, LICENSE.txt"
 "winpthreads/COPYING.txt" = "https://raw.githubusercontent.com/mingw-w64/mingw-w64/v14.0.0/mingw-w64-libraries/winpthreads/COPYING (the same text in v12.0.0 and v13.0.0)"
-"x264/COPYING.txt" = "https://code.videolan.org/videolan/x264/-/archive/b35605ace3ddf7c1a5d67a2eb553f034aef41d55/x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.bz2, COPYING"
-"x265/COPYING.txt" = "https://github.com/Multicorewareinc/x265/releases/download/4.3/x265_4.3.tar.gz, COPYING"
-"zlib/LICENSE.txt" = "https://raw.githubusercontent.com/madler/zlib/v1.3.2/LICENSE"
+"zlib/LICENSE.txt" = "https://raw.githubusercontent.com/madler/zlib/v1.3.2/LICENSE (the same file in v1.4)"

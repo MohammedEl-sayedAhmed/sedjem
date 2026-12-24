@@ -117,8 +117,8 @@ remembered), show it in a picture-in-picture window, or fill the screen.
 The video is `video.mp4` in the job's folder: normally H.264 and AAC in MP4, at most 720 pixels high, with its
 index at the start so the browser can seek at once. A recording that already is H.264 up to 720p and
 30 frames a second, as many meeting recordings are, is copied as it is, which takes seconds. Anything
-else is converted with the libx264 encoder in PyAV's FFmpeg, keeping a phone video's rotation and
-thinning more than 30 frames a second to 30 or fewer. A 1080p test clip converted at about 9 times
+else is converted with the FFmpeg libraries in PyAV, keeping a phone video's rotation and
+thinning more than 30 frames a second to 30 or fewer. With libx264, a 1080p test clip converted at about 9 times
 real time on a Core i5-12450H in balanced mode, so an hour of such video takes about 7 minutes. The
 video is made on its own thread once the audio is ready, at a lower priority on Linux, so the
 transcript doesn't wait for it; the page shows its progress meanwhile. An uploaded original is deleted after the video is made, and
@@ -126,6 +126,8 @@ a run with another model shares the file as it shares the audio. When the video 
 encoder that works, not enough disk space, a file it can't convert, or one that stopped the app
 twice), the transcription goes on without it, and the job's log and the Video line under *More details* say why.
 
+A setup from source has libx264, which comes with PyAV's own packages. The Windows and Linux builds of Sedjem don't have
+it ([why](10-desktop.md#ffmpeg-in-pyav)).
 When FFmpeg has no libx264, the video is converted with OpenH264 if FFmpeg has that, or else with the system's own
 H.264 encoder, which Windows and macOS normally have. Where no H.264 encoder works, the same `video.mp4` gets
 VP9 video and Opus sound. Chromium plays that, and so does GTK WebKit on a Linux desktop without an H.264

@@ -9,10 +9,14 @@ A new package that brings its licence needs no work here. What packages don't sa
 licences/bundled.toml, with the texts beside it: which other projects' code is inside a wheel, and the licences
 some wheels leave out or state wrongly. The build stops, with a list, when something it bundles has no entry: a package
 without a licence text, a native library nobody has named, a file nobody owns, or a new version of a package whose
-libraries were checked at another. tests/test_notices.py asks the same of the installed packages, before any build.
+libraries were checked at another. It also stops for anything that is under the GPL alone (gpl_only, below): the author
+offers Sedjem under commercial licences too, and a copy under one can't contain that. And it stops for anything under the
+LGPL without the address of its source, which that licence asks for. tests/test_notices.py asks the same of the installed
+packages, before any build.
 """
 import ast
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -32,6 +36,8 @@ NOT_TEXT = re.compile(r"\.(py|pyc|pyi|pyd|so|dll|js|json|toml)$", re.I)
 # a native library, but not a package's extension module, which is the package's own code
 LIBRARY = re.compile(r"(?<!\.abi3)\.so(\.\d+)*$|\.dll$|\.dylib$", re.I)
 EXTENSION = re.compile(r"\.(cpython-|cp\d+-|abi3)[^/]*$", re.I)
+GPL = re.compile(r"(?<!L)GPL|(?<!Lesser )General Public License", re.I)
+LGPL = re.compile(r"LGPL|(?:Lesser|Library) General Public License", re.I)
 RULE = "=" * 100
 
 
@@ -44,6 +50,7 @@ class Entry:
     where: str = ""
     note: str = ""
     texts: list = field(default_factory=list)
+    source: str = ""
 
 
 def table():
@@ -102,6 +109,29 @@ def licence_name(meta):
     return ", ".join(c for c in classes if c != "OSI Approved") or "see the text"
 
 
+def gpl_only(licence):
+    """Whether a licence, as a name or in a few words, is the GPL (or the AGPL) for all or a part of a project, with
+    no other licence to choose and no exception for programs that contain it. The LGPL isn't meant."""
+    for part in re.split(r",|;|\band\b", licence, flags=re.I):
+        choices = re.split(r"\sor\s(?!(?:any )?later)", part, flags=re.I)
+        if all(GPL.search(c) and not re.search(r"\bWITH\s+\S*exception", c, re.I) for c in choices):
+            return True
+    return False
+
+
+def statements(meta):
+    """All that a package's metadata says of its licence, for gpl_only: a long statement too, and the classifiers."""
+    said = (meta.get("License-Expression") or meta.get("License") or "").strip()
+    return "; ".join([said, *(c for c in meta.get_all("Classifier") or [] if c.startswith("License ::"))])
+
+
+def no_source(title, licence, source):
+    """The problem, in a list, of something under the LGPL without the address of its source."""
+    if LGPL.search(licence) and not source.startswith("https://"):
+        return [f"{title}: under the LGPL, but licences/bundled.toml has no address for its source"]
+    return []
+
+
 def from_table(names):
     return [(name, read(LICENCES / name)) for name in names]
 
@@ -120,7 +150,11 @@ def with_libraries(entry, files, known, problems):
         note = lib.get("note", "")
         if not texts:
             note = f"{note} The text is with {entry.name}, above.".strip()
-        entries.append(Entry(lib["name"], lib.get("version", ""), lib["licence"], where, note, texts))
+        source = lib.get("source", known.get("source", "") if LGPL.search(lib["licence"]) else "")
+        entries.append(Entry(lib["name"], lib.get("version", ""), lib["licence"], where, note, texts, source))
+        problems += no_source(f"{lib['name']}, in {entry.name} {entry.version}", lib["licence"], source)
+        if gpl_only(lib["licence"]):
+            problems.append(f"{lib['name']}, in {entry.name} {entry.version}: under the GPL ({lib['licence']})")
     for name in sorted({Path(f).name for f in files}):
         if is_library(name) and not matches(name, named):
             problems.append(f"{entry.name} {entry.version}: whose library is {name}? licences/bundled.toml doesn't say")
@@ -140,7 +174,12 @@ def package(dist, files, known, problems):
     if not texts:
         problems.append(f"{name} {version}: no licence text, in the package or in licences/bundled.toml")
     licence = known.get("licence") or licence_name(dist.metadata)
-    return with_libraries(Entry(name, version, licence, texts=texts), files, known, problems)
+    if gpl_only(known.get("licence") or statements(dist.metadata)) and "only" not in known:
+        problems.append(f"{name} {version}: under the GPL ({licence}). Leave it out of the build, or name the parts "
+                        "that can be in one in licences/bundled.toml")
+    source = known.get("source", "")
+    problems += no_source(f"{name} {version}", known.get("licence") or statements(dist.metadata), source)
+    return with_libraries(Entry(name, version, licence, texts=texts, source=source), files, known, problems)
 
 
 def python(files, known, problems):
@@ -186,9 +225,24 @@ def system_owners(paths):
     return {path: (name.split(":")[0], *facts[name].split(" ", 1)) for path, name in owners.items() if name in facts}
 
 
-def system(name, version, packages, files, problems, root=Path("/usr/share")):
-    """The entry of a system's source package: its copyright file, and the common licences that file refers to."""
-    texts = []
+def system_source(name, version):
+    """The page of a source package at a version, where Debian or Ubuntu keeps every version it had."""
+    try:
+        debian = platform.freedesktop_os_release().get("ID") == "debian"
+    except OSError:
+        debian = False
+    return (f"https://snapshot.debian.org/package/{name}/{version}/" if debian else
+            f"https://launchpad.net/ubuntu/+source/{name}/{version}")
+
+
+def system(name, version, packages, files, problems, known, root=Path("/usr/share")):
+    """The entry of a system's source package: its licence by known, the table's list of them, its copyright file, and
+    the common licences that file refers to. The file also has the licences of the package's programs and tests, so it
+    can't tell the library's: a package that known doesn't have is a problem."""
+    texts, licence = [], known.get(re.sub(r"-[\d.]+$", "", name), "")  # gcc-14 is gcc
+    if not licence or gpl_only(licence):
+        problems.append(f"{name} {version}, from the Linux system: " + (f"under the GPL ({licence})" if licence else
+                        "its licence isn't in licences/bundled.toml, [system]") + f". For {', '.join(sorted(files))}")
     for pkg in sorted(packages):
         path = root / "doc" / pkg / "copyright"
         if not path.is_file():
@@ -199,7 +253,7 @@ def system(name, version, packages, files, problems, root=Path("/usr/share")):
     texts += [(c, read(root / "common-licenses" / c)) for c in sorted(common)
               if (root / "common-licenses" / c).is_file()]
     where = "from the Linux system the build ran on: " + ", ".join(sorted({Path(f).name for f in files}))
-    return Entry(name, version, "see the text", where, texts=texts)
+    return Entry(name, version, licence, where, texts=texts, source=system_source(name, version))
 
 
 def installed_files():
@@ -260,15 +314,20 @@ def collect(work, root):
         else:
             problems.append(f"{path}: from no package that this build knows")
     entries += python(of_python, known["packages"], problems)
-    for _, (dist, files) in sorted(packages.items()):
+    for name, (dist, files) in sorted(packages.items()):
+        only = known["packages"].get(name, {}).get("only", ["*"])
+        problems += [f"{name} {dist.version}: {f} is under the GPL. Leave it out of the build" for f in sorted(files)
+                     if not matches(Path(f).as_posix(), only)]
         entries += package(dist, files, known["packages"], problems)
     for lib in known["libraries"]:
         if lib["name"] in anywhere:
+            source = lib.get("source", "")
             entries.append(Entry(lib["name"], lib.get("version", ""), lib["licence"],
                                  ", ".join(sorted(set(anywhere[lib["name"]]))), lib.get("note", ""),
-                                 from_table(lib["texts"])))
+                                 from_table(lib["texts"]), source))
+            problems += no_source(lib["name"], lib["licence"], source)
     for (name, version), (pkgs, files) in sorted(sources.items()):
-        entries.append(system(name, version, pkgs, files, problems))
+        entries.append(system(name, version, pkgs, files, problems, known.get("system", {})))
     return entries, problems
 
 
@@ -292,6 +351,7 @@ def render(entries):
         out += ["", RULE, title, f"Licence: {e.licence}"]
         out += [f"Files: {e.where}"] if e.where else []
         out += [f"Note: {e.note}"] if e.note else []
+        out += [f"Source: {e.source}"] if e.source else []
         out.append(RULE)
         for name, text in e.texts:
             if text in seen:

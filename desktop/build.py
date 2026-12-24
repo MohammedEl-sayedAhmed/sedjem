@@ -139,7 +139,7 @@ def tray_options(platform, sep=os.pathsep):
 
 def tests_only(locks=LOCKS):
     """The packages that only the tests need: in their lock, ci.txt, and not in the app's own, source.txt."""
-    tests, own = (set(re.findall(r"^([\w.-]+)==", (locks / name).read_text(encoding="utf-8"), re.M))
+    tests, own = (set(re.findall(r"^([\w.-]+)(?:==| @ )", (locks / name).read_text(encoding="utf-8"), re.M))
                   for name in ("ci.txt", "source.txt"))
     return tests - own
 
@@ -222,6 +222,8 @@ def main():
         "--exclude-module", "pytest", "--exclude-module", "mypy", "--exclude-module", "hf_xet",
         # Python's own, for a prompt (with GNU Readline) and for dbm files: the app has neither
         "--exclude-module", "readline", "--exclude-module", "_gdbm", "--exclude-module", "_dbm",
+        # pywebview's hook for PyInstaller, which --collect-all takes too, and which brings PyInstaller's own modules
+        "--exclude-module", "webview.__pyinstaller", "--exclude-module", "PyInstaller",
     ]
     opts += tray_options(sys.platform, sep)
     if sys.platform.startswith("linux"):

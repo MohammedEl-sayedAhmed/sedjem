@@ -110,6 +110,9 @@ def commands(script):
     return re.sub(r"[ \t]*[\\`]\r?\n[ \t]*", " ", script).splitlines()
 
 
+WHEELS = "https://wheels.invalid/download/"  # the releases of the PyAV wheels without x264 and x265
+
+
 def lock_packages(name):
     """A lock's packages: {canonical name: version}."""
     text = (ROOT / LOCKS / name).read_text(encoding="utf-8")
@@ -882,7 +885,7 @@ class Locks(unittest.TestCase):
     def test_made_from_the_requirement_files_as_they_are(self):
         self.assertEqual(locks.check(), [], "python .github/scripts/locks.py, then commit .github/locks/")
         self.assertEqual(sorted(p.name for p in (ROOT / LOCKS).iterdir()),
-                         sorted([name for name, _, _ in locks.LOCKS] + ["tools.in"]))
+                         sorted([name for name, _, _ in locks.LOCKS] + ["av.in", "tools.in"]))
 
     def test_the_check_finds_a_change_without_new_locks(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -908,7 +911,7 @@ class Locks(unittest.TestCase):
             (root / LOCKS / "ci.txt").unlink()
             (root / LOCKS / "notes.txt").write_text("", encoding="utf-8")
             self.assertIn(f"{LOCKS}/ci.txt is missing", locks.check(root))
-            self.assertIn(f"{LOCKS}/notes.txt isn't a lock or tools.in", locks.check(root))
+            self.assertIn(f"{LOCKS}/notes.txt isn't a lock, av.in or tools.in", locks.check(root))
 
     def test_every_package_is_pinned_with_its_hashes(self):
         for name, _, _ in locks.LOCKS:
@@ -921,7 +924,11 @@ class Locks(unittest.TestCase):
                 for package, version, _, hashes in found:
                     self.assertTrue(hashes, package)
                     self.assertRegex(version, r"^[0-9][0-9A-Za-z.+!-]*$", package)
-                self.assertEqual(len({locks.canonical(p) for p, _, _, _ in found}), len(found), "each package once")
+                self.assertEqual(len({(locks.canonical(p), m) for p, _, m, _ in found}), len(found), "each package once")
+                self.assertLessEqual({p for p, _, _, _ in found if sum(p == q for q, _, _, _ in found) > 1}, {"av"},
+                                     "or once for each system")
+                for address in re.findall(r"^\S+ @ (\S+)", text, re.M):
+                    self.assertTrue(address.startswith(WHEELS), f"only from our own releases: {address}")
                 for line in text.splitlines():  # nothing else: no index, link, path or editable install
                     s = line.strip()
                     self.assertTrue(not s or s.startswith("#") or locks.HASH.fullmatch(s.rstrip(" \\"))
@@ -934,7 +941,7 @@ class Locks(unittest.TestCase):
             SpecifierSet = None
         for name, inputs, constraints in locks.LOCKS:
             pinned = lock_packages(name)
-            for path in inputs or []:
+            for path in [i for i in inputs or [] if not i.endswith("av.in")]:
                 for line in locks.requirement_lines((ROOT / path).read_text(encoding="utf-8")):
                     m = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9._-]*)([^;]*)(?:;(.+))?", line)
                     with self.subTest(name, requirement=line):
@@ -947,6 +954,12 @@ class Locks(unittest.TestCase):
                             self.assertEqual(pinned[package], versions[2:])
                         elif versions and SpecifierSet:
                             self.assertIn(pinned[package], SpecifierSet(versions))
+        # PyAV is the wheel without x264 and x265 on both systems of the workflows, in what they test and what they build
+        for name in ("ci.txt", "source.txt"):
+            wheels = {squeezed(m): v for n, v, m, _ in locks.packages((ROOT / LOCKS / name).read_text(encoding="utf-8"))
+                      if n == "av"}
+            for system in ("linux", "win32"):
+                self.assertIn("+lgpl", wheels[f"sys_platform=='{system}'"], f"{name}: {system}")
         # the other locks have ci.txt's versions, and the tools' ruff and mypy are requirements-dev.txt's
         ci = lock_packages("ci.txt")
         for name in ("source.txt", "setuptools.txt"):
@@ -972,6 +985,7 @@ class Locks(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual(len(out.stdout.splitlines()), len(ci), "every system's packages, for pip-audit")
         self.assertIn("pywin32==", out.stdout)
+        self.assertRegex(out.stdout, r"(?m)^av==[\d.]+$", "the version that PyPI and the advisories know")
         self.assertNotIn(";", out.stdout)
 
     def test_what_each_system_needs_is_added(self):

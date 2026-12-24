@@ -321,7 +321,7 @@ locks, with `pip install --require-hashes`, which refuses any file whose hash is
 
 | Lock | Made from | Installed by |
 |---|---|---|
-| `ci.txt` | `requirements.txt`, `requirements-desktop.txt` and `requirements-dev.txt` | the test jobs, and the Desktop build for its tests |
+| `ci.txt` | `requirements.txt`, `requirements-desktop.txt`, `requirements-dev.txt` and `av.in` | the test jobs, and the Desktop build for its tests |
 | `source.txt` | `requirements.txt` and `requirements-desktop.txt`, at `ci.txt`'s versions | the Desktop build for the app, which bundles what it installs, and the setup from source on Windows (`windows-source`), with pip and with uv |
 | `setuptools.txt` | setuptools, at `ci.txt`'s version | the jobs that install `ci.txt` or `source.txt`, first |
 | `tools.txt` | ruff and mypy at `requirements-dev.txt`'s versions, uv, pip-audit, Bandit and zizmor at those in `tools.in` | the quick checks, the Security workflow, and `windows-source` for uv |
@@ -331,6 +331,9 @@ the one with `ci.txt`, and then builds the app in the one with `source.txt`, so 
 get into the app ([AgDR-0032](agdr/AgDR-0032-the-app-built-in-an-environment-of-its-own.md)). Both have the same
 versions, so the app is built from what was tested. `desktop/build.py` stops when a package that is in `ci.txt` alone
 is in the build.
+PyAV is the one package that doesn't come from PyPI there: `av.in` has the addresses of our own wheels, one for Linux and
+one for Windows, whose FFmpeg has no GPL parts ([FFmpeg in PyAV](10-desktop.md#ffmpeg-in-pyav)). The locks have the
+SHA-256 of both. pip-audit gets their version without the `+lgpl1` at its end, the version that the advisories know.
 One step makes both environments. Its first lines must stay as they are, since the CodeQL ratchet knows a finding by
 them.
 
