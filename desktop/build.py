@@ -25,7 +25,8 @@ that a library makes only when the other package is there, so build in an enviro
 requirements-dev.txt's packages.
 
 On Linux, the libraries in the build lose their debug symbols, which many packages leave in: about a quarter of the
-app. A build with a library that Linux wouldn't load afterwards fails.
+app. CTranslate2's library stays as its package has it (UNCHANGED). A build with a library that Linux wouldn't load
+afterwards fails.
 
 On Windows, Sedjem.exe also gets a version resource (PyInstaller's --version-file, written to build/), which
 Windows shows in the file's properties: Sedjem as the product and the description, the author as the company, the
@@ -33,9 +34,11 @@ copyright, Sedjem.exe as the original file name, the version in full as the prod
 (0.3.1-preview.20261030), and as the four numbers an .exe holds (0.3.1.0).
 """
 import argparse
+import importlib.metadata
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -48,6 +51,9 @@ LOCKS = ROOT / ".github" / "locks"
 # a release, or a nightly preview of the next patch: 0.2.1-preview.20261021, then .2, .3 the same day
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:-preview\.\d{8}(?:\.[1-9]\d*)?)?")
 AUTHOR = "Mohammed El-sayed Ahmed"
+# a package, and its library with Intel's MKL and NVIDIA's CUDA runtime inside: their licences let it be passed on only
+# as it is (desktop/licences/mkl and cuda)
+UNCHANGED = ("ctranslate2", "ctranslate2.libs/libctranslate2-*")
 
 
 def utc(moment):
@@ -138,10 +144,23 @@ def tests_only(locks=LOCKS):
     return tests - own
 
 
+def put_back(internal):
+    """The library that may only be passed on unchanged, copied again from its package over the one that strip changed."""
+    package, pattern = UNCHANGED
+    site = Path(importlib.metadata.distribution(package).locate_file(""))
+    found = [path.relative_to(site) for path in site.glob(pattern)]
+    if not found or not all((internal / path).is_file() for path in found):
+        sys.exit(f"desktop/build.py: {pattern} isn't both in the package {package} and in the build, so it can't stay as "
+                 "it came (UNCHANGED)")
+    for path in found:
+        shutil.copyfile(site / path, internal / path)
+
+
 def misaligned(folder):
     """The ELF files under a folder that Linux refuses to load, as a segment's place in the file and its address don't
-    fit together. strip can leave a library so when patchelf changed it before, as it did in most packages, and the
-    self-test wouldn't show it for a library that only some processors or graphics cards need."""
+    fit the same place in a page of memory (4096 bytes), whatever alignment the segment names. strip can leave a
+    library so when patchelf changed it before, as it did in most packages, and the self-test wouldn't show it for a
+    library that only some processors or graphics cards need."""
     found = []
     for path in sorted(p for p in folder.rglob("*") if p.is_file() and not p.is_symlink()):
         with path.open("rb") as f:
@@ -151,9 +170,9 @@ def misaligned(folder):
             size, count = struct.unpack_from("<HH", head, 54)
             f.seek(struct.unpack_from("<Q", head, 32)[0])
             table = f.read(size * count)
-        for start in range(0, size * count, size):
-            kind, _, offset, address, _, _, _, align = struct.unpack_from("<IIQQQQQQ", table, start)
-            if kind == 1 and align > 1 and (offset - address) % align:  # 1: a segment to load
+        for start in range(0, size * count, size or 1):  # an object file has no table, and a size of 0
+            kind, _, offset, address = struct.unpack_from("<IIQQ", table, start)
+            if kind == 1 and (offset - address) % 4096:  # 1: a segment to load
                 found.append(path.relative_to(folder).as_posix())
                 break
     return found
@@ -233,6 +252,8 @@ def main():
         sys.exit(f"desktop/build.py: the build has packages that only the tests need: {', '.join(unwanted)}. Build in "
                  "an environment with the packages of requirements.txt and requirements-desktop.txt alone "
                  "(docs/10-desktop.md, Build it)")
+    if "--strip" in opts:
+        put_back(ROOT / "dist" / "Sedjem" / "_internal")
     broken = misaligned(ROOT / "dist" / "Sedjem")
     if broken:
         sys.exit(f"desktop/build.py: Linux can't load these files after strip: {', '.join(broken)}")

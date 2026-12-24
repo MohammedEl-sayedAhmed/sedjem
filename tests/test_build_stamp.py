@@ -109,9 +109,11 @@ class Bundle(unittest.TestCase):
                     mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__,
                                                   "notices": notices}), \
                     mock.patch.dict(build.os.environ, {"SEDJEM_VERSION": "0.2.1-preview.20261021", "SEDJEM_CHANNEL": "preview"}), \
-                    mock.patch("builtins.print"):
+                    mock.patch.object(build, "put_back") as put_back, mock.patch("builtins.print"):
                 build.main()
                 self.assertFalse(stamp_file.exists(), "a source checkout never keeps a stamp")
+                self.assertEqual(put_back.mock_calls, [mock.call(root / "dist" / "Sedjem" / "_internal")]
+                                 if sys.platform.startswith("linux") else [], "only strip changes a library")
                 notices.write.assert_called_once_with(root / "build" / "Sedjem", root / "dist" / "Sedjem" / "_internal", root)
                 # the same build, from an environment that has the test tools
                 shutil.rmtree(root / "dist")
@@ -144,10 +146,29 @@ class Bundle(unittest.TestCase):
         self.assertFalse(found & {"pyyaml", "anyio", "numpy", "pyinstaller", "pywebview"}, "the app or its build needs them")
         self.assertEqual(found, {re.sub(r"[-_.]+", "-", name).lower() for name in found}, "spelled as notices.bundled() does")
 
+    def test_the_library_that_stays_as_its_package_has_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            site, internal = Path(d) / "site", Path(d) / "internal"
+            ours, other = (Path("ctranslate2.libs", name) for name in ("libctranslate2-1a2b.so.4", "libgomp-3c4d.so.1"))
+            for root, data in ((site, b"as it came"), (internal, b"stripped")):
+                (root / "ctranslate2.libs").mkdir(parents=True)
+                (root / ours).write_bytes(data)
+                (root / other).write_bytes(data)
+            package = types.SimpleNamespace(locate_file=lambda path: site / path)
+            with mock.patch.object(build.importlib.metadata, "distribution", return_value=package):
+                build.put_back(internal)
+                self.assertEqual([(internal / path).read_bytes() for path in (ours, other)], [b"as it came", b"stripped"])
+                for gone in (internal / ours, site / ours):  # another name in the build, then in a new version
+                    gone.unlink()
+                    with self.assertRaises(SystemExit) as stop:
+                        build.put_back(internal)
+                    self.assertIn("libctranslate2-* isn't both in", str(stop.exception.code))
+
     def test_the_libraries_that_linux_cannot_load(self):
         def elf(*segments):
             """An ELF file's header and its table of segments, each (kind, offset, address, align)."""
-            head = b"\x7fELF\x02\x01" + bytes(26) + struct.pack("<QQIHHHHHH", 64, 0, 0, 64, 56, len(segments), 0, 0, 0)
+            head = b"\x7fELF\x02\x01" + bytes(26) + struct.pack("<QQIHHHHHH", 64, 0, 0, 64, 56 if segments else 0,
+                                                               len(segments), 0, 0, 0)
             return head + b"".join(struct.pack("<IIQQQQQQ", kind, 0, offset, address, address, 0, 0, align)
                                    for kind, offset, address, align in segments)
 
@@ -157,10 +178,13 @@ class Bundle(unittest.TestCase):
             for name, data in {"good.so": elf((1, 0, 0, 0x1000), (1, 0x2100, 0x5100, 0x1000)),
                                "libs/bad.so": elf((1, 0, 0, 0x1000), (1, 0x2108, 0x5100, 0x1000)),
                                "libs/not-loaded.so": elf((1, 0, 0, 0x1000), (4, 0x2108, 0x5100, 0x1000)),  # a note
-                               "libs/any-place.so": elf((1, 0x2108, 0x5100, 1)), "text.so": b"not a library",
-                               "empty.so": b""}.items():
+                               # the loader goes by pages, whatever alignment the segment names: 1 or 16 is no way
+                               # around it, and one that fits a page but not its own larger alignment loads
+                               "libs/bad-1.so": elf((1, 0x2108, 0x5100, 1)), "libs/bad-16.so": elf((1, 0x2110, 0x5100, 16)),
+                               "libs/fits-a-page.so": elf((1, 0x2100, 0x5100, 0x4000)),
+                               "libs/object.o": elf(), "text.so": b"not a library", "empty.so": b""}.items():
                 (folder / name).write_bytes(data)
-            self.assertEqual(build.misaligned(folder), ["libs/bad.so"])
+            self.assertEqual(build.misaligned(folder), ["libs/bad-1.so", "libs/bad-16.so", "libs/bad.so"])
 
     def test_a_build_without_its_stamp_fails(self):
         with tempfile.TemporaryDirectory() as d:
