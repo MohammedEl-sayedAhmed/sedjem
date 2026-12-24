@@ -191,8 +191,9 @@ app's page and API stay on their own port with their own secret
   open connections too.
 - Left: while Sedjem is closed, or the switch is off, another program can take the port. A client can't check who
   listens, so it sends that program the token, and the program can use it later while Sedjem listens. Settings says when
-  another program has the port and offers a new token, which makes the old one worthless. On a computer that other
-  people sign in to, the switch should stay off.
+  another program has the port and offers a new token, which makes the old one worthless. It doesn't make one by itself,
+  since a harmless program would then break every assistant's setting. A program that gives the port back before Sedjem
+  starts isn't noticed at all. On a computer that other people sign in to, the switch should stay off.
 - Left: a client that uses `localhost` could reach a program on `[::1]`, which Sedjem doesn't hold. The settings that
   Sedjem gives have 127.0.0.1, and Sedjem refuses `localhost`, so such a setting never works.
 - Left: Claude Code and Cursor keep the token in their own files, and the command for Claude Code leaves it in the

@@ -166,7 +166,11 @@ http_port = 8770
 Then quit Sedjem, start it again and copy each assistant's setting again.
 
 When you don't know the program that has the port, press *Make a new token* as well. Assistants may have sent it the old
-one.
+one. Sedjem doesn't make a new token by itself, since the program can be harmless, and every assistant's setting would
+stop working.
+
+Sedjem notices only a program that has the port when it wants to listen. One that took the port while Sedjem was
+closed, and gave it back before Sedjem started, leaves no trace.
 
 #### For a client of your own
 
