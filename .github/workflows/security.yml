@@ -75,7 +75,7 @@ jobs:
       # bandit skips a file that it can't read and still exits with 0, so awk asks for a report without a skipped file
       - name: Python (bandit; bandit.yaml)
         run: |
-          git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -c bandit.yaml |
+          git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -x '' -c bandit.yaml |
             awk '{print} /^\tNo issues identified/ {ok++} /^Files skipped \(0\)/ {ok++} END {exit ok != 2}'
 
       # offline: the rules that ask GitHub would need a token, and their answers change without a commit;

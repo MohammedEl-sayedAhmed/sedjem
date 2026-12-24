@@ -3,8 +3,9 @@
 # accept the finding on its line, with the rule and the reason, as in
 #   name = hashlib.sha1(title).hexdigest()  # nosec B324  # a short name
 # (Its warnings "nosec encountered, but no failed test" say nothing: they come for every other part of such a line.)
-# Run, with awk failing it when bandit had to skip a file:
-# git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -c bandit.yaml |
+# Run, with awk failing it when bandit had to skip a file, and with -x '' because bandit leaves out every path with
+# .git in it when .git isn't a folder, as in a git worktree, and so .github/scripts:
+# git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -x '' -c bandit.yaml |
 #   awk '{print} /^\tNo issues identified/ {ok++} /^Files skipped \(0\)/ {ok++} END {exit ok != 2}'
 skips:
   - B110  # an except that only passes: each one here is on purpose, with its reason beside it

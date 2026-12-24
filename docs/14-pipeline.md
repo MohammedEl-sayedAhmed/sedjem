@@ -279,8 +279,9 @@ turned off in the settings. The tools don't report a mark that is no longer need
 was for.
 
 A file that a tool can't read fails the check too. Bandit only lists such a file under *Files skipped*, so its command
-asks for a report without one. zizmor names the file and shows no findings until it is corrected. Opengrep can read
-past a mistake in a Python file's syntax, and the Bandit step fails on that file.
+asks for a report without one. The `-x ''` in that command is for a git worktree, where Bandit would leave out
+`.github/scripts` without a word. zizmor names the file and shows no findings until it is corrected. Opengrep can
+read past a mistake in a Python file's syntax, and the Bandit step fails on that file.
 
 Opengrep's rule follows what a request brings to the three servers (`app/server.py`, `app/remote.py` and
 `app/mcp_http.py`), and what an assistant sends to `app/mcp.py`. It trusts three of the app's own checks, such as
@@ -294,9 +295,10 @@ What the scan doesn't see:
 - A line with `nosem` hides every value that reaches it, also one that a later change sends there. So a new caller of
   code with a mark needs a look in the review, and a shared helper such as `read_json` gets no mark.
 - A request's text is lost from sight when a handler keeps it in an attribute of the app and another one reads it, and
-  when it is handed to a new thread.
-- Only a request's text in a file's path is followed. It isn't followed into a program's arguments or an answer's
-  headers, nor through a file that the app saved first. A new check in the rule is trusted, not proven.
+  when it is handed to a new thread. An assistant's is lost when a tool hands it to a method of `lib`, since the scan
+  doesn't know that `lib` is a `Library`.
+- The text is followed only to a file's path. It isn't followed into a program's arguments or an answer's headers, nor
+  through a file that the app saved first. A new check in the rule is trusted, not proven.
 - None of the three reads the JavaScript. A name put into the page without `esc()` has to be seen in the review. If
   one gets through, the page's own policy stops any script in it
   ([AgDR-0028](agdr/AgDR-0028-a-strict-policy-and-eval-in-the-native-window-only.md)).

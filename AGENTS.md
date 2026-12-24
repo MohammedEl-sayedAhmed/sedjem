@@ -66,8 +66,8 @@ code is right as it is, accept the finding on its line, with the rule and the re
 ```sh
 # two of its tools, once, from their lock; Opengrep is one program (docs/14-pipeline.md, The code scan)
 python -m pip install --require-hashes -r .github/locks/tools.txt
-# the Python, and no file that bandit had to skip
-git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -c bandit.yaml |
+# the Python, and no file that bandit had to skip (-x '': in a git worktree it would leave out .github/scripts)
+git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -x '' -c bandit.yaml |
   awk '{print} /^\tNo issues identified/ {ok++} /^Files skipped \(0\)/ {ok++} END {exit ok != 2}'
 # the workflows
 zizmor --offline --strict-collection .

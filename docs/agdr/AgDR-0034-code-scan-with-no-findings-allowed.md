@@ -70,11 +70,13 @@ at each accepted place, because it is the smallest way in which none of their fi
 - A file that a tool can't read fails the job. zizmor and Opengrep have an option for that. Bandit has none and exits
   with 0, so its command looks into the report for skipped files. Opengrep's option misses some broken files, but they
   are the app's Python, and Bandit reads all of it.
-- Opengrep's rule is our own, in `.github/opengrep.yml`. It follows a request's address, headers and body, and what
-  the handlers get from the address. The parts of an address that can't hold a dot or a slash are left out, and a
-  test compares that with the server's table of addresses.
+- Bandit's command has `-x ''`. By itself Bandit leaves out every path with `.git` in it, unless `.git` is a folder.
+  In a git worktree it is a file, so there `.github/scripts` would go unread without a word.
+- Opengrep's rule is our own, in `.github/opengrep.yml`. It follows a request's address, headers and body, what the
+  handlers get from the address, and what an assistant sends to the app's tools. The parts of an address that can't
+  hold a dot or a slash are left out, and a test compares that with the server's table of addresses.
 - The rule trusts three checks, each read first: `Store.dir` refuses an id that isn't a transcription's, the name of
-  a version's file takes only a number, and `download_items` knows only the app's own downloads. Without them 34
+  a version's file takes only a number, and `download_items` knows only the app's own downloads. Without them 37
   more places would need a mark, and some are in helpers that all the app uses, where a mark would hide too much.
 - Working out a path isn't reported, only using it. So one use is one finding.
 - Opengrep is one program, so it is pinned by its version and SHA-256 in the workflow and downloaded in each run,
@@ -113,7 +115,8 @@ at each accepted place, because it is the smallest way in which none of their fi
   below it. The shared helpers that read and write files have no mark. `probe_seconds` in `app/jobs.py`,
   which reads a recording's length for two callers, has one.
 - The text of a request or an assistant is followed only to file paths, not into a program's arguments, through a
-  file that was saved, through an attribute of the app or into a new thread.
+  file that was saved, through an attribute of the app or into a new thread. An assistant's isn't followed from a
+  tool into a method of `lib` either, since the scan doesn't know that `lib` is a `Library`.
 - The tools don't report a mark that is no longer needed.
 - A new release reaches Sedjem some days later than before. A security update doesn't.
 - A new version of a tool is set by hand, with its new findings looked at in the same pull request.

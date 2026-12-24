@@ -56,7 +56,7 @@ REQUIRED_CHECKS = {"checks", "test (ubuntu-24.04)", "test (windows-latest)", "wi
                    "codeql-ratchet", "code-scan", "footprints"}
 LOCKS = ".github/locks"
 # bandit exits with 0 when it skipped a file, so awk asks for a report without findings and without skipped files
-BANDIT = ("git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -c bandit.yaml | awk '{print} "
+BANDIT = ("git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -x '' -c bandit.yaml | awk '{print} "
           r"/^\tNo issues identified/ {ok++} /^Files skipped \(0\)/ {ok++} END {exit ok != 2}'")
 # Packages that come only as source code, so that installing them builds them: pip with --no-build-isolation after
 # setuptools.txt, uv with the hashes of the build's setuptools, never a build backend fetched unchecked
