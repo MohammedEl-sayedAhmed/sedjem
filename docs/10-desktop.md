@@ -233,7 +233,7 @@ iscc desktop/installer.iss           # Windows only (Inno Setup 6): dist/Sedjem-
 ```
 
 Build on the system you are building for, since PyInstaller doesn't cross-compile. The build is one
-folder, about 470 MB on Linux (CTranslate2, onnxruntime, sherpa-onnx, the FFmpeg libraries,
+folder, about 570 MB on Linux (CTranslate2, onnxruntime, sherpa-onnx, the FFmpeg libraries,
 transcribe.cpp with its CPU and Vulkan backends, numpy); models and NVIDIA's CUDA libraries are not
 included, and the app downloads them when asked. The same executable
 runs the model worker (`Sedjem --transcribe …`), so each transcription still gets its own process,
@@ -483,5 +483,5 @@ hand, and the tray by hand ([what was checked, and what not yet](#what-was-check
   NVIDIA GPUs once the NVIDIA libraries are downloaded ([the command line](05-command-line.md#gpu)). The
   Vulkan path was measured on an integrated Intel GPU; the CUDA path is covered by tests with stand-ins
   but hasn't run on an NVIDIA card yet.
-- Size: about 470 MB unpacked, which could shrink by dropping the unused CPU variants of
-  transcribe.cpp.
+- Size: about 570 MB unpacked on Linux and 350 MB on Windows, which could shrink by dropping the
+  unused CPU variants of transcribe.cpp.
