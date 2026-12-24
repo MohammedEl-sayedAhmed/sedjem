@@ -17,8 +17,10 @@ JSON-RPC error, and its connection is closed:
   401  no token, or a wrong one, with the same answer for both
   405  any method but POST: there is no stream to open with GET, and no session to end with DELETE
   415, 406, 411, 413  not JSON, an answer in JSON not accepted, no Content-Length, over 8 MB (mcp.MAX_MESSAGE)
-No answer has a header that lets a web page read it (CORS), and none is a page or a file. Nothing of a request is
-written to any log here; the token is never in an address, an answer to an assistant or an error.
+No answer has a header that lets a web page read it (CORS), and none is a page or a file. Each says that only its own
+origin may load it, so a page's request fails as on a port where nothing listens, and none names Sedjem in a header.
+Nothing of a request is written to any log here; the token is never in an address, an answer to an assistant
+or an error.
 
 The token is 32 random bytes, in secrets.json under "mcp:http" (Config.save_key), made when the switch is first
 turned on. The page gets it only when the user asks for it (app/server.py, assistants_token), and a new one takes
@@ -318,9 +320,7 @@ class Handler(BaseHTTPRequestHandler):
     timeout = RECEIVE_SECONDS          # also for an answer that the client doesn't read
     disable_nagle_algorithm = True     # the headers and the body are two writes: the second doesn't wait
     server: Listener
-
-    def version_string(self):
-        return "Sedjem"
+    keys: Keys                         # what the request that is being answered was let in with
 
     def log_message(self, fmt, *args):
         pass
@@ -329,12 +329,14 @@ class Handler(BaseHTTPRequestHandler):
     def answer(self, status, message=None, headers=(), close=False):
         """A JSON answer, or none at all (202)."""
         body = b"" if message is None else mcp.encode(message)
-        self.send_response(status)
+        self.send_response_only(status)  # (send_response would add a Server header)
+        self.send_header("Date", self.date_time_string())
         if message is not None:
             self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         for name, value in headers:
             self.send_header(name, value)
         if close:
@@ -471,7 +473,13 @@ class Handler(BaseHTTPRequestHandler):
                     rid = message["id"] if mcp.good_id(message["id"]) else None
                     raise Refused(400, f"Header mismatch: {name} must be there once and be the same as in the body",
                                   HEADER_MISMATCH, rid=rid, close=False)
-        answer = self.mcp_server().handle(message)
+        server = self.mcp_server()
+        version = self.headers.get("MCP-Protocol-Version", meta.get(mcp.VERSION_KEY))
+        if version not in mcp.MODERN:  # also for a ping or a notification, which the server doesn't ask for a version
+            rid = message["id"] if mcp.good_id(message.get("id")) else None
+            return 400, mcp.error(rid, mcp.UNSUPPORTED_VERSION, "Unsupported protocol version",
+                                  {"supported": server.supported, "requested": version}), []
+        answer = server.handle(message)
         if answer is None:
             return 202, None, []
         return STATUS.get(answer["error"]["code"], 200) if "error" in answer else 200, answer, []

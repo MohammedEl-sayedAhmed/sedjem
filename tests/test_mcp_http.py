@@ -145,8 +145,7 @@ class Checks(Case):
         status, headers, answer = self.modern("server/discover")
         self.assertEqual((status, headers["Content-Type"]), (200, "application/json"))
         self.assertIn(MODERN, answer["result"]["supportedVersions"])
-        self.assertEqual((headers["Cache-Control"], headers["X-Content-Type-Options"], headers["Server"]),
-                         ("no-store", "nosniff", "Sedjem"))
+        self.assertEqual((headers["Cache-Control"], headers["X-Content-Type-Options"]), ("no-store", "nosniff"))
 
     def test_only_the_literal_address_is_a_host(self):
         for host in (f"localhost:{self.port}", f"[::1]:{self.port}", f"evil.example:{self.port}", "evil.example",
@@ -281,6 +280,16 @@ class Checks(Case):
                     self.assertNotIn(part, lower)
                 self.assertIn(b'"jsonrpc":"2.0"', answer)
 
+    def test_no_answer_names_sedjem_in_a_header_or_can_be_loaded_by_a_page(self):
+        """A page's request without CORS then fails as it does on a port where nothing listens."""
+        for name, answer in {"an answer": self.modern("ping"), "a notification": self.ask({"jsonrpc": "2.0", "method": "x"}, self.hello()[0]),
+                             "another host": self.ask(headers={"Host": "x"}), "an origin": self.ask(headers={"Origin": "null"}),
+                             "a method that isn't one": self.ask(method="NOPE"), "a path": self.ask(path="/x")}.items():
+            with self.subTest(name):
+                self.assertEqual(answer[1].get_all("Cross-Origin-Resource-Policy"), ["same-origin"])
+                self.assertIsNone(answer[1]["Server"])
+                self.assertIsNotNone(answer[1]["Date"])
+
     def test_the_app_secret_does_not_open_the_endpoint(self):
         from app import session
         secret = session.Session(self.cfg.storage).secret
@@ -358,6 +367,16 @@ class Version2026(Case):
         headers = {"MCP-Protocol-Version": MODERN, "Mcp-Method": "notifications/cancelled"}
         status, _, answer = self.ask({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"_meta": meta()}}, headers)
         self.assertEqual((status, answer), (202, None))
+
+    def test_an_unsupported_version_is_refused_for_every_message(self):
+        sid, _ = self.hello("2025-06-18")
+        notification = {"jsonrpc": "2.0", "method": "notifications/cancelled"}
+        for body, rid in ((rpc("ping"), 1), (rpc("tools/list"), 1), (notification, None),
+                          ({**notification, "params": {"_meta": meta("1999-01-01")}}, None)):
+            with self.subTest(body=body):
+                _, answer = self.refused(400, mcp.UNSUPPORTED_VERSION, body=body, headers={**sid, "MCP-Protocol-Version": "1999-01-01"})
+                self.assertEqual((answer["id"], answer["error"]["data"]["requested"]), (rid, "1999-01-01"))
+        self.refused(400, mcp.UNSUPPORTED_VERSION, body={**notification, "params": {"_meta": meta("1999-01-01")}})
 
     def test_messages_that_are_none(self):
         headers = {"MCP-Protocol-Version": MODERN, "Mcp-Method": "ping"}
