@@ -26,6 +26,7 @@ COURSE = {"id": "PLpython", "title": "Python for beginners", "url": "https://www
 LECTURE = lambda n: {"course": {**COURSE, "index": n}, "youtube_id": f"vidpython0{n}",
                      "source_url": f"https://www.youtube.com/watch?v=vidpython0{n}", "created": "2026-10-19T11:00:00+03:00"}
 CLIENTS = ["Claude Desktop", "Claude Code", "Cursor", "VS Code"]
+REMOVE_FIRST = "If sedjem is set up there already, run claude mcp remove --scope user sedjem first."
 
 
 def clipboard(page):
@@ -83,7 +84,8 @@ class Assistants(UiTestCase):
         self.assertEqual(self.texts("#settings .ai-snippet-head b"), CLIENTS)
         self.assertEqual(self.page.eval_on_selector_all("#settings .ai-code", "els => els.map(e => e.textContent)"),
                          [s["text"] for s in snippets])
-        self.assertEqual(self.texts("#settings .ai-snippet-head .hint")[1], "Run it in a terminal")
+        self.assertEqual(self.texts("#settings .ai-snippet-head .hint")[1], f"Run it in a terminal. {REMOVE_FIRST}")
+        self.assertEqual(self.texts("#settings .ai-snippet-head .hint")[2], "Add it to ~/.cursor/mcp.json")
         self.assertEqual(self.texts("#settings [data-ai-copy]"), ["Copy"] * 4)
         self.assertTrue(self.page.is_disabled("#aiClear"), "nothing to clear")
         self.assertIn("Nothing yet", self.page.inner_text("#settings .ai-sec:last-child .ai-empty"))
@@ -414,6 +416,11 @@ class OverHttp(UiTestCase):
         self.assertEqual(self.page.eval_on_selector_all(".ai-http .ai-snippet b", "els => els.map((e) => e.textContent)"),
                          ["Claude Code", "Cursor", "VS Code"])
         self.assertIn("Claude Desktop can't connect", self.page.inner_text(".ai-http-note"))
+        hints = self.page.eval_on_selector_all(".ai-http .ai-snippet .hint", "els => els.map((e) => e.innerText.replace(/\\s+/g, ' ').trim())")
+        self.assertEqual(hints[0], f"Run it in a terminal. The command holds the token. {REMOVE_FIRST}")
+        self.assertEqual(hints[1], "Add it to ~/.cursor/mcp.json. The file then holds the token.")
+        self.assertTrue(hints[2].endswith('After a new token, point at the stars after "sedjem-token" in that file, press Edit, '
+                                          'paste it, and restart the server.'), hints[2])
         self.show()
         self.page.click("[data-setting=mcp_http]")
         self.toast("Stopped listening")
@@ -549,7 +556,7 @@ class OverHttp(UiTestCase):
         self.assertEqual(self.endpoint.token(), old, "nothing without a yes")
         self.page.once("dialog", lambda d: d.accept())
         self.page.click("#aiHttpNew")
-        self.toast("New token made. Copy each assistant's setting again.")
+        self.toast("New token made. Copy each assistant's setting again, as the line above it says.")
         new = self.endpoint.token()
         self.assertNotEqual(new, old)
         self.assertFalse(self.in_page(new), "hidden before, so hidden now")

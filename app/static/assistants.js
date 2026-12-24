@@ -83,10 +83,15 @@ function aiHiddenSection(hidden) {
       : '<p class="ai-empty">Nothing is hidden. A transcription\'s page can hide it from assistants, and a lecture\'s course bar its whole course.</p>'}</section>`;
 }
 
+// Beside a command that adds Sedjem, in both lists of settings: Claude Code refuses a name that it has already, as when
+// it changes to HTTP or gets a new token
+const aiRemoveFirst = (s) => (s.remove
+  ? ` If sedjem is set up there already, run <code class="mono">${esc(s.remove)}</code> first.` : "");
+
 function aiConnectSection(snippets, http) {
   const blocks = snippets.map((s, i) => `<div class="ai-snippet">
       <div class="ai-snippet-head"><div class="set-text"><b>${esc(s.client)}</b>
-        <span class="hint">${s.kind === "command" ? "Run it in" : "Add it to"} ${esc(s.where)}</span></div>
+        <span class="hint">${s.kind === "command" ? "Run it in" : "Add it to"} ${esc(s.where)}${s.remove ? "." : ""}${aiRemoveFirst(s)}</span></div>
         <button type="button" class="btn btn-sm" data-ai-copy="${i}" aria-label="Copy the setting for ${esc(s.client)}">${ICON.copy} Copy</button></div>
       <pre class="ai-code" tabindex="0" aria-label="The setting for ${esc(s.client)}"><code>${esc(s.text)}</code></pre></div>`).join("");
   return `<section class="ai-sec" aria-labelledby="ai-connect"><h4 id="ai-connect">Connect an assistant</h4>
@@ -144,10 +149,11 @@ function aiHttpSettings(snippets) {
   const token = AI.token !== null ? esc(AI.token) : '<span class="ai-mask" role="img" aria-label="hidden token">••••••••</span>';
   const blocks = snippets.map((s, i) => {
     const holds = s.text.includes("<token>"), command = s.kind === "command";
-    const then = holds ? `The ${command ? "command" : "file then"} holds the token.` : `${s.client} asks for the token once: paste it then.`;
+    const then = holds ? `The ${command ? "command" : "file then"} holds the token.` : `${s.client} asks for the token once: paste it then. `
+      + "After a new token, point at the stars after \"sedjem-token\" in that file, press Edit, paste it, and restart the server.";
     return `<div class="ai-snippet">
       <div class="ai-snippet-head"><div class="set-text"><b>${esc(s.client)}</b>
-        <span class="hint">${command ? "Run it in" : "Add it to"} ${esc(s.where)}. ${esc(then)}</span></div>
+        <span class="hint">${command ? "Run it in" : "Add it to"} ${esc(s.where)}. ${esc(then)}${aiRemoveFirst(s)}</span></div>
         <button type="button" class="btn btn-sm" data-ai-http-copy="${i}" aria-label="Copy the HTTP setting for ${esc(s.client)}">${ICON.copy} Copy</button></div>
       <pre class="ai-code" tabindex="0" aria-label="The HTTP setting for ${esc(s.client)}"><code>${esc(s.text).replace("&lt;token&gt;", token)}</code></pre></div>`;
   }).join("");
@@ -271,7 +277,7 @@ function bindAiHttp() {
   });
   click("#aiHttpTokenCopy", (b) => aiCopyToken(b, (token) => token, "Token copied"));
   click("#aiHttpNew", (b) => {
-    if (confirm("Make a new token? The token in use now stops working at once. Every assistant connected over HTTP has to get the new one: copy its setting again.")) aiBusy(b, aiNewToken);
+    if (confirm("Make a new token? The token in use now stops working at once. Every assistant connected over HTTP has to get the new one: copy its setting again, as the line above it says.")) aiBusy(b, aiNewToken);
   });
   $$("#settings [data-ai-http-copy]").forEach((b) => (b.onclick = () => {
     const s = AI.data.http.snippets[+b.dataset.aiHttpCopy], said = `Copied for ${s.client}`;
@@ -315,7 +321,7 @@ async function aiNewToken() {
   try { token = await aiAskToken(true); } catch (e) { toast(e.message, "error"); return false; }
   if (AI.token !== null) AI.token = token;  // shown stays shown, hidden stays hidden
   redrawTab("assistants");
-  toast("New token made. Copy each assistant's setting again.");
+  toast("New token made. Copy each assistant's setting again, as the line above it says.");
   return true;
 }
 

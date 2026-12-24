@@ -293,7 +293,8 @@ def console_python(exe):
 
 
 def snippets(cfg, name="sedjem"):
-    """The configuration for each assistant, ready to copy: [{"client", "where", "kind", "text"}]."""
+    """The configuration for each assistant, ready to copy: [{"client", "where", "kind", "text"}]. Claude Code's has
+    "remove" too: it doesn't add a server whose name it has already, so that command comes first then."""
     command, args, env = launch(cfg)
     server = {"command": command, "args": args, **({"env": env} if env else {})}
     desktop = {"win32": r"%APPDATA%\Claude\claude_desktop_config.json",
@@ -306,7 +307,7 @@ def snippets(cfg, name="sedjem"):
     return [
         {"client": "Claude Desktop", "where": desktop, "kind": "json",
          "text": json.dumps({"mcpServers": {name: server}}, indent=2, ensure_ascii=False)},
-        {"client": "Claude Code", "where": "a terminal", "kind": "command", "text": _command_line(code)},
+        {"client": "Claude Code", "where": "a terminal", "kind": "command", "text": _command_line(code), "remove": _remove(name)},
         {"client": "Cursor", "where": "~/.cursor/mcp.json", "kind": "json",
          "text": json.dumps({"mcpServers": {name: server}}, indent=2, ensure_ascii=False)},
         {"client": "VS Code", "where": ".vscode/mcp.json in a folder, or the user's mcp.json", "kind": "json",
@@ -325,12 +326,16 @@ def http_snippets(url, name="sedjem"):
            "password": True}
     vscode = {"type": "http", "url": url, "headers": {"Authorization": f"Bearer ${{input:{name}-token}}"}}
     return [
-        {"client": "Claude Code", "where": "a terminal", "kind": "command", "text": _command_line(code)},
+        {"client": "Claude Code", "where": "a terminal", "kind": "command", "text": _command_line(code), "remove": _remove(name)},
         {"client": "Cursor", "where": "~/.cursor/mcp.json", "kind": "json",
          "text": json.dumps({"mcpServers": {name: {"url": url, "headers": header}}}, indent=2)},
         {"client": "VS Code", "where": ".vscode/mcp.json in a folder, or the user's mcp.json", "kind": "json",
          "text": json.dumps({"inputs": [ask], "servers": {name: vscode}}, indent=2)},
     ]
+
+
+def _remove(name):
+    return _command_line(["claude", "mcp", "remove", "--scope", "user", name])
 
 
 def _command_line(parts):
