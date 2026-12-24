@@ -31,6 +31,9 @@ from app.config import Config  # noqa: E402
 from app.server import make_server  # noqa: E402
 from media import make_clip  # noqa: E402
 
+# What a converted video has: H.264, or VP9 where no H.264 encoder works (app/video.py), and its sound
+MADE, SOUND = ("vp9", "opus") if video.encoder() == "libvpx-vp9" else ("h264", "aac")
+
 
 def streams(path):
     """[(type, codec, width, height)] of a file, its rotation and its length in seconds."""
@@ -44,6 +47,11 @@ def streams(path):
 def frames(path):
     with av.open(str(path)) as c:
         return sum(1 for p in c.demux(video=0) if p.size)
+
+
+def key_frames(path):
+    with av.open(str(path)) as c:
+        return sum(1 for p in c.demux(video=0) if p.size and p.is_keyframe)
 
 
 def faststart(path):
@@ -64,8 +72,58 @@ class MakeVideo(unittest.TestCase):
         dst = self.tmp / f"{src.name}.out.mp4"
         return video.make(src, dst, kw.get("progress", lambda t: None), kw.get("cancelled", lambda: False)), dst
 
-    def test_an_h264_encoder_is_found(self):
-        self.assertIn(video.encoder(), video.ENCODERS, "PyAV's FFmpeg should have libx264")
+    def test_an_encoder_is_found(self):
+        self.assertIn(video.encoder(), video.ENCODERS, "PyAV's FFmpeg should have libvpx-vp9 at least")
+
+    @unittest.skipUnless("libx264" in av.codecs_available, "this FFmpeg has no x264")
+    def test_x264_comes_first_where_there_is_one(self):
+        with mock.patch.object(video, "_found", []):
+            self.assertEqual(video.encoder(), "libx264")
+
+    def check_key_frames(self, name):
+        """In Motion JPEG every picture is a key frame. In the video made from it they must not all be."""
+        src = make_clip(self.tmp / f"{name}.avi", 320, 180, vcodec="mjpeg", acodec="libmp3lame", rate=44100,
+                        pix_fmt="yuvj420p")
+        self.assertEqual((key_frames(src), frames(src)), (20, 20))
+        with mock.patch.object(video, "_found", [name]):
+            _, dst = self.make(src)
+        self.assertEqual(frames(dst), 20)
+        self.assertLessEqual(key_frames(dst), 2, "the encoder places the key frames, one every 2 seconds or so")
+
+    def test_vp9_places_its_own_key_frames(self):
+        self.check_key_frames("libvpx-vp9")
+
+    def test_without_an_h264_encoder_it_is_vp9_and_opus_in_mp4(self):
+        webm = make_clip(self.tmp / "vp9.webm", 320, 180, vcodec="libvpx-vp9", acodec="libopus")
+        tall = make_clip(self.tmp / "tall.mov", 960, 1080, seconds=1)  # H.264 and AAC, too high to copy
+        old = make_clip(self.tmp / "mpeg4.avi", 320, 180, vcodec="mpeg4", acodec="libmp3lame", rate=44100)
+        for src, width, height, pictures in (webm, 320, 180, 20), (tall, 640, 720, 10), (old, 320, 180, 20):
+            with self.subTest(src.name), mock.patch.object(video, "_found", ["libvpx-vp9"]):
+                shown, dst = self.make(src)
+                self.assertEqual(shown, {"width": width, "height": height})
+                found, _, seconds = streams(dst)
+                self.assertEqual(found, [("video", "vp9", width, height), ("audio", "opus", None, None)])
+                self.assertTrue(faststart(dst))
+                self.assertEqual(frames(dst), pictures)
+                self.assertAlmostEqual(seconds, pictures / 10, delta=0.15)
+
+    @unittest.skipUnless(sys.platform == "win32", "h264_mf is the H.264 encoder of Windows")
+    def test_the_h264_encoder_of_windows(self):
+        """The tests' log says whether this Windows has the encoder: ok, or skipped with the reason."""
+        self.assertIn("h264_mf", av.codecs_available, "PyAV's FFmpeg should know Windows' encoder")
+        if not video._works("h264_mf"):
+            self.skipTest("this Windows has no H.264 encoder that h264_mf can use (Media Foundation)")
+        src = make_clip(self.tmp / "windows.webm", 320, 180, vcodec="libvpx-vp9", acodec="libopus")
+        with mock.patch.object(video, "_found", ["h264_mf"]):
+            shown, dst = self.make(src)
+        self.assertEqual(shown, {"width": 320, "height": 180})
+        found, _, seconds = streams(dst)
+        self.assertEqual(found, [("video", "h264", 320, 180), ("audio", "aac", None, None)])
+        with av.open(str(dst)) as c:
+            self.assertEqual(sum(1 for _ in c.decode(video=0)), 20, "every picture can be read back")
+        self.assertTrue(faststart(dst))
+        self.assertAlmostEqual(seconds, 2.0, delta=0.15)
+        self.check_key_frames("h264_mf")
 
     def test_audio_only_has_no_video(self):
         wav = self.tmp / "call.wav"
@@ -122,14 +180,14 @@ class MakeVideo(unittest.TestCase):
         self.assertEqual([x[:2] for x in found], [("video", "h264"), ("audio", "aac")])
         self.assertAlmostEqual(seconds, 2.0, delta=0.1)
 
-    def test_other_codecs_are_converted_to_h264_and_aac(self):
+    def test_other_codecs_are_converted(self):
         src = make_clip(self.tmp / "call.webm", 321, 241, vcodec="libvpx-vp9", acodec="libopus")
         self.assertFalse(video.plan(src)["copy_video"])
         progress = []
         shown, dst = self.make(src, progress=progress.append)
-        self.assertEqual(shown, {"width": 320, "height": 240}, "an even size, as H.264 in 4:2:0 needs")
+        self.assertEqual(shown, {"width": 320, "height": 240}, "an even size, as 4:2:0 needs")
         found, _, seconds = streams(dst)
-        self.assertEqual(found, [("video", "h264", 320, 240), ("audio", "aac", None, None)])
+        self.assertEqual(found, [("video", MADE, 320, 240), ("audio", SOUND, None, None)])
         with av.open(str(dst)) as c:
             self.assertEqual(c.streams.video[0].codec_context.pix_fmt, "yuv420p")
         self.assertTrue(faststart(dst))
@@ -142,7 +200,7 @@ class MakeVideo(unittest.TestCase):
         shown, dst = self.make(src)
         self.assertEqual(shown, {"width": 320, "height": 180})
         found, _, seconds = streams(dst)
-        self.assertEqual([x[:2] for x in found], [("video", "h264"), ("audio", "aac")])
+        self.assertEqual([x[:2] for x in found], [("video", MADE), ("audio", SOUND)])
         self.assertAlmostEqual(seconds, 2.0, delta=0.15)
 
     def test_a_taller_video_is_made_720_high(self):
@@ -151,7 +209,7 @@ class MakeVideo(unittest.TestCase):
         self.assertFalse(p["copy_video"])
         shown, dst = self.make(src)
         self.assertEqual(shown, {"width": 640, "height": 720})
-        self.assertEqual(streams(dst)[0][0], ("video", "h264", 640, 720))
+        self.assertEqual(streams(dst)[0][0], ("video", MADE, 640, 720))
 
     def test_more_than_30_frames_a_second_are_thinned(self):
         src = make_clip(self.tmp / "screen.mp4", 320, 180, seconds=2, fps=60)
@@ -165,16 +223,16 @@ class MakeVideo(unittest.TestCase):
         shown, dst = self.make(src)
         self.assertEqual(shown, {"width": 404, "height": 720}, "720 high as it is shown")
         found, turn, _ = streams(dst)
-        self.assertEqual((found[0], turn), (("video", "h264", 720, 404), 90))
+        self.assertEqual((found[0], turn), (("video", MADE, 720, 404), 90))
         self.assertEqual(video.size(dst), shown)
 
-    def test_without_an_h264_encoder_only_copying_works(self):
+    def test_without_an_encoder_only_copying_works(self):
         webm = make_clip(self.tmp / "noenc.webm", 160, 120, vcodec="libvpx-vp9", acodec="libopus", seconds=1)
         mp4 = make_clip(self.tmp / "noenc.mp4", 160, 120, seconds=1)
         with mock.patch.object(video, "_found", [""]):
             with self.assertRaises(video.Skipped) as e:
                 self.make(webm)
-            self.assertIn("no H.264 encoder", str(e.exception))
+            self.assertIn("no encoder to convert the video", str(e.exception))
             self.assertEqual(self.make(mp4)[0], {"width": 160, "height": 120})
         self.assertFalse((self.tmp / "noenc.webm.out.mp4").exists())
 
@@ -328,7 +386,7 @@ class VideoJobs(unittest.TestCase):
         r = self.wait(job["id"])
         self.assertEqual(r["job"]["video"], {"width": 240, "height": 136})
         found, _, _ = streams(self.folder(job["id"]) / "video.mp4")
-        self.assertEqual([x[:2] for x in found], [("video", "h264"), ("audio", "aac")])
+        self.assertEqual([x[:2] for x in found], [("video", MADE), ("audio", SOUND)])
         after = self.webm.stat()
         self.assertEqual((after.st_size, after.st_mtime), (before.st_size, before.st_mtime))
 
@@ -394,13 +452,13 @@ class VideoJobs(unittest.TestCase):
         j = r["job"]
         self.assertEqual(j["status"], "done", r)
         self.assertIsNone(j["video"])
-        self.assertIn("no H.264 encoder", j["video_skipped"])
+        self.assertIn("no encoder to convert the video", j["video_skipped"])
         self.assertFalse(r["has_video"])
-        self.assertIn("No video on the job page: this FFmpeg build has no H.264 encoder",
+        self.assertIn("No video on the job page: this FFmpeg build has no encoder",
                       (self.folder(jid) / "log.txt").read_text(encoding="utf-8"))
         self.assertFalse(list(self.folder(jid).glob("source.*")), "the upload is deleted all the same")
         rows = {x["label"]: x["value"] for g in r["detail_groups"] for x in g["rows"]}
-        self.assertTrue(rows["Video"].startswith("VP9, not on the job page: this FFmpeg build has no H.264 encoder"))
+        self.assertTrue(rows["Video"].startswith("VP9, not on the job page: this FFmpeg build has no encoder"))
 
     def test_a_downloaded_video_mp4_is_used_as_it_is(self):
         """A job whose folder already has video.mp4 (a download): the audio comes from it, the file stays."""

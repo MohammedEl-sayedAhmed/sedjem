@@ -12,6 +12,8 @@ The settings, saved like the others in <storage>/settings.json and changed in Se
   mcp_files       assistants may transcribe recordings inside the folders in mcp_folders (default off)
   mcp_folders     those folders: absolute paths, at most MAX_FOLDERS (~ for the home folder is expanded when saved)
   mcp_hosted      assistants may choose a hosted model, which uploads the recording (default off: local models only)
+  mcp_http        assistants may also connect to the running app over HTTP on this computer (app/mcp_http.py; default
+                  off). Every other setting holds for both ways to connect.
 The four switches that let an assistant act are off until the user turns them on, for the same reason as saving:
 transcript text and web pages can hold words that try to steer an assistant. An assistant starts a transcription
 through the running app (app/server.py checks these rules again for every request that names an assistant), and
@@ -291,7 +293,8 @@ def console_python(exe):
 
 
 def snippets(cfg, name="sedjem"):
-    """The configuration for each assistant, ready to copy: [{"client", "where", "kind", "text"}]."""
+    """The configuration for each assistant, ready to copy: [{"client", "where", "kind", "text"}]. Claude Code's has
+    "remove" too: it doesn't add a server whose name it has already, so that command comes first then."""
     command, args, env = launch(cfg)
     server = {"command": command, "args": args, **({"env": env} if env else {})}
     desktop = {"win32": r"%APPDATA%\Claude\claude_desktop_config.json",
@@ -304,12 +307,35 @@ def snippets(cfg, name="sedjem"):
     return [
         {"client": "Claude Desktop", "where": desktop, "kind": "json",
          "text": json.dumps({"mcpServers": {name: server}}, indent=2, ensure_ascii=False)},
-        {"client": "Claude Code", "where": "a terminal", "kind": "command", "text": _command_line(code)},
+        {"client": "Claude Code", "where": "a terminal", "kind": "command", "text": _command_line(code), "remove": _remove(name)},
         {"client": "Cursor", "where": "~/.cursor/mcp.json", "kind": "json",
          "text": json.dumps({"mcpServers": {name: server}}, indent=2, ensure_ascii=False)},
         {"client": "VS Code", "where": ".vscode/mcp.json in a folder, or the user's mcp.json", "kind": "json",
          "text": json.dumps({"servers": {name: {"type": "stdio", **server}}}, indent=2, ensure_ascii=False)},
     ]
+
+
+def http_snippets(url, name="sedjem"):
+    """The configuration of the assistants that can connect to url (app/mcp_http.py), as snippets(). The token's place
+    says <token>: the page puts it in when the user asks for it. VS Code asks the user for it and keeps it itself.
+    Claude Desktop isn't here: it can't connect to an address on this computer."""
+    header = {"Authorization": "Bearer <token>"}
+    code = ["claude", "mcp", "add", "--transport", "http", "--scope", "user", name, url,
+            "--header", "Authorization: Bearer <token>"]  # (--header last: it takes every value after it)
+    ask = {"type": "promptString", "id": f"{name}-token", "description": "The token from Sedjem's Settings, Assistants",
+           "password": True}
+    vscode = {"type": "http", "url": url, "headers": {"Authorization": f"Bearer ${{input:{name}-token}}"}}
+    return [
+        {"client": "Claude Code", "where": "a terminal", "kind": "command", "text": _command_line(code), "remove": _remove(name)},
+        {"client": "Cursor", "where": "~/.cursor/mcp.json", "kind": "json",
+         "text": json.dumps({"mcpServers": {name: {"url": url, "headers": header}}}, indent=2)},
+        {"client": "VS Code", "where": ".vscode/mcp.json in a folder, or the user's mcp.json", "kind": "json",
+         "text": json.dumps({"inputs": [ask], "servers": {name: vscode}}, indent=2)},
+    ]
+
+
+def _remove(name):
+    return _command_line(["claude", "mcp", "remove", "--scope", "user", name])
 
 
 def _command_line(parts):

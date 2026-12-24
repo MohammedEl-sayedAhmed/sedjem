@@ -23,7 +23,7 @@
 .ai-snippet-head .set-text .hint { overflow-wrap: anywhere; }
 /* wrapped, so a long path is read whole; Copy copies the text as it is */
 .ai-code {
-  margin: 0; padding: 10px 12px; max-height: 360px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;
+  margin: 0; padding: 10px 12px; max-height: 380px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;
   font: 12px/1.55 var(--mono); color: var(--text); background: var(--sunken);
   border: 1px solid var(--border); border-radius: 8px;
 }
@@ -46,8 +46,31 @@
 .ai-folder-field input { width: 100%; height: 30px; font: 12.5px var(--mono); }
 .set-sub .ai-folder-add .btn { align-self: flex-end; }
 
+/* over HTTP: the address and the token under the switch, and why Sedjem isn't listening */
+.ai-http { margin-top: 18px; }
+.ai-http-h { font-size: 13.5px; font-weight: 650; margin: 0 0 8px; }
+.ai-http-h:focus { outline: none; }
+.ai-http-sub { gap: 12px; padding-top: 2px; padding-bottom: 14px; }
+.ai-http-sub .rm-error { margin: 0; }
+.ai-http-sub .rm-error p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.ai-http-sub .rm-error code { font-size: 12px; }
+.ai-http-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.ai-http-field > label { font-size: 13px; font-weight: 580; }
+.ai-http-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* geometricPrecision: without it Chromium can leave out an underscore at a screen scale of 1.5, and a token has them */
+.ai-http-row input {
+  flex: 1 1 220px; min-width: 0; height: 30px; padding: 0 10px; font: 12.5px var(--mono); text-rendering: geometricPrecision;
+  background: var(--sunken);
+}
+.set-sub .ai-http-row .btn { align-self: center; }
+.ai-http-new { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-left: -10px; }
+.ai-http-new .hint { margin: 0 0 0 10px; }
+.ai-http-lead { margin: 14px 0 10px; }
+.ai-http-note { margin-top: 10px; }
+.ai-mask { letter-spacing: .08em; color: var(--muted); }
+
 .ai-copy-box { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-[data-ai-show][aria-disabled="true"], [data-ai-key][aria-disabled="true"] { opacity: .6; cursor: progress; }
+[data-ai-show][aria-disabled="true"], [data-ai-key][aria-disabled="true"], .ai-http [aria-disabled="true"] { opacity: .6; cursor: progress; }
 
 .ai-log { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 .ai-log li { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 2px 12px; padding: 9px 14px; font-size: 13px; line-height: 1.45; background: var(--surface); }
@@ -70,7 +93,7 @@
 
 @media (max-width: 720px) {
   .ai-log li { grid-template-columns: minmax(0, 1fr); }
-  .ai-folders { padding-left: 14px; }
+  .ai-folders, .ai-http-sub { padding-left: 14px; }
   .ai-folder-list li { flex-wrap: wrap; row-gap: 4px; }
   .ai-folder-path { flex-basis: 100%; }
   .ai-snippet-head { flex-wrap: wrap; }

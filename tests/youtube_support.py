@@ -18,6 +18,8 @@ from pathlib import Path
 import av
 import numpy as np
 
+from media import H264
+
 _media = {}
 _media_lock = threading.Lock()
 
@@ -38,18 +40,14 @@ def write_media(path, kind, seconds=3, width=160, height=90, fps=10, rate=16000)
     with av.open(str(path), "w", format="webm" if kind == "opus" else "mp4") as c:
         v = a = None
         if kind in ("video", "both"):
-            v = c.add_stream("libx264", rate=fps)
-            v.width, v.height, v.pix_fmt = width, height, "yuv420p"
+            v = H264(c, width, height, fps)
         if kind in ("audio", "both", "opus"):
             a = c.add_stream("libopus" if kind == "opus" else "aac", rate=48000 if kind == "opus" else rate)
             a.layout = "mono"
         if v:
             for i in range(int(seconds * fps)):
                 frame = av.VideoFrame.from_ndarray(np.full((height, width, 3), (i * 23) % 255, dtype=np.uint8), format="rgb24")
-                for p in v.encode(frame):
-                    c.mux(p)
-            for p in v.encode(None):
-                c.mux(p)
+                c.mux(v.packets(frame))
         if a:
             sr = a.rate
             t = np.arange(int(seconds * sr)) / sr

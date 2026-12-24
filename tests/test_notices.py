@@ -22,7 +22,8 @@ assert spec and spec.loader
 notices = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(notices)
 
-LOCKED = dict(re.findall(r"^([\w.-]+)==([^\s;\\]+)", (ROOT / ".github/locks/ci.txt").read_text(encoding="utf-8"), re.M))
+# what the desktop build installs
+LOCKED = dict(re.findall(r"^([\w.-]+)==([^\s;\\]+)", (ROOT / ".github/locks/source.txt").read_text(encoding="utf-8"), re.M))
 
 
 def installed(name):
@@ -209,6 +210,16 @@ class Build(unittest.TestCase):
     def test_only_what_is_bundled_is_listed(self):
         self.add("unused", {"LICENSE": "x"})
         self.assertNotIn("unused", self.write())
+
+    def test_the_packages_in_a_build(self):
+        # desktop/build.py compares them with those that only the tests need
+        self.add("Two.Words", {"LICENSE": "x"}, ["two_words/__init__.py"])
+        self.add("native", {"LICENSE": "x"}, ["native/_c.abi3.so"])
+        self.add("unused", {"LICENSE": "x"})
+        self.write()
+        dists = list(metadata.distributions(path=[str(self.site)]))
+        with mock.patch.object(notices.metadata, "distributions", lambda: dists):
+            self.assertEqual(notices.bundled(self.work), {"two-words", "native"})
 
     def test_a_package_without_a_licence_stops_the_build(self):
         self.add("bare", {}, ["bare.py"])

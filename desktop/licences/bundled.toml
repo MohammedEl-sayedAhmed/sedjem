@@ -475,17 +475,6 @@ licence = "MIT"
 files = ["polyfill.js"]
 texts = ["pywebview/symbol-es6-LICENSE.txt"]
 
-[packages.pywin32]
-version = "312"
-# By its texts; its metadata says only PSF
-licence = "BSD-3-Clause, with others for parts, each in the texts"
-own = ["pywintypes3*.dll", "pythoncom3*.dll", "perfmondata.dll", "pyisapi_loader.dll"]
-
-[[packages.pywin32.libraries]]
-name = "Scintilla"
-licence = "HPND"
-files = ["scintilla.dll"]
-
 [packages.sherpa-onnx]
 version = "2.0.4"
 licence = "Apache-2.0"
