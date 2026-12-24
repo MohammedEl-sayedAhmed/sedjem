@@ -588,6 +588,28 @@ class Listening(Case):
         self.turn(False)
         self.assertIsNone(self.endpoint.view()["error"])
 
+    def test_a_new_token_while_another_program_has_the_port(self):
+        """Assistants may have sent that program the token, so a new one can be made before Sedjem listens again."""
+        self.turn(True)
+        old = self.endpoint.token()
+        sid, _ = self.hello()
+        self.turn(False)
+        with socket.socket() as other:
+            other.bind(("127.0.0.1", 0))
+            other.listen()
+            self.config_port(other.getsockname()[1])
+            self.cfg = Config(home=self.home)
+            self.endpoint = self.new_endpoint()
+            self.turn(True)
+            self.assertEqual((self.endpoint.view()["listening"], self.endpoint.view()["fix"]), (False, "program"))
+            self.assertEqual(self.endpoint.token(), old, "no new one by itself: every assistant's setting would break")
+            new = self.endpoint.token(new=True)
+        self.turn(True)
+        self.assertTrue(self.endpoint.view()["listening"])
+        self.refused(401, headers={"Authorization": f"Bearer {old}"})
+        self.assertEqual(self.modern("ping", headers={"Authorization": f"Bearer {new}"})[0], 200)
+        self.refused(404, body=rpc("ping"), headers=sid)
+
     def test_a_start_waits_for_a_port_that_is_let_go(self):
         with socket.socket() as other:
             other.bind(("127.0.0.1", 0))
