@@ -432,7 +432,7 @@ class DesktopBuild(unittest.TestCase):
     def test_pull_requests_that_change_the_build_are_built_and_never_published(self):
         paths = triggers(self.data)["pull_request"]["paths"]
         for path in ("desktop/build.py", "desktop/installer.iss", "requirements.txt", "requirements-desktop.txt",
-                     "requirements-dev.txt", ".github/locks/ci.txt", ".github/locks/setuptools.txt",
+                     "requirements-dev.txt", ".github/locks/ci.txt", ".github/locks/source.txt", ".github/locks/setuptools.txt",
                      "app/__main__.py", "app/desktop.py", "app.sh", "app.cmd",
                      ".github/workflows/tests.yml", ".github/scripts/release.py", ".github/scripts/run_tests.py"):
             with self.subTest(path):
@@ -473,6 +473,26 @@ class DesktopBuild(unittest.TestCase):
         self.assertEqual(step["env"]["SEDJEM_UI_TRACES"], "ui-failures")
         self.assertEqual(step["env"]["SEDJEM_DBUS_REQUIRED"], DBUS_REQUIRED)
         self.assertEqual(by_name["Upload the failed browser tests' traces and screenshots"]["if"], "failure()")
+
+    def test_the_app_is_built_without_the_test_tools(self):
+        """The tests run with ci.txt's packages; then a new environment gets the app's own lock, and the self-test from
+        source and the build run in it."""
+        by_name = steps(self.jobs["build"])
+        names = list(by_name)
+        tests, install = "Tests (the hosted services are local stand-ins; no models needed)", by_name["Install (for the build)"]
+        self.assertIn(f"-r {LOCKS}/ci.txt", by_name["Install (for the tests)"]["run"])
+        order = ["Install (for the tests)", tests, "Install (for the build)", "Self-test from source", "Build"]
+        self.assertEqual([name for name in names if name in order], order)
+        self.assertIn('python -m venv "$RUNNER_TEMP/build-env"\n', install["run"])
+        self.assertNotIn("--system-site-packages", install["run"])
+        self.assertEqual(re.findall(r"^(\S+) -m pip install .*-r (\S+)$", install["run"], re.M),
+                         [('"$python"', f"{LOCKS}/setuptools.txt"), ('"$python"', f"{LOCKS}/source.txt")])
+        for name in ("Self-test from source", "Build"):
+            self.assertRegex(by_name[name]["run"], r'^"\$BUILD_PYTHON" ')
+            self.assertEqual(by_name[name]["env"]["BUILD_PYTHON"], "${{ steps.%s.outputs.python }}" % install["id"])
+        # no later step runs the Python that has the test tools
+        for name in names[names.index("Install (for the build)") + 1:]:
+            self.assertNotRegex(by_name[name].get("run", ""), r"(?m)(?:^|[\s;&|(])(?:python3?|py|pip)(?:\.exe)?\s", name)
 
     def test_the_build_updates_the_newest_release_as_update_now_does(self):
         flags = re.search(r"^INSTALLER_FLAGS = (\[.*\])$", (ROOT / "app" / "updates.py").read_text(encoding="utf-8"), re.M)
