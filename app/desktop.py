@@ -677,7 +677,7 @@ def quit_running(storage, wait=60.0):
     deadline = time.monotonic() + wait
     while time.monotonic() < deadline:
         if not theirs.answers(port, timeout=1):
-            time.sleep(1)  # the server stops a moment before its process ends
+            time.sleep(2)  # the server stops a moment before its process ends, which the installer waits for
             return 0
         time.sleep(0.25)
     return 1
