@@ -18,6 +18,7 @@ Run: .venv/bin/python -m unittest discover -s tests -p "test_mcp_http.py" -v
 """
 import base64
 import contextlib
+import errno
 import hmac
 import http.client
 import io
@@ -27,6 +28,7 @@ import re
 import shutil
 import socket
 import stat
+import subprocess
 import sys
 import tempfile
 import threading
@@ -59,6 +61,21 @@ MEETING = stdio.MEETING
 CLIENT = {"name": "sedjem-tests", "version": "1.0"}
 MODERN = "2026-07-28"
 SEARCH = {"name": "search", "arguments": {"query": "deadline"}}
+# A Sedjem of its own on the data folder given: it listens, runs one tool that doesn't end, and quits when stdin ends
+RUNNING = """
+import sys, time
+from pathlib import Path
+from app import mcp, mcp_http
+from app.config import Config
+from app.jobs import Store
+cfg = Config(home=Path(sys.argv[1]))
+mcp.TOOL["list_courses"]["run"] = lambda lib, call: (print("running", flush=True), time.sleep(60))[1]
+endpoint = mcp_http.Endpoint(cfg, Store(cfg.storage))
+endpoint.start()
+print("listening" if endpoint.view()["listening"] else endpoint.view(), flush=True)
+sys.stdin.read()
+endpoint.stop()
+"""
 
 
 def rpc(method, params=None, rid=1):
@@ -707,9 +724,7 @@ class Listening(Case):
             self.endpoint.start()
             self.assertLess(time.monotonic() - began, 1, "the app's start doesn't wait for it")
             self.assertFalse(self.endpoint.view()["listening"])
-        deadline = time.monotonic() + 10
-        while not self.endpoint.view()["listening"] and time.monotonic() < deadline:
-            time.sleep(0.05)
+        self.wait_until_it_listens()
         self.assertEqual((self.endpoint.view()["listening"], self.endpoint.view()["error"]), (True, None))
 
     def test_quitting_stops_the_wait_and_nothing_listens_after(self):
@@ -739,10 +754,51 @@ class Listening(Case):
                              (False, "port", "http_port in config.toml must be a port number, from 1 to 65535"), port)
 
     def test_a_port_that_sedjem_may_not_use(self):
-        with mock.patch.object(mcp_http, "Listener", side_effect=PermissionError(13, "Permission denied")):
+        with mock.patch.object(mcp_http, "Listener", side_effect=PermissionError(13, "Permission denied")), \
+                mock.patch.object(mcp_http, "WINDOWS", False):  # (there it has another meaning, as below)
             self.turn(True)
         view = self.endpoint.view()
         self.assertEqual((view["fix"], view["error"]), ("port", "Sedjem isn't allowed to use port 0"))
+
+    def test_a_port_that_windows_does_not_give(self):
+        """Windows answers "access denied" when another account's program has the port on all addresses. That program can
+        have got the token, so a new one is offered, and a start waits as for any port in use."""
+        said = "port 0 is in use by another program, or Windows keeps it"
+        for number in (13, 10013):  # (Python makes 13 of Windows' own number)
+            denied = OSError(number, "An attempt was made to access a socket in a way forbidden by its access permissions")
+            self.endpoint = self.new_endpoint()
+            free = mcp_http.Listener(0, self.endpoint)
+            with self.subTest(number), mock.patch.object(mcp_http, "WINDOWS", True):
+                with mock.patch.object(mcp_http, "Listener", side_effect=denied):
+                    self.turn(True)
+                self.assertEqual((self.endpoint.view()["fix"], self.endpoint.view()["error"]), ("program", said))
+                with mock.patch.object(mcp_http, "Listener", side_effect=[denied, denied, free]):
+                    self.endpoint.apply(wait=20)
+                self.assertEqual((self.endpoint.view()["listening"], self.endpoint.view()["error"]), (True, None))
+
+    @unittest.skipUnless(os.name == "nt", "how Windows shares a port")
+    def test_a_port_that_another_program_has_on_all_addresses_on_windows(self):
+        """A real "access denied": for one account Windows gives it when the first bind is exclusive."""
+        with socket.socket() as other:
+            other.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            other.bind(("0.0.0.0", 0))
+            other.listen()
+            port = other.getsockname()[1]
+            self.config_port(port)
+            self.cfg = Config(home=self.home)
+            self.endpoint = self.new_endpoint()
+            self.turn(True)
+            self.assertEqual((self.endpoint.view()["listening"], self.endpoint.view()["fix"]), (False, "program"))
+            self.assertIn(f"port {port} is in use by another program", self.endpoint.view()["error"])
+        self.turn(True)
+        self.assertTrue(self.endpoint.view()["listening"], self.endpoint.view())
+
+    def test_an_old_trouble_does_not_count_once_it_listens(self):
+        """The page can ask in the moment between the two."""
+        self.turn(True)
+        self.endpoint.trouble = mcp_http.Trouble("program", "port 1 is in use by another program")
+        self.assertEqual((self.endpoint.view()["listening"], self.endpoint.view()["error"], self.endpoint.view()["fix"]),
+                         (True, None, None))
 
     @unittest.skipUnless(os.name == "nt", "how Windows shares a port")
     def test_no_other_program_can_take_the_port_on_windows(self):
@@ -753,6 +809,107 @@ class Listening(Case):
                     other.setsockopt(socket.SOL_SOCKET, option, 1)
                 with self.assertRaises(OSError):
                     other.bind(("127.0.0.1", self.port))
+
+    # Windows keeps an exclusive port busy until the connections it accepted have ended, and a tool runs to its end also
+    # when its connection is closed. So these take the same port again at once, on every system
+    def fixed_port(self):
+        """The endpoint on a port that stays the same, switched on."""
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        self.config_port(port)
+        self.cfg = Config(home=self.home)
+        self.endpoint = self.new_endpoint()
+        self.turn(True)
+        self.assertEqual(self.port, port)
+
+    def running(self):
+        """A request whose tool goes on until the test ends, on a connection of its own."""
+        started, go = threading.Event(), threading.Event()
+        slow = mock.patch.dict(mcp.TOOL, {"list_courses": {
+            **mcp.TOOL["list_courses"], "run": lambda lib, call: (started.set(), go.wait(60), "done")[2]}})
+        slow.start()
+        self.addCleanup(slow.stop)
+
+        def ask():
+            with contextlib.suppress(ConnectionError, http.client.BadStatusLine):
+                self.modern("tools/call", {"name": "list_courses"})
+        asking = threading.Thread(target=ask)
+        asking.start()
+        self.addCleanup(asking.join, 20)
+        self.addCleanup(go.set)
+        self.assertTrue(started.wait(20))
+
+    def answers(self):
+        self.assertEqual((self.endpoint.view()["listening"], self.endpoint.view()["error"]), (True, None))
+        self.assertEqual(self.modern("ping")[0], 200)
+
+    def test_off_and_on_again_with_an_open_connection(self):
+        self.fixed_port()
+        for _ in range(3):
+            self.assertEqual(self.modern("ping", connection=self.connection())[0], 200)
+            self.turn(False)
+            self.turn(True)
+            self.answers()
+
+    def test_off_and_on_again_while_a_request_runs(self):
+        self.fixed_port()
+        self.running()
+        self.turn(False)
+        self.turn(True)
+        self.answers()
+
+    def test_off_and_on_again_waits_for_its_own_port(self):
+        """As the start does; a port that this Sedjem didn't have just now is reported at once."""
+        self.fixed_port()
+        self.turn(False)
+        busy, free = OSError(errno.EADDRINUSE, "in use"), mcp_http.Listener(self.cfg.data["assistants"]["http_port"], self.endpoint)
+        with mock.patch.object(mcp_http, "Listener", side_effect=[busy, busy, free]):
+            self.turn(True)
+        self.answers()
+        self.turn(False)
+        self.endpoint.closed -= mcp_http.START_WAIT
+        with mock.patch.object(mcp_http, "Listener", side_effect=busy) as tried:
+            self.turn(True)
+        self.assertEqual((tried.call_count, self.endpoint.view()["fix"]), (1, "program"))
+
+    def wait_until_it_listens(self):
+        deadline = time.monotonic() + 10
+        while not self.endpoint.view()["listening"] and time.monotonic() < deadline:
+            time.sleep(0.05)
+
+    def test_quit_and_start_with_an_open_connection(self):
+        self.fixed_port()
+        for _ in range(3):
+            self.assertEqual(self.modern("ping", connection=self.connection())[0], 200)
+            self.endpoint.stop()
+            self.endpoint = self.new_endpoint()
+            self.endpoint.start()
+            self.wait_until_it_listens()
+            self.answers()
+
+    def test_quit_and_start_while_a_request_runs(self):
+        """In a process of its own, whose end ends the request too."""
+        self.fixed_port()
+        port = self.port
+        self.endpoint.stop()
+        other = subprocess.Popen([sys.executable, "-c", RUNNING, str(self.home)], cwd=ROOT, stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, text=True)
+        self.addCleanup(other.stdout.close)
+        self.addCleanup(other.kill)
+        self.assertEqual(other.stdout.readline().strip(), "listening")
+        c = self.connection(port)
+        body = json.dumps(rpc("tools/call", {"name": "list_courses", "_meta": meta()}))
+        c.request("POST", "/mcp", body, {"Authorization": f"Bearer {self.endpoint.token()}", "Content-Type": "application/json",
+                                         "MCP-Protocol-Version": MODERN, "Mcp-Method": "tools/call", "Mcp-Name": "list_courses"})
+        self.assertEqual(other.stdout.readline().strip(), "running")
+        other.stdin.close()  # quit
+        self.assertEqual(other.wait(20), 0)
+        self.endpoint = self.new_endpoint()
+        self.endpoint.start()
+        self.wait_until_it_listens()
+        self.assertEqual(self.port, port)
+        self.answers()
 
     def test_at_most_so_many_connections(self):
         with mock.patch.object(mcp_http, "MAX_CONNECTIONS", 2):

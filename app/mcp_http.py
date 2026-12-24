@@ -55,6 +55,7 @@ from http.server import BaseHTTPRequestHandler
 from . import mcp
 
 HOST, PORT, PATH = "127.0.0.1", 8767, "/mcp"
+WINDOWS = os.name == "nt"
 KEY = "mcp:http"                                         # the token's name in secrets.json
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")                 # secrets.token_urlsafe(32)
 BEARER = re.compile(r"bearer +([!-~]{1,500})", re.I)
@@ -69,13 +70,13 @@ NAMED = {"tools/call": "name", "prompts/get": "name", "resources/read": "uri"}  
 
 MAX_CONNECTIONS = 16    # at one time; one more is closed
 RECEIVE_SECONDS = 60    # for a whole request to come, from the connection or from the answer before it
-START_WAIT = 3.0        # at a start: a Sedjem that was just closed can hold the port for a moment
+START_WAIT = 3.0        # for a port in use: a Sedjem that was just closed, or this one's own, can hold it for a moment
 LINGER_SECONDS, LINGER_BYTES = 10, 64 << 20  # what is still read of a request that was refused (Handler.linger)
 
 
 class Trouble(Exception):
     """Why Sedjem can't listen, without a full stop. fix, for what the page advises: "program" (another one has the
-    port), "port" (another number is needed) or "token" (it couldn't be saved)."""
+    port, or may have it), "port" (another number is needed) or "token" (it couldn't be saved)."""
 
     def __init__(self, fix, text):
         super().__init__(text)
@@ -132,6 +133,17 @@ class Keys:
 
 # ---- the switch, the port and the token ---------------------------------------------------------------
 
+def taken(error, port):
+    """What to say when a bind failed because another program has the port, or may have it; None for another reason.
+    Windows gives "access denied" (10013, which Python also calls EACCES) for a port that another account's program has
+    on all addresses, and also for one that it keeps for itself, such as for its virtual machines."""
+    if error.errno in (errno.EADDRINUSE, 10048):
+        return f"port {port} is in use by another program"
+    if WINDOWS and error.errno in (errno.EACCES, 10013):
+        return f"port {port} is in use by another program, or Windows keeps it"
+    return None
+
+
 class Endpoint:
     """The address assistants connect to: listening while the switch is on and the app runs (start, apply, stop)."""
 
@@ -141,6 +153,7 @@ class Endpoint:
         self.quitting = threading.Event()
         self.listener = None
         self.trouble = None               # why it isn't listening while the switch is on: a Trouble
+        self.closed = float("-inf")       # when it last stopped listening (time.monotonic)
         self.keys = None                  # of the token in use, once the switch was on
 
     def on(self):
@@ -161,8 +174,11 @@ class Endpoint:
 
     def apply(self, wait=0.0):
         """Listen or stop, as the switch says; already listening, nothing changes. wait: how long to go on trying a
-        port that is in use. The first time, the token is made."""
+        port that is in use; just after this listener stopped, the port can be its own, still busy with a connection
+        that is ending (Windows says so). The first time, the token is made."""
         with self.lock:
+            if time.monotonic() - self.closed < START_WAIT:
+                wait = max(wait, START_WAIT)
             if not self.on():
                 self.close()
                 self.trouble = None
@@ -186,11 +202,12 @@ class Endpoint:
                 self.listener = Listener(port, self)
                 break
             except OSError as e:
-                if e.errno not in (errno.EADDRINUSE, 10048):  # (10048 and 10013: Windows' own numbers)
-                    raise Trouble("port", f"Sedjem isn't allowed to use port {port}" if e.errno in (errno.EACCES, 10013)
+                in_use = taken(e, port)
+                if in_use is None:
+                    raise Trouble("port", f"Sedjem isn't allowed to use port {port}" if e.errno == errno.EACCES
                                   else f"port {port} can't be used ({e.strerror or type(e).__name__})") from None
                 if time.monotonic() >= deadline or self.quitting.wait(0.2):
-                    raise Trouble("program", f"port {port} is in use by another program") from None
+                    raise Trouble("program", in_use) from None
         threading.Thread(target=self.listener.serve_forever, daemon=True, name="sedjem-mcp-http").start()
 
     def close(self):
@@ -200,6 +217,7 @@ class Endpoint:
             listener.shutdown()
             listener.server_close()
             listener.hang_up()
+            self.closed = time.monotonic()
 
     def stop(self):
         """The app is quitting."""
@@ -232,7 +250,11 @@ class Endpoint:
     def view(self):
         """What Settings shows, without the token: {"on": the switch, "listening", "error": why not, or None,
         "fix": what kind of trouble that is (Trouble), "url": the address}."""
-        listener, trouble = self.listener, self.trouble
+        # Without the lock, which a start can hold for seconds. In this order, since apply clears the trouble after the
+        # listener is there: an old one is still read with it, and then it doesn't count
+        trouble, listener = self.trouble, self.listener
+        if listener is not None:
+            trouble = None
         try:
             port = listener.server_address[1] if listener else self.port()
         except Trouble:
@@ -247,7 +269,7 @@ class Listener(socketserver.ThreadingMixIn, socketserver.TCPServer):
     """One thread for each connection, at most MAX_CONNECTIONS. (socketserver's own server, not http.server's, which
     looks up its own name at the start.)"""
     daemon_threads = True
-    allow_reuse_address = os.name != "nt"  # on Windows the option would let another program take the port too
+    allow_reuse_address = not WINDOWS  # on Windows the option would let another program take the port too
     request_queue_size = 16
 
     def __init__(self, port, endpoint):
@@ -258,7 +280,7 @@ class Listener(socketserver.ThreadingMixIn, socketserver.TCPServer):
         self.name = f"{HOST}:{self.server_address[1]}"  # what Host must say
 
     def server_bind(self):
-        if os.name == "nt":
+        if WINDOWS:
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)  # type: ignore[attr-defined]  # Windows only
         super().server_bind()
 
