@@ -114,7 +114,7 @@ clicking a timestamp moves the video there, and the keys work as before. Clickin
 or pauses it and a double click fills the screen. Its buttons make it larger (the choice is
 remembered), show it in a picture-in-picture window, or fill the screen.
 
-The video is `video.mp4` in the job's folder: H.264 and AAC in MP4, at most 720 pixels high, with its
+The video is `video.mp4` in the job's folder: normally H.264 and AAC in MP4, at most 720 pixels high, with its
 index at the start so the browser can seek at once. A recording that already is H.264 up to 720p and
 30 frames a second, as many meeting recordings are, is copied as it is, which takes seconds. Anything
 else is converted with the libx264 encoder in PyAV's FFmpeg, keeping a phone video's rotation and
@@ -123,8 +123,14 @@ real time on a Core i5-12450H in balanced mode, so an hour of such video takes a
 video is made on its own thread once the audio is ready, at a lower priority on Linux, so the
 transcript doesn't wait for it; the page shows its progress meanwhile. An uploaded original is deleted after the video is made, and
 a run with another model shares the file as it shares the audio. When the video can't be made (no
-H.264 encoder in the FFmpeg build, not enough disk space, a file it can't convert, or one that stopped the app
+encoder that works, not enough disk space, a file it can't convert, or one that stopped the app
 twice), the transcription goes on without it, and the job's log and the Video line under *More details* say why.
+
+When FFmpeg has no libx264, the video is converted with the system's own H.264 encoder, which Windows and macOS
+normally have. Where no H.264 encoder works, the same `video.mp4` gets VP9 video and Opus sound. Chromium plays that, and so
+does GTK WebKit on a Linux desktop without an H.264 decoder. Some older players may not open such a file when you
+save it. On three test clips, VP9 took 1.2 to 1.8 times the processor time of libx264.
+
 Audio files, including mp3 and m4a files with an album cover, get no video.
 
 Exports are plain text, SRT and WebVTT subtitles, Markdown and JSON, with your names and edits
@@ -964,7 +970,7 @@ Local jobs run one at a time. Hosted jobs have their own queue and don't wait fo
 | `app/config.toml` | settings and model definitions |
 | `app/server.py` | web server and JSON API (Python standard library) |
 | `app/jobs.py` | job folders; the prepare (PyAV conversion), queue and run steps; cancel; re-run |
-| `app/video.py` | the job page's `video.mp4`: copied or converted to H.264 and AAC, or skipped with the reason |
+| `app/video.py` | the job page's `video.mp4`: copied or converted to H.264 and AAC, or to VP9 and Opus, or skipped with the reason |
 | `app/engines.py` | local runs (`app/worker.py` running `transcribe.py --progress-file`), and the ElevenLabs and Speechmatics clients |
 | `app/hosted_more.py` | the Gemini, Deepgram, AssemblyAI and Azure Speech clients, and cutting long recordings at pauses |
 | `app/downloads.py` | model downloads, resumable and checked against the pinned size and SHA-256 |
