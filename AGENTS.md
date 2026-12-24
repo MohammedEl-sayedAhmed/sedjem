@@ -41,11 +41,12 @@ settings.
 
 ## Test and check
 
-CI requires seven checks before a pull request can merge, with the branch up to date with main: `checks`, the tests
+CI requires eight checks before a pull request can merge, with the branch up to date with main: `checks`, the tests
 on Ubuntu and Windows, `windows-source`, the setup from source on Windows, `dependency-review`, `codeql-ratchet`
-(no CodeQL finding that main doesn't have) and `footprints` (no AI-tool attribution, see Rules). Run the first four
-with the virtual environment active (`. .venv/bin/activate`); the `checks` job also runs actionlint on the
-workflows. A pull request is merged by squashing, and its branch is deleted after.
+(no CodeQL finding that main doesn't have), `code-scan` (no finding of Bandit, zizmor or Opengrep) and `footprints`
+(no AI-tool attribution, see Rules). Run the first four with the virtual environment active
+(`. .venv/bin/activate`); the `checks` job also runs actionlint on the workflows. A pull request is merged by
+squashing, and its branch is deleted after.
 
 ```sh
 python -m unittest discover -s tests -v                              # every test; hosted services are local stand-ins
@@ -58,6 +59,22 @@ git ls-files -z '*.js' | xargs -0 -n 1 node --check
 git ls-files -z '*.sh' | xargs -0 shellcheck
 ```
 
+The job `code-scan` looks for security mistakes, and passes only without a finding. Correct what it finds. When the
+code is right as it is, accept the finding on its line, with the rule and the reason
+([how](docs/14-pipeline.md#the-code-scan)).
+
+```sh
+# two of its tools, once, from their lock; Opengrep is one program (docs/14-pipeline.md, The code scan)
+python -m pip install --require-hashes -r .github/locks/tools.txt
+# the Python, and no file that bandit had to skip (-x '': in a git worktree it would leave out .github/scripts)
+git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -x '' -c bandit.yaml |
+  awk '{print} /^\tNo issues identified/ {ok++} /^Files skipped \(0\)/ {ok++} END {exit ok != 2}'
+# the workflows
+zizmor --offline --strict-collection .
+# a request's text in a file's path, in the files that git knows
+opengrep scan --config .github/opengrep.yml --enable-interfile --interfile-depth=-1 --timeout=0 --strict --error app
+```
+
 The browser tests (`tests/test_ui*.py`) skip without Playwright or a browser, unless `SEDJEM_UI_REQUIRED=1` is set.
 The Linux tray's tests (`tests/test_tray_linux.py`) skip without `dbus-daemon` or jeepney, unless
 `SEDJEM_DBUS_REQUIRED=1` is set, and the Windows icon's (`tests/test_tray_windows.py`) run on Windows only.
@@ -67,7 +84,8 @@ The Linux tray's tests (`tests/test_tray_linux.py`) skip without `dbus-daemon` o
 
 - `app/`: the app. `server.py` is the local server and its JSON API, `jobs.py` the queues and the job state,
   `engines.py` the local worker and the hosted services, `config.py` and `config.toml` the settings and the models,
-  `remote.py` the jobs for other computers, `mcp.py` the MCP server, and `static/` the UI.
+  `remote.py` the jobs for other computers, `mcp.py` the MCP server, `mcp_http.py` the same over HTTP, and
+  `static/` the UI.
 - `transcribe.py`, `speakers.py`, `nemotron.py` and `align.py`: the speech and speaker code. The worker runs
   `transcribe.py`. Only `transcribe.py` runs from the command line, and it reaches the other three through
   `--speakers`, `--voiceprint-model` and `--align`.
@@ -119,7 +137,9 @@ The Linux tray's tests (`tests/test_tray_linux.py`) skip without `dbus-daemon` o
   the `X-Sedjem: 1` header, and every request must be addressed to the app's own host and port
   ([the app](docs/09-app.md#api-for-scripts)).
 - In the MCP server, only protocol messages may reach stdout, transcript text is untrusted data, and writes are off
-  by default.
+  by default. Over HTTP (`app/mcp_http.py`) the checks at the top of the module run before anything else, in that order,
+  and the token goes into no log, error or answer but that of its own route. Tests set `http_port = 0` under
+  `[assistants]`, for a free port.
 - Set `SEDJEM_NO_USAGE=1` when you run the app yourself, so that no usage counts are sent. The tests never send them.
 - The safety net is thin in places: ruff checks only for errors, mypy isn't strict and leaves out the tests and the
   calls into other packages, and coverage is measured but not enforced. Run the tests near your change, and add tests

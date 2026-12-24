@@ -37,7 +37,6 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tarfile
@@ -52,6 +51,7 @@ import requests
 
 from . import __version__
 from .config import FROZEN, ROOT, _read_json, replace_file
+from .session import port_free
 from .startup import FLAG as HIDDEN
 
 REPO = "MohammedEl-sayedAhmed/sedjem"  # [updates] repo and api in app/config.toml; the tests point api at a stand-in
@@ -459,17 +459,6 @@ def restart_command():
     return [sys.executable, *(a for a in sys.orig_argv[1:] if a != HIDDEN)]
 
 
-def port_free(port):
-    with socket.socket() as s:
-        if os.name != "nt":  # as the server binds it: connections the old process left behind don't block it
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        try:
-            s.bind(("127.0.0.1", port))
-            return True
-        except OSError:
-            return False
-
-
 def restarted(wait=30.0):
     """In the process restart() started: the port the app had, once the process before has let it go (it closes
     its window and stops the server first); None for an ordinary start. The mark is taken out of the
@@ -524,7 +513,7 @@ def unpack(archive, dest):
     part.mkdir(parents=True)
     try:
         with tarfile.open(archive, "r:gz") as tar:
-            tar.extractall(part, filter=safe)
+            tar.extractall(part, filter=safe)  # nosec B202  # safe() checks each file; the SHA-256 was checked
         entries = list(part.iterdir())
         top = entries[0] if len(entries) == 1 and entries[0].is_dir() and not entries[0].is_symlink() else part
         os.replace(top, dest)

@@ -177,7 +177,7 @@ jobs:
           Invoke-RestMethod -Method Post http://127.0.0.1:8799/api/quit -Headers ($auth + @{ "X-Sedjem" = "1" }) | Out-Null
 
       - name: Self-test from the venv
-        shell: cmd
+        shell: cmd # zizmor: ignore[misfeature] the command as the docs give it for Windows' command line
         run: .venv\Scripts\python -m app.desktop --self-test --report selftest-venv.json
 
       - name: Set up with uv as the docs say, and its self-test

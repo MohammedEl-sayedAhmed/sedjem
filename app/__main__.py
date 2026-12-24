@@ -60,6 +60,7 @@ def main():
     app.updates.start()  # checks for updates in the background, if the user agreed to it
     app.usage.start()  # sends the anonymous usage counts, while they are allowed (app/usage.py)
     app.remote.start()  # runs jobs for other computers, if that is switched on (app/remote.py)
+    app.mcp_http.start()  # assistants over HTTP, if that is switched on (app/mcp_http.py)
     # A window is let in by this page, which only this user can read, and not by the address (app/session.py)
     login = app.session.login_page(port)
     print(f"Sedjem is running at {url}  (data: {cfg.storage}; stop with Ctrl+C)\n"
@@ -74,6 +75,7 @@ def main():
     finally:
         app.runner.shutdown()
         app.remote.stop()
+        app.mcp_http.stop()
         app.session.stopped(port)  # before the port is free, which is when an update's new copy goes on
         server.server_close()
 

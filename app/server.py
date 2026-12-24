@@ -7,8 +7,9 @@ request that the browser marks as another site's is refused too, reading ones in
 may be opened from anywhere (Handler.guard).
 Every /api request except /api/ping and /api/login must also carry the secret that only this user's
 own window has (app/session.py), since other programs on the computer, other user accounts included,
-can connect too; the port is new at each start, and so is the secret. Running jobs for other computers (app/remote.py) has a server of its own, on another
-port, off unless it is switched on.
+can connect too; the port is new at each start, and so is the secret. Running jobs for other computers (app/remote.py)
+has a server of its own, on another port, off unless it is switched on, and so have assistants that connect over HTTP
+(app/mcp_http.py).
 
 The MCP server (app/mcp.py) is one of these clients when an assistant starts, follows or cancels a transcription. Its
 requests carry "assistant", the assistant's name, and for them this server checks the assistant rules itself, with the
@@ -37,6 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import assistants, compare, courses, drive, engines, exports, hub, local, remote, report, session, updates, usage
+from . import mcp_http
 from . import startup
 from . import video
 from . import youtube
@@ -109,6 +111,7 @@ class App:
         self.usage = usage.Usage(cfg, version=lambda: self.updates.running()["version"], facts=self.usage_facts)  # type: ignore[has-type]  # set below, before the counts start
         self.served = Store(cfg.storage / "remote")  # jobs run here for other computers, apart from the library
         self.remote = remote.Remote(self)  # both sides of running jobs on another computer (app/remote.py)
+        self.mcp_http = mcp_http.Endpoint(cfg, self.store)  # assistants over HTTP (app/mcp_http.py)
         # what else hears of each job that finished, failed or was cancelled, after the usage counts: the desktop
         # app's notifications (app/background.py), called as fn(job, lines, stage). The runner starts below, before
         # anything can listen, and gives up a job that the app died on (Runner.recover), so the ends wait for listen()
@@ -388,7 +391,9 @@ class App:
     def assistants_view(self):
         """Settings → Assistants: the switches, the folders assistants may transcribe files from (each with whether
         it is a folder now), what is hidden one by one (newest first, with titles), the newest entries of the log of
-        what assistants asked, and the configuration for each assistant."""
+        what assistants asked, and the configuration for each assistant. http: whether they may connect over HTTP,
+        whether Sedjem listens and why not, the address, and the configuration for that, with <token> in place of
+        the token, which only assistants_token gives."""
         s = self.cfg.settings()
         jobs = {j["id"]: j for j in self.store.list()}  # newest first
         marks = s["mcp_hidden"] if isinstance(s["mcp_hidden"], list) else []
@@ -398,7 +403,8 @@ class App:
                 "folders": [{"path": f, "found": os.path.isdir(f)} for f in folders],
                 "hidden": [hidden_item(k, jobs) for k in reversed(marks) if isinstance(k, str)],
                 "log": [log_item(e, jobs) for e in assistants.read_log(self.cfg, 50)],
-                "snippets": assistants.snippets(self.cfg)}
+                "snippets": assistants.snippets(self.cfg),
+                "http": {**(http := self.mcp_http.view()), "snippets": assistants.http_snippets(http["url"])}}
 
 
 def device_class(device):
@@ -681,8 +687,9 @@ class Handler(BaseHTTPRequestHandler):
     # ---- static -----------------------------------------------------------------------------------
     def static(self, _params, name="index.html"):
         f = (STATIC / name).resolve()
-        if STATIC not in f.parents or not f.is_file():
+        if STATIC not in f.parents or not f.is_file():  # nosem: request-path  # looked at only when it is in STATIC
             raise ApiError(404, "not found")
+        # nosem: request-path  # in STATIC, checked above
         self.reply(200, f.read_bytes(), TYPES.get(f.suffix, "application/octet-stream"),
                    headers={"Content-Security-Policy": PAGE_POLICY} if f.suffix == ".html" else None)
 
@@ -859,9 +866,9 @@ class Handler(BaseHTTPRequestHandler):
         options = parse_options(p, cfg, model)
         if is_json:  # a file already on this computer: read it in place, no copy
             source = Path(str(p.get("path") or "")).expanduser()
-            if source.is_dir():
+            if source.is_dir():  # nosem: request-path  # the user's file, or allowed by recording_path
                 raise ApiError(400, f"{source} is a folder, not a file: a folder's recordings are added as a course")
-            if not source.is_file():
+            if not source.is_file():  # nosem: request-path  # the user's file, or allowed by recording_path
                 raise ApiError(400, f"file not found: {source}")
             job = runner.new_job(title=p.get("title") or source.stem, source_name=source.name,
                                  model_id=model["id"], options=options, source_path=str(source.resolve()), **extra)
@@ -886,6 +893,7 @@ class Handler(BaseHTTPRequestHandler):
                                  model_id=model["id"], options=options, **extra)
             dest = self.app.store.dir(job["id"]) / f"source{ext.lower()}"
             try:
+                # nosem: request-path  # Store.dir's folder, and AUDIO_EXT lets only letters and digits into the ending
                 with open(dest, "wb") as f:
                     left = n
                     while left > 0:
@@ -901,6 +909,7 @@ class Handler(BaseHTTPRequestHandler):
             # The file keeps its own modified time (the browser's lastModified, in ms), as a copy would: it is the
             # recording's date when its tags have none (sysinfo.recording)
             try:
+                # nosem: request-path  # Store.dir's folder, and AUDIO_EXT lets only letters and digits into the ending
                 os.utime(dest, (time.time(), float(p["modified"]) / 1000))
             except (KeyError, ValueError, OverflowError, OSError):
                 pass
@@ -1407,9 +1416,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def probe(self, _params):
         path = Path(str(self.body_json().get("path") or "")).expanduser()
-        if path.is_dir():
+        if path.is_dir():  # nosem: request-path  # the user chose this file
             raise ApiError(400, f"{path} is a folder, not a file")
-        if not path.is_file():
+        if not path.is_file():  # nosem: request-path  # the user chose this file
             raise ApiError(404, f"file not found: {path}")
         self.json(probed(path))
 
@@ -1502,6 +1511,8 @@ class Handler(BaseHTTPRequestHandler):
         self.app.usage.settings_changed(before, self.app.cfg.settings())  # turned off: what was kept goes at once
         if "remote_serve" in values:  # Run jobs for other computers: listen, or stop
             self.app.remote.apply()
+        if "mcp_http" in values:  # assistants over HTTP: listen, or stop; sent again while on, it tries the port again
+            self.app.mcp_http.apply()
         self.json(self.app.status())
 
     # Assistants over MCP (app/assistants.py; app/mcp.py is the server they start): Settings → Assistants. The
@@ -1529,6 +1540,22 @@ class Handler(BaseHTTPRequestHandler):
         except OSError as e:
             raise ApiError(500, f"could not clear the list: {e}")
         self.json(self.app.assistants_view())
+
+    def assistants_token(self, _params):
+        """{new: false}: the token that assistants need over HTTP, {"token": ...}, when the user asks to see or copy
+        it. {new: true}: a new one, which takes the place of the one in use at once. 409 before the switch was ever
+        on, since there is none yet."""
+        p = self.body_json(limit=1000)
+        if not isinstance(p, dict) or not isinstance(p.get("new"), bool):
+            raise ApiError(400, "new must be true or false")
+        try:
+            token = self.app.mcp_http.token(new=p["new"])
+        except mcp_http.NoToken:
+            raise ApiError(409, "There is no token yet: let assistants connect over HTTP first")
+        except OSError as e:
+            raise ApiError(500, f"The new token couldn't be saved ({e.strerror or type(e).__name__}); the one before "
+                                "still works")
+        self.json({"token": token})
 
     # Other computers (app/remote.py): Settings, Other computers. The serving side's switch is saved with the other
     # settings (POST /api/settings with remote_serve).
@@ -1735,6 +1762,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def probed(path):
     """A file on this computer, as POST /api/probe gives it: its real path, name, size and length."""
+    # nosem: request-path  # a file the user chose
     return {"path": str(path.resolve()), "name": path.name, "size": path.stat().st_size, "seconds": probe_seconds(path)}
 
 
@@ -1799,6 +1827,7 @@ ROUTES: list[tuple] = [
     ("GET", r"/api/assistants", Handler.assistants_info),
     ("POST", r"/api/assistants/hide", Handler.hide_from_assistants),
     ("POST", r"/api/assistants/log/clear", Handler.clear_assistants_log),
+    ("POST", r"/api/assistants/http/token", Handler.assistants_token),
     ("GET", r"/api/remote", Handler.remote_info),
     ("POST", r"/api/remote/code", Handler.remote_code),
     ("DELETE", r"/api/remote/code", Handler.remote_close_code),

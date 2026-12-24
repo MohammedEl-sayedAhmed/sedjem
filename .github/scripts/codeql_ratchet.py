@@ -101,7 +101,7 @@ def call(token, path, method="GET", body=None, raw=False):
                                           "Accept": "application/vnd.github.raw" if raw else "application/vnd.github+json",
                                           "User-Agent": "codeql-ratchet"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310  # GitHub's API, a fixed https address
             data = resp.read()
     except urllib.error.HTTPError as e:
         raise GitHubError(e.code, e.read().decode(errors="replace")[:300]) from None

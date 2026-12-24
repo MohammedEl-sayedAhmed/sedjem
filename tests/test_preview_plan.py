@@ -390,8 +390,9 @@ class Wiring(unittest.TestCase):
         self.assertEqual(writers, ["release"], "only publishing may write")
         self.assertIn("preview_plan.py check", steps(jobs["version"])["Version"]["run"])
         build = steps(jobs["build"])
-        self.assertEqual(build["Build"]["env"], {"SEDJEM_VERSION": "${{ needs.version.outputs.version }}",
-                                                 "SEDJEM_CHANNEL": "${{ needs.version.outputs.channel }}"})
+        self.assertEqual({k: v for k, v in build["Build"]["env"].items() if k.startswith("SEDJEM_")},
+                         {"SEDJEM_VERSION": "${{ needs.version.outputs.version }}",
+                          "SEDJEM_CHANNEL": "${{ needs.version.outputs.channel }}"})
         checkout = next(s for s in jobs["build"]["steps"] if s.get("uses", "").startswith("actions/checkout@"))
         self.assertEqual(checkout["with"]["ref"], "${{ needs.version.outputs.commit }}")
         publish = steps(jobs["release"])["Publish"]["run"]

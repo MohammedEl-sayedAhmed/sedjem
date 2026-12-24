@@ -5,7 +5,7 @@ already stops it, and what is left. It was made on 18 November 2026 from the cod
 tampering, repudiation, information disclosure, denial of service, elevation of privilege) applied to each place where
 data crosses from one side to another. [How Sedjem fits together](16-architecture.md) shows the parts. The part on
 assistants was brought up to date on 20 November 2026, when they could start transcriptions, and the part on the
-tray was added on 9 December 2026.
+tray was added on 9 December 2026. Assistants over HTTP were added on 24 December 2026.
 
 A security problem that this page misses goes privately to the maintainer, as [the security policy](../SECURITY.md)
 says.
@@ -140,7 +140,8 @@ were checked when they were downloaded, or models already in the Hugging Face ca
 ## Assistants over MCP
 
 An assistant starts the [MCP server](11-assistants.md) itself and talks to it over standard input and output, so
-only programs the user runs can reach it.
+only programs the user runs can reach it. The connection over HTTP is another way in, off until the user turns it on.
+Its own risks are [below](#assistants-over-http).
 
 - An assistant sees only what the visibility switches allow, and its provider sees what it reads. Of a course made
   from a folder or from files on the computer, it sees the course's name and each lecture's title, never a path.
@@ -165,6 +166,50 @@ only programs the user runs can reach it.
   they are then, for every request that names an assistant
   ([AgDR 22](agdr/AgDR-0022-assistants-start-jobs-through-the-running-app.md)). Left: a program that already has the
   secret can name an assistant or not, as it likes; it can use the whole API anyway.
+
+### Assistants over HTTP
+
+While *Let assistants connect over HTTP* is on, the running app also listens on 127.0.0.1, port 8767
+([over HTTP](11-assistants.md#over-http)). It has only the MCP server there, with the switches and the log above. The
+app's page and API stay on their own port with their own secret
+([AgDR 33](agdr/AgDR-0033-assistants-over-http-with-one-token.md)).
+
+- Any program on the computer can connect to the port, those of other accounts included. Every request needs a token
+  of 32 random bytes, compared in constant time, and nothing of a request is acted on before it was checked. A missing
+  and a wrong token get the same answer.
+- A web page could send requests to the port, directly or through a name that it points at 127.0.0.1 (DNS rebinding).
+  `Host` must be the literal address, and a request with an `Origin`, even an empty one, is refused. So is one that the
+  browser marks as a page's in `Sec-Fetch-Site` or `Sec-Purpose`. No answer has a header that lets a page read it, and
+  none is a page. After DNS rebinding the page and the answer have the same origin, so the page can read the refusal
+  without such a header. What stops it there is the check of `Host`. A page doesn't have the token either.
+- A page could find out whether Sedjem listens, from whether a request fails. Each answer has
+  `Cross-Origin-Resource-Policy: same-origin`, with which the request fails in Chromium as on a port where nothing
+  listens, and no header names Sedjem.
+- The token could leak from Sedjem. It is in `secrets.json`, next to the API keys and protected in the same way ([the
+  hosted services](#the-hosted-services)). Only one route of the app's API gives it, for the page, and the page keeps
+  it only while it is shown. A test looks for it in every other answer, in the exports, the logs and the files of the
+  data folder.
+- A session id only names the client for the log. It is signed with a key made from the token, and each request needs
+  the token as well, so a stolen or invented id opens nothing.
+- A program could hold connections open or send a large body. At most 16 connections are open, a request must arrive
+  within 60 seconds, and a body over 8 MB is refused by its length. Turning the switch off, or quitting, ends the
+  open connections too.
+- Someone with a leaked token could go on after the user reacts, with a batch of many calls. The switch and the token are
+  checked again before each message of a batch and before the answer, and a batch holds at most 100 messages. Left: a
+  tool that runs already goes on to its end, but its answer isn't sent.
+- Left: while Sedjem is closed, or the switch is off, another program can take the port. A client can't check who
+  listens, so it sends that program the token, and the program can use it later while Sedjem listens. Settings says when
+  another program has the port and offers a new token, which makes the old one worthless. It doesn't make one by itself,
+  since a harmless program would then break every assistant's setting. A program that gives the port back before Sedjem
+  starts, or in the 3 seconds that Sedjem then waits for a port in use, isn't shown at all. On Windows a port that
+  another account has on all addresses gives "access denied" instead of "in use", and Settings offers the new token then
+  too. On a computer that other people sign in to, the switch should stay off.
+- Left: a client that uses `localhost` could reach a program on `[::1]`, which Sedjem doesn't hold. The settings that
+  Sedjem gives have 127.0.0.1, and Sedjem refuses `localhost`, so such a setting never works.
+- Left: Claude Code and Cursor keep the token in their own files, and the command for Claude Code leaves it in the
+  terminal's history. While that command runs, the token is in its arguments, which other accounts on Linux can read by
+  default. VS Code asks for the token instead. All clients share one token, so a new one shuts out all of them.
+- Left: another account can keep all 16 connections busy, and assistants then can't connect. The app itself goes on.
 
 ## YouTube links
 

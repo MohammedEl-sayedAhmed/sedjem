@@ -216,7 +216,7 @@ PLACEHOLDER = re.compile(r"\{\{([\w.]+)\}\}")
 def meeting():
     """docs/images/make/content.py's names, read without importing it (so nothing is written next to it)."""
     names = {}
-    exec(compile(CONTENT.read_text(encoding="utf-8"), str(CONTENT), "exec"), names)
+    exec(compile(CONTENT.read_text(encoding="utf-8"), str(CONTENT), "exec"), names)  # nosec B102  # the repository's own file
     return names
 
 
@@ -1480,7 +1480,7 @@ def bench_sources():
     charts draw, from results/summary.json, results/*-diarization.json and docs/charts-data.json, each with the value
     and the text the docs give it."""
     names = {"__name__": "sedjem_charts", "__file__": str(BENCH)}
-    exec(compile(BENCH.read_text(encoding="utf-8"), str(BENCH), "exec"), names)
+    exec(compile(BENCH.read_text(encoding="utf-8"), str(BENCH), "exec"), names)  # nosec B102  # the repository's own file
     return names["Sources"]()  # type: ignore[operator]  # the class of that name
 
 

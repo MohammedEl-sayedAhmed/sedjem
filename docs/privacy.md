@@ -202,6 +202,9 @@ An assistant connected over MCP, such as Claude Desktop, Cursor or VS Code, read
 *Settings → Assistants* allows, on the computer. What it reads then goes to the assistant's own model and service,
 under that service's terms. It never gets the audio, the keys, the settings or the paths of files and folders on the
 computer ([assistants](11-assistants.md)).
+An assistant usually starts Sedjem's server itself. When you turn on *Let assistants connect over HTTP*, Sedjem also
+answers assistants at an address that only this computer can reach (127.0.0.1), and only with a token that you copy into
+the assistant's setting. It is off by default, and nothing more is sent anywhere.
 When you turn it on, an assistant can also start transcriptions in the app: of YouTube and Google Drive links, of
 recordings in the folders you chose, and with a hosted model only if you allow that too. Such a transcription is
 like one you start yourself: a link is downloaded from YouTube or Google Drive, and a hosted model gets the
