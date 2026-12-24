@@ -223,7 +223,7 @@ def cpu_threads():
 
 def threads_to_use(chosen=None, default=MODEL_THREADS):
     """How many threads a local model gets (#256): the number the user chose, but never more than cpu_threads(), since
-    a model with more threads than that is several times slower. Without one, the default, but one fewer than
+    a Cohere model with more threads than that is several times slower. Without one, the default, but one fewer than
     cpu_threads() at most: with a thread on each, any other program at work holds the whole model up. What isn't a
     number from 1 up counts as not chosen."""
     def count(value):

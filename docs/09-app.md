@@ -980,9 +980,11 @@ you change it, that is one fewer than the computer has, and 10 at most:
 | 8 | 7 |
 | 11 or more | 10 |
 
-One thread stays free because a model that uses all of them slows down a lot when another program is at work. With
-more threads than the computer has, it is several times slower: on 8 threads of the test laptop, a 30-second clip
-took 13 to 17 s with 10 threads, and 3 to 4 s with 7 (Cohere Transcribe 2 Nano on the processor).
+One thread stays free because a Cohere model that uses all of them slows down a lot when another program is at work.
+With more threads than the computer has, it is several times slower: on 8 threads of the test laptop, a 30-second
+clip took 13 to 17 s with 10 threads, and 3 to 4 s with 7 (Cohere Transcribe 2 Nano on the processor). For Whisper
+the number matters much less: on a laptop with 4 threads, Whisper medium took 85 to 88 s for that clip with 10
+threads, and 76 to 93 s with 3.
 
 A number you choose in *Settings*, or set as `threads` under `[local]` in your own `app_data/config.toml`, is used
 as it is, but never more than the computer has. The step that tells the speakers apart uses the same number, but
