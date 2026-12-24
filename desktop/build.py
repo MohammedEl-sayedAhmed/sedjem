@@ -24,15 +24,22 @@ A build with a package that only the tests need fails too. PyInstaller follows e
 that a library makes only when the other package is there, so build in an environment without
 requirements-dev.txt's packages.
 
+On Linux, the libraries in the build lose their debug symbols, which many packages leave in: about a quarter of the
+app. libctranslate2 stays as its package has it (UNCHANGED). A build with a library that Linux wouldn't load
+afterwards fails.
+
 On Windows, Sedjem.exe also gets a version resource (PyInstaller's --version-file, written to build/), which
 Windows shows in the file's properties: Sedjem as the product and the description, the author as the company, the
 copyright, Sedjem.exe as the original file name, the version in full as the product version
 (0.3.1-preview.20261030), and as the four numbers an .exe holds (0.3.1.0).
 """
 import argparse
+import importlib.metadata
 import json
 import os
 import re
+import shutil
+import struct
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -44,6 +51,9 @@ LOCKS = ROOT / ".github" / "locks"
 # a release, or a nightly preview of the next patch: 0.2.1-preview.20261021, then .2, .3 the same day
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:-preview\.\d{8}(?:\.[1-9]\d*)?)?")
 AUTHOR = "Mohammed El-sayed Ahmed"
+# a package, and its file with Intel's MKL and NVIDIA's CUDA runtime inside: their licences let it be passed on only as
+# it is (desktop/licences/mkl and cuda)
+UNCHANGED = ("ctranslate2", "ctranslate2.libs/libctranslate2-*")
 
 
 def utc(moment):
@@ -134,6 +144,40 @@ def tests_only(locks=LOCKS):
     return tests - own
 
 
+def put_back(internal):
+    """The library that may only be passed on unchanged, copied again from its package over the one that strip changed."""
+    package, pattern = UNCHANGED
+    site = Path(str(importlib.metadata.distribution(package).locate_file("")))
+    found = [path.relative_to(site) for path in site.glob(pattern)]
+    if not found or not all((internal / path).is_file() for path in found):
+        sys.exit(f"desktop/build.py: {pattern} isn't both in the package {package} and in the build, so it can't stay as "
+                 "it came (UNCHANGED)")
+    for path in found:
+        shutil.copyfile(site / path, internal / path)
+
+
+def misaligned(folder):
+    """The ELF files under a folder that Linux refuses to load, as a segment's place in the file and its address don't
+    fit the same place in a page of memory (4096 bytes), whatever alignment the segment names. strip can leave a
+    library so when patchelf changed it before, as it did in most packages, and the self-test wouldn't show it for a
+    library that only some processors or graphics cards need."""
+    found = []
+    for path in sorted(p for p in folder.rglob("*") if p.is_file() and not p.is_symlink()):
+        with path.open("rb") as f:
+            head = f.read(64)
+            if head[:6] != b"\x7fELF\x02\x01":  # 64-bit and little-endian, as all of them are
+                continue
+            size, count = struct.unpack_from("<HH", head, 54)
+            f.seek(struct.unpack_from("<Q", head, 32)[0])
+            table = f.read(size * count)
+        for start in range(0, size * count, size or 1):  # an object file has no table, and a size of 0
+            kind, _, offset, address = struct.unpack_from("<IIQQ", table, start)
+            if kind == 1 and (offset - address) % 4096:  # 1: a segment to load
+                found.append(path.relative_to(folder).as_posix())
+                break
+    return found
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--console", action="store_true", help="keep a console window (debugging)")
@@ -180,6 +224,8 @@ def main():
         "--exclude-module", "readline", "--exclude-module", "_gdbm", "--exclude-module", "_dbm",
     ]
     opts += tray_options(sys.platform, sep)
+    if sys.platform.startswith("linux"):
+        opts += ["--strip"]  # no debug symbols (see the top); PyInstaller advises against it on Windows
     icon = ROOT / "desktop" / "sedjem.ico"
     if sys.platform == "win32" and icon.exists():
         opts += ["--icon", str(icon)]
@@ -206,6 +252,11 @@ def main():
         sys.exit(f"desktop/build.py: the build has packages that only the tests need: {', '.join(unwanted)}. Build in "
                  "an environment with the packages of requirements.txt and requirements-desktop.txt alone "
                  "(docs/10-desktop.md, Build it)")
+    if "--strip" in opts:
+        put_back(ROOT / "dist" / "Sedjem" / "_internal")
+    broken = misaligned(ROOT / "dist" / "Sedjem")
+    if broken:
+        sys.exit(f"desktop/build.py: Linux can't load these files after strip: {', '.join(broken)}")
     listed, projects = notices.write(work, ROOT / "dist" / "Sedjem" / "_internal", ROOT)
     exe = ROOT / "dist" / "Sedjem" / ("Sedjem.exe" if sys.platform == "win32" else "Sedjem")
     print(f"\nbuilt {exe}: Sedjem {info['version']} ({info['channel']}), commit {info['commit'] or 'unknown'}")
