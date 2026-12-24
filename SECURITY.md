@@ -29,7 +29,8 @@ it from main.
 Any part of Sedjem that someone else could reach or feed, for example:
 
 - the local server and its API, which answer only on this computer (127.0.0.1);
-- the MCP server for assistants ([assistants](docs/11-assistants.md));
+- the MCP server for assistants, over standard input and output and over HTTP on this computer
+  ([assistants](docs/11-assistants.md));
 - *Run jobs for other computers* and the pairing for it ([remote runs](docs/15-remote-runs.md));
 - what Sedjem downloads and reads: the models, the updates, and the videos of YouTube links;
 - the desktop builds, the installer and the website.

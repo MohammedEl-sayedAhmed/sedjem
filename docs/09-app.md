@@ -568,7 +568,8 @@ The other sections are `[server]` (host and port; the host is 127.0.0.1, `localh
 has no login, and it doesn't start with any other; port 0 takes a new free one at each start), `[storage]` (the data
 folder, whether to keep the original, the upload limit), `[defaults]` (model, speakers, language; the
 *Default model* in *Settings → Models* wins over the model here)
-and `[local]` (Python, CPU threads, the speaker models and the one chosen, `performance_while_running`).
+`[local]` (Python, CPU threads, the speaker models and the one chosen, `performance_while_running`) and
+`[assistants]` (the port for assistants [over HTTP](11-assistants.md#over-http)).
 Personal overrides go in `app_data/config.toml` with the same layout, so `app/config.toml` can stay as
 shipped. A `[[models]]` entry there with the same `id` changes only the fields it lists, and
 `disabled = true` hides a model.
@@ -947,7 +948,8 @@ the speaker step with a stand-in model process).
   `SEDJEM_NO_USAGE=1` turns them off ([usage counts](13-usage-counts.md)).
 - An assistant connected over MCP reads the transcripts that *Settings → Assistants* lets it see, and
   what it reads goes to the assistant's model, usually on its maker's servers. It never gets the
-  audio, the keys or the settings ([assistants](11-assistants.md)).
+  audio, the keys or the settings ([assistants](11-assistants.md)). Assistants can also connect over HTTP on this
+  computer, when that is switched on and with a token ([over HTTP](11-assistants.md#over-http)).
 - Everything the app stores (audio, transcripts, logs, keys) is in `app_data/`, which git ignores.
   Deleting a transcription in the app removes its folder, and deleting `app_data/` removes
   everything.
@@ -984,6 +986,7 @@ Local jobs run one at a time. Hosted jobs have their own queue and don't wait fo
 | `app/background.py`, `app/tray_windows.py`, `app/tray_linux.py`, `app/startup.py` | the desktop app in the tray: what closing the window does and which notifications show, the icon with its menu and notifications on Windows and on Linux, and the start-up entry ([the tray](10-desktop.md#the-tray)) |
 | `app/updates.py` | checking GitHub for a newer version, *Update now* and the restart ([updates](12-updates.md)) |
 | `app/usage.py` | the anonymous usage counts and their sending to Aptabase ([usage counts](13-usage-counts.md)) |
+| `app/mcp.py`, `app/mcp_http.py`, `app/assistants.py` | the MCP server for assistants, over standard input and output and over HTTP on this computer; what assistants may see and do, their settings and the log ([assistants](11-assistants.md)) |
 | `app/transcript.py` | lines from words, and the exports |
 | `app/compare.py` | transcriptions of one recording: grouping them, their main transcript and labels, lining them up by time, and combining them into a new version |
 | `app/report.py` | the details of each transcription: what a job records, and how the page and the exports word it |
@@ -1019,6 +1022,7 @@ says only whether Sedjem answers. A request that a browser marks as another webs
 | `POST /api/local/inspect` with `{"path": …}`, `{"paths": […]}` or `{"names": […], "folders": …}` | a file's path: the file, as `POST /api/probe` gives it, with `"kind": "file"`; paths whose recordings are all directly in one folder, with no folder among the paths: that folder's listing (`"kind": "folder"`, as below), with `"picked"`, the ids of the entries picked, unless the folder can't be listed or a picked file is past its first 300, when they are paths picked together as below; a folder's full path (`"kind": "folder"`): its name, its real `path`, its recordings in natural name order, each with its real path as `id`, `name`, `title`, `index` and `size`, and in `skipped` how many subfolders (`folders`), other files (`files`) and links to files outside it (`links`) were left out, with `"cut": true` when there were more than 300; paths picked together, or the names of files to upload (`"kind": "files"`), listed in the same way, with the course's suggested name as `title` |
 | `POST /api/local` with `{"path": …, "entries": […], "model": …, …}` or `{"paths": […], "title": …, …}` | one transcription for each recording of a folder (all of them without `entries`, which are their real paths), or for each of the paths, read in place and queued in the list's order with the folder, or the files, as their `course` (`id`, `title`, `count`, `index`, and `local`: `"folder"` with the folder's real `path`, or `"files"`); paths without a `title` whose recordings are all directly in one folder are that folder's course, as `{"path", "entries"}` with those files; paths with a `title` are a course of files picked together with that name; takes `run_on` and `confirm_send` as `POST /api/jobs` does |
 | `"assistant": "<name>"` in `POST /api/jobs`, `POST /api/link/inspect`, `POST /api/link` and `POST /api/jobs/<id>/cancel` | a request from the MCP server for an assistant: held to the rules the user set in *Settings → Assistants*, and each job it starts has `"assistant": {"client": "<name>"}` ([starting transcriptions](11-assistants.md#starting-transcriptions)) |
+| `GET /api/assistants`, `POST /api/settings` with `{"mcp_http": true}`, `POST /api/assistants/http/token` with `{"new": false}` | what *Settings → Assistants* shows, with the connection over HTTP in `http` (`on`, `listening`, `error`, why it isn't listening, `fix`, the kind of that reason: `"program"`, `"port"` or `"token"`, `url`, and `snippets`, the settings for the assistants); that connection on or off, and sent again while it is on, the port is tried again; and its token, or with `true` a new one in its place ([over HTTP](11-assistants.md#over-http)) |
 | `GET /api/jobs`, `GET /api/jobs/<id>` | the list, newest first, each with `changed` (when its latest version was saved, else when it finished or was added) and `recorded` (when the recording was made, else when it was added); one job with its lines (partial while it runs), its `details`, and the same as the labelled `detail_groups` the page shows |
 | `PATCH /api/jobs/<id>` | `title`, `speaker_names`, `lines`, or `merge: {from, into}`; with `base_version`, 409 and no change when that isn't the latest version |
 | `POST /api/jobs/<id>/cancel`, `POST /api/jobs/<id>/rerun`, `DELETE /api/jobs/<id>` | `rerun` makes a new job on the same audio; when a job has no audio yet, as when its download or its reading failed, it starts that job again |
