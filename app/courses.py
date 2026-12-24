@@ -18,6 +18,7 @@ import unicodedata
 from pathlib import Path
 
 from . import transcript as T
+from .config import replace_file
 
 VIDEOS = "Videos"
 RESERVED = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$", re.I)  # names Windows doesn't allow
@@ -146,11 +147,19 @@ def course_md(course, lectures):
 
 
 def _write(path, text):
-    """Write a file only when its text changed (a refresh rewrites a course without touching the rest)."""
-    if not path.exists() or path.read_text(encoding="utf-8", errors="replace") != text:
-        tmp = path.with_name(path.name + ".tmp")
+    """Write a file only when its text changed (a refresh rewrites a course without touching the rest). On Windows
+    another program can hold the old file for a moment, so replacing it is tried again."""
+    try:
+        if path.read_text(encoding="utf-8", errors="replace") == text:
+            return
+    except OSError:
+        pass  # not there yet, or held just now
+    tmp = path.with_name(path.name + ".tmp")
+    try:
         tmp.write_text(text, encoding="utf-8")
-        tmp.replace(path)
+        replace_file(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)  # still there only when the write failed
 
 
 def ranked(jobs):
@@ -183,7 +192,10 @@ def _sync(folder, wanted, pattern):
     """Write the wanted files {name: text} and remove the other files of the same lectures (an old title)."""
     for path in folder.glob(pattern) if folder.exists() else []:
         if path.name not in wanted and path.suffix in (".md", ".srt") and path.name != "course.md" and path.is_file():
-            inside(folder, path).unlink(missing_ok=True)
+            try:
+                inside(folder, path).unlink(missing_ok=True)
+            except PermissionError:
+                pass  # held by another program on Windows: the others are still written
     if wanted:
         folder.mkdir(parents=True, exist_ok=True)
     for name, text in wanted.items():
