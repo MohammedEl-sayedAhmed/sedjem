@@ -687,8 +687,9 @@ class Handler(BaseHTTPRequestHandler):
     # ---- static -----------------------------------------------------------------------------------
     def static(self, _params, name="index.html"):
         f = (STATIC / name).resolve()
-        if STATIC not in f.parents or not f.is_file():
+        if STATIC not in f.parents or not f.is_file():  # nosem: request-path  # looked at only when it is in STATIC
             raise ApiError(404, "not found")
+        # nosem: request-path  # in STATIC, checked above
         self.reply(200, f.read_bytes(), TYPES.get(f.suffix, "application/octet-stream"),
                    headers={"Content-Security-Policy": PAGE_POLICY} if f.suffix == ".html" else None)
 
@@ -865,9 +866,9 @@ class Handler(BaseHTTPRequestHandler):
         options = parse_options(p, cfg, model)
         if is_json:  # a file already on this computer: read it in place, no copy
             source = Path(str(p.get("path") or "")).expanduser()
-            if source.is_dir():
+            if source.is_dir():  # nosem: request-path  # the user's file, or allowed by recording_path
                 raise ApiError(400, f"{source} is a folder, not a file: a folder's recordings are added as a course")
-            if not source.is_file():
+            if not source.is_file():  # nosem: request-path  # the user's file, or allowed by recording_path
                 raise ApiError(400, f"file not found: {source}")
             job = runner.new_job(title=p.get("title") or source.stem, source_name=source.name,
                                  model_id=model["id"], options=options, source_path=str(source.resolve()), **extra)
@@ -892,6 +893,7 @@ class Handler(BaseHTTPRequestHandler):
                                  model_id=model["id"], options=options, **extra)
             dest = self.app.store.dir(job["id"]) / f"source{ext.lower()}"
             try:
+                # nosem: request-path  # Store.dir's folder, and AUDIO_EXT lets only letters and digits into the ending
                 with open(dest, "wb") as f:
                     left = n
                     while left > 0:
@@ -907,6 +909,7 @@ class Handler(BaseHTTPRequestHandler):
             # The file keeps its own modified time (the browser's lastModified, in ms), as a copy would: it is the
             # recording's date when its tags have none (sysinfo.recording)
             try:
+                # nosem: request-path  # Store.dir's folder, and AUDIO_EXT lets only letters and digits into the ending
                 os.utime(dest, (time.time(), float(p["modified"]) / 1000))
             except (KeyError, ValueError, OverflowError, OSError):
                 pass
@@ -1413,9 +1416,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def probe(self, _params):
         path = Path(str(self.body_json().get("path") or "")).expanduser()
-        if path.is_dir():
+        if path.is_dir():  # nosem: request-path  # the user chose this file
             raise ApiError(400, f"{path} is a folder, not a file")
-        if not path.is_file():
+        if not path.is_file():  # nosem: request-path  # the user chose this file
             raise ApiError(404, f"file not found: {path}")
         self.json(probed(path))
 
@@ -1759,6 +1762,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def probed(path):
     """A file on this computer, as POST /api/probe gives it: its real path, name, size and length."""
+    # nosem: request-path  # a file the user chose
     return {"path": str(path.resolve()), "name": path.name, "size": path.stat().st_size, "seconds": probe_seconds(path)}
 
 

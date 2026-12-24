@@ -4,3 +4,5 @@ ruff  # the Python linter of the quick checks, at the version requirements-dev.t
 mypy  # the type checker of the quick checks, at the version requirements-dev.txt pins
 uv==0.13.6  # makes the locks (.github/scripts/locks.py); the Tests workflow sets Sedjem up with it as the docs say
 pip-audit==2.10.1  # the known vulnerabilities of the locked packages (the Security workflow)
+bandit==1.9.4  # the code scan of the Python (bandit.yaml; the Security workflow)
+zizmor==1.33.1  # the code scan of the workflows (.github/zizmor.yml; the Security workflow)

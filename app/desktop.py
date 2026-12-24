@@ -291,7 +291,7 @@ def webview2_available():
                        (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\{client}")):
         try:
             with winreg.OpenKey(root, path) as k:
-                if str(winreg.QueryValueEx(k, "pv")[0]) not in ("", "0.0.0.0"):
+                if str(winreg.QueryValueEx(k, "pv")[0]) not in ("", "0.0.0.0"):  # nosec B104  # a version number
                     return True
         except OSError:
             continue

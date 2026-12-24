@@ -130,7 +130,7 @@ def get(url, data=None, headers=None, method=None, token=None):
     """A request to the app's server; token is its secret (app/session.py), which every /api request needs."""
     auth = {"X-Sedjem-Token": token} if token else {}
     req = urllib.request.Request(url, data=data, headers={"X-Sedjem": "1", **auth, **(headers or {})}, method=method)
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=60) as r:  # nosec B310  # the app's own address
         body = r.read()
         return json.loads(body) if "json" in r.headers.get("Content-Type", "") else body.decode("utf-8", "replace")
 

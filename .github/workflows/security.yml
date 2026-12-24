@@ -2,6 +2,7 @@
 # workflows install, for every push to main and pull request and once a week, since a vulnerability can be
 # published for a version already in use; and for a pull request, GitHub's dependency review of what it adds or
 # changes, the workflows' actions included. Dependabot (.github/dependabot.yml) proposes the updates.
+# And the code scan of Sedjem's own code: Bandit, zizmor and Opengrep, with no finding allowed.
 name: Security
 
 on:
@@ -49,6 +50,53 @@ jobs:
             echo "::endgroup::"
           done
           exit "$status"
+
+  # Bandit on the Python, zizmor on the workflows, and Opengrep on what the app does with a request's text. main has no
+  # findings, so any finding fails. When the code is right as it is, the finding is accepted on its line, with the rule
+  # and the reason (AgDR-0034). The tools are pinned, so what they find changes only with a commit. Each runs also when
+  # the one before it failed, to show every finding at once.
+  code-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the scanners
+        run: python -m pip install --require-hashes -r .github/locks/tools.txt
+
+      # bandit skips a file that it can't read and still exits with 0, so awk asks for a report without a skipped file
+      - name: Python (bandit; bandit.yaml)
+        run: |
+          git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -x '' -c bandit.yaml |
+            awk '{print} /^\tNo issues identified/ {ok++} /^Files skipped \(0\)/ {ok++} END {exit ok != 2}'
+
+      # offline: the rules that ask GitHub would need a token, and their answers change without a commit;
+      # strict: a file that it can't read is an error, not only a warning
+      - name: Workflows (zizmor; .github/zizmor.yml)
+        if: ${{ !cancelled() }}
+        run: zizmor --offline --strict-collection .
+
+      # one program, which no lock can name: pinned here by its version and SHA-256, and downloaded without a cache
+      - name: Requests (opengrep; .github/opengrep.yml)
+        if: ${{ !cancelled() }}
+        env:
+          OPENGREP_VERSION: "2.2.0"
+          OPENGREP_SHA256: c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/opengrep" \
+            "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/opengrep_linux_x86"
+          echo "$OPENGREP_SHA256  $RUNNER_TEMP/opengrep" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/opengrep"
+          "$RUNNER_TEMP/opengrep" scan --config .github/opengrep.yml --enable-interfile --interfile-depth=-1 \
+            --timeout=0 --strict --error app
 
   dependency-review:
     if: github.event_name == 'pull_request'
