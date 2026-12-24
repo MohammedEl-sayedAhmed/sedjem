@@ -14,7 +14,7 @@ rules:
       if the user may choose this path, add "# nosem: request-path" and the reason to the line.
     options:
       interfile: true
-    # What a request brings to the handlers of app/server.py and app/remote.py: its address, its body and, for the
+    # What a request brings to the handlers of app/server.py and app/remote.py: its address, headers, body and, for the
     # methods in ROUTES, the parameters. The other parts of an address (an id, a number) can't hold a dot or a slash,
     # by their patterns in ROUTES. tests/test_pipeline.py checks that this list has the names of those that can.
     pattern-sources:
@@ -24,6 +24,7 @@ rules:
                 ...
           - pattern-either:
               - pattern: self.path
+              - pattern: self.headers
               - pattern: self.rfile
               - pattern: self.body_json(...)
       - patterns:
@@ -41,12 +42,24 @@ rules:
           - metavariable-regex: {metavariable: $S, regex: "^((self[.])?(app[.]|runner[.])?store|self)$"}
       # a version's file (app/history.py): this format takes only a number
       - pattern: 'f"v{$N:04d}.json"'
-      # a download that the app knows, or a KeyError: its files' paths are the app's own (app/config.toml, app/hub.py)
+      # A download that the app knows, or a KeyError. Its files' paths are the app's own (app/config.toml), or were
+      # checked by check_path (app/hub.py) when the user added a model from Hugging Face.
       - pattern: $C.download_items()[...]
       - patterns:
           - pattern: $ITEMS[...]
           - pattern-inside: |
               $ITEMS = $C.download_items()
+              ...
+          # not when the name, or one of the items, gets another value further down
+          - pattern-not-inside: |
+              $ITEMS = $C.download_items()
+              ...
+              $ITEMS = $OTHER
+              ...
+          - pattern-not-inside: |
+              $ITEMS = $C.download_items()
+              ...
+              $ITEMS[...] = $OTHER
               ...
     # Looking at a file, reading, writing, moving and deleting it. Working out a path alone (resolve, realpath,
     # expanduser) isn't among them, since the place that uses the path is reported.
@@ -54,13 +67,19 @@ rules:
       - patterns:
           - pattern-either:
               - pattern: open($X, ...)
-              - pattern: os.replace($_, $X)
+              - pattern: open(..., file=$X, ...)
+              - pattern: zipfile.ZipFile($X, ...)
+              - pattern: tarfile.open($X, ...)
+              - pattern: av.open($X, ...)
+              - patterns:
+                  - pattern: os.$F($_, $X, ...)
+                  - metavariable-regex: {metavariable: $F, regex: "^(rename|replace|link|symlink)$"}
               - patterns:
                   - pattern: os.$F($X, ...)
                   - metavariable-regex:
                       metavariable: $F
-                      regex: "^(open|stat|lstat|scandir|listdir|walk|remove|unlink|rename|replace|mkdir|makedirs|rmdir|\
-                        utime|chmod|link|symlink|startfile)$"
+                      regex: "^(open|access|stat|lstat|scandir|listdir|walk|remove|unlink|rename|replace|mkdir|\
+                        makedirs|rmdir|utime|chmod|link|symlink|startfile)$"
               - patterns:
                   - pattern: os.path.$G($X, ...)
                   - metavariable-regex:
@@ -77,9 +96,9 @@ rules:
                   - pattern: $X.$M(...)
                   - metavariable-regex:
                       metavariable: $M
-                      regex: "^(open|read_text|read_bytes|write_text|write_bytes|exists|is_file|is_dir|stat|iterdir|\
-                        glob|rglob|mkdir|touch|rename|unlink|rmdir)$"
+                      regex: "^(open|read_text|read_bytes|write_text|write_bytes|exists|is_file|is_dir|stat|lstat|\
+                        iterdir|glob|rglob|mkdir|touch|rename|unlink|rmdir)$"
               - patterns:
                   - pattern: $_.$R($X)
-                  - metavariable-regex: {metavariable: $R, regex: "^(rename|replace)$"}
+                  - metavariable-regex: {metavariable: $R, regex: "^(rename|replace|glob|rglob)$"}
           - focus-metavariable: $X

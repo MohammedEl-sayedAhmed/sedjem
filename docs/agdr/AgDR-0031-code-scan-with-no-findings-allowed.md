@@ -9,7 +9,7 @@ status: executed
 
 # A code scan with Bandit, zizmor and Opengrep, and no findings allowed
 
-> In the context of code that one security scanner reads so far, facing tools that report many things that are right as they are, I decided to run Bandit, zizmor and Opengrep in a job of their own with no findings allowed on main to achieve a second look with other rules at every change, accepting 49 marks in the code, that a mark also hides a later value that reaches its line, and that none of the three reads the JavaScript.
+> In the context of code that one security scanner reads so far, facing tools that report many things that are right as they are, I decided to run Bandit, zizmor and Opengrep in a job of their own with no findings allowed on main to achieve a second look with other rules at every change, accepting 50 marks in the code, that a mark also hides a later value that reaches its line, and that none of the three reads the JavaScript.
 
 ## Context
 
@@ -29,7 +29,7 @@ status: executed
 |---|---|---|
 | Bandit 1.9.4 | 244, of them 148 in the tests | One small mistake: two invisible characters written as themselves in `app/youtube.py`. The rest is right as it is |
 | zizmor 1.33.1, offline | 6 | Two say that Dependabot should wait longer before it proposes a new release. The rest is right as it is |
-| Opengrep 2.2.0 with a rule of our own | 23 | None is a problem. 19 are files and folders that the user chooses or allows, and 4 are in the app's own folders |
+| Opengrep 2.2.0 with a rule of our own | 24 | None is a problem. 20 are files and folders that the user chooses or allows, and 4 are in the app's own folders |
 | ESLint 10.17.0 with eslint-plugin-no-unsanitized 4.1.5 | 48, or 46 with `esc()` known as safe | None is a problem. Each is a place that puts HTML into the page |
 | ESLint 10.17.0 with eslint-plugin-security 4.2.1 | 114 | None is a problem. 106 are a value read from an object by a name in a variable |
 
@@ -39,7 +39,7 @@ How a finding that is right as it is gets accepted:
 
 | Option | Pros | Cons |
 |--------|------|------|
-| No findings on main, with a mark and a reason at each accepted place | Nothing to keep beside the code; the mark moves with its line; the review sees it where it counts; works the same in every tool | 49 marks at the start; a change inside an accepted line isn't looked at again |
+| No findings on main, with a mark and a reason at each accepted place | Nothing to keep beside the code; the mark moves with its line; the review sees it where it counts; works the same in every tool | 50 marks at the start; a change inside an accepted line isn't looked at again |
 | A committed file with the known findings | No marks in the code | Bandit goes by the rule and the file and doesn't count, so a second finding like a known one goes unnoticed. zizmor goes by line and column, so a line added above brings a finding back. No reasons |
 | A baseline branch, as for CodeQL | Copes with rules that change by themselves | These rules don't. It needs a script, a job that may write, a guard and a ruleset |
 
@@ -47,7 +47,7 @@ What follows a request's text to a file's path:
 
 | Option | Pros | Cons |
 |--------|------|------|
-| Opengrep on the whole app, with marks | One scan, and the reason stays beside the code | 23 marks. A new value that reaches a marked line isn't reported |
+| Opengrep on the whole app, with marks | One scan, and the reason stays beside the code | 24 marks. A new value that reaches a marked line isn't reported |
 | Opengrep with `--baseline-commit`, which reports only what a branch adds | No marks | It reports only places in files that the branch changes. In a test, a new handler that gave a request's text to a helper in another file passed without a word |
 | Two scans of the whole app, before and after, and a script that compares them | No marks, and it sees that case | A script to look after, and no reason is written down for what is there |
 | Nothing | Nothing to look after | Bandit doesn't see this kind of mistake |
@@ -67,11 +67,14 @@ Chosen: the job `code-scan` in the Security workflow, with Bandit, zizmor and Op
 at each accepted place, because it is the smallest way in which none of their findings comes in unnoticed.
 
 - A mark names its rule and gives a reason. `tests/test_pipeline.py` checks that, and which rules are off.
-- Opengrep's rule is our own, in `.github/opengrep.yml`. It follows a request's address and body, and what the
-  handlers get from the address. The parts of an address that can't hold a dot or a slash are left out, and a test
-  compares that with the server's table of addresses.
+- A file that a tool can't read fails the job. zizmor and Opengrep have an option for that. Bandit has none and exits
+  with 0, so its command looks into the report for skipped files. Opengrep's option misses some broken files, but they
+  are the app's Python, and Bandit reads all of it.
+- Opengrep's rule is our own, in `.github/opengrep.yml`. It follows a request's address, headers and body, and what
+  the handlers get from the address. The parts of an address that can't hold a dot or a slash are left out, and a
+  test compares that with the server's table of addresses.
 - The rule trusts three checks, each read first: `Store.dir` refuses an id that isn't a transcription's, the name of
-  a version's file takes only a number, and `download_items` knows only the app's own downloads. Without them 32
+  a version's file takes only a number, and `download_items` knows only the app's own downloads. Without them 34
   more places would need a mark, and some are in helpers that all the app uses, where a mark would hide too much.
 - Working out a path isn't reported, only using it. So one use is one finding.
 - Opengrep is one program, so it is pinned by its version and SHA-256 in the workflow and downloaded in each run,
@@ -103,12 +106,14 @@ at each accepted place, because it is the smallest way in which none of their fi
   take 5 to 10 s on a laptop, and installing the tools takes longer than that.
 - `code-scan` isn't among the checks that main requires. That is a setting for the maintainer to change
   ([the pipeline](../14-pipeline.md#before-main)).
-- 24 marks are for Bandit, 23 for Opengrep and 2 for zizmor.
+- 24 marks are for Bandit, 24 for Opengrep and 2 for zizmor.
 - A name put into the page without `esc()` isn't found by this scan. It can still change what the page shows, though
   not run a script. Building the pages' HTML with a function that escapes every value by itself would close that.
 - A new value that reaches a line with a mark isn't reported. A reviewer of a new caller has to look at the marks
-  below it. The shared helpers that read and write files have no mark.
-- A request's text is followed only to file paths, not into a program's arguments or through a file that was saved.
+  below it. The shared helpers that read and write files have no mark. `probe_seconds` in `app/jobs.py`,
+  which reads a recording's length for two callers, has one.
+- A request's text is followed only to file paths, not into a program's arguments, through a file that was saved,
+  through an attribute of the app or into a new thread.
 - The tools don't report a mark that is no longer needed.
 - A new release reaches Sedjem some days later than before. A security update doesn't.
 - A new version of a tool is set by hand, with its new findings looked at in the same pull request.

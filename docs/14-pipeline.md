@@ -276,6 +276,10 @@ The mark moves with its line, and a review sees it next to the code.
 turned off in the settings. The tools don't report a mark that is no longer needed, so take it out with the code it
 was for.
 
+A file that a tool can't read fails the check too. Bandit only lists such a file under *Files skipped*, so its command
+asks for a report without one. zizmor names the file and shows no findings until it is corrected. Opengrep can read
+past a mistake in a Python file's syntax, and the Bandit step fails on that file.
+
 Opengrep's rule trusts three of the app's own checks, such as `Store.dir`, which refuses an id that isn't a
 transcription's. A new check of this kind goes into the rule, once somebody has read that it really refuses. It runs
 on Linux with the program from [its releases](https://github.com/opengrep/opengrep/releases), at the version and
@@ -285,6 +289,8 @@ What the scan doesn't see:
 
 - A line with `nosem` hides every value that reaches it, also one that a later change sends there. So a new caller of
   code with a mark needs a look in the review, and a shared helper such as `read_json` gets no mark.
+- A request's text is lost from sight when a handler keeps it in an attribute of the app and another one reads it, and
+  when it is handed to a new thread.
 - Only a request's text in a file's path is followed. It isn't followed into a program's arguments or an answer's
   headers, nor through a file that the app saved first. A new check in the rule is trusted, not proven.
 - None of the three reads the JavaScript. A name put into the page without `esc()` has to be seen in the review. If

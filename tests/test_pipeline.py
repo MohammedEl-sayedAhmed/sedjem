@@ -12,6 +12,7 @@ import importlib.util
 import inspect
 import io
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -54,6 +55,9 @@ WRITERS = {
 REQUIRED_CHECKS = {"checks", "test (ubuntu-24.04)", "test (windows-latest)", "windows-source", "dependency-review",
                    "codeql-ratchet", "footprints"}
 LOCKS = ".github/locks"
+# bandit exits with 0 when it skipped a file, so awk asks for a report without findings and without skipped files
+BANDIT = ("git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -c bandit.yaml | awk '{print} "
+          r"/^\tNo issues identified/ {ok++} /^Files skipped \(0\)/ {ok++} END {exit ok != 2}'")
 # Packages that come only as source code, so that installing them builds them: pip with --no-build-isolation after
 # setuptools.txt, uv with the hashes of the build's setuptools, never a build backend fetched unchecked
 BUILT = {"proxy-tools"}
@@ -118,6 +122,11 @@ def lock_markers(name):
     return {locks.canonical(n): m for n, _, m, _ in locks.packages(text)}
 
 
+def joined(script):
+    """A command that goes on after a pipe on the next line, in a comment too, as one line."""
+    return re.sub(r"\|\n#? +", "| ", script)
+
+
 def lets_through(pattern, number, characters):
     """Which of these characters a group of a regular expression can match, anywhere in it."""
     depth, starts, group = 0, [], ""
@@ -138,10 +147,10 @@ def python_files():
     return files("*.py")
 
 
-def files(pattern):
+def files(*patterns):
     """The files in git that match. Skips the test outside a checkout."""
     try:
-        listed = subprocess.run(["git", "ls-files", "-z", pattern], cwd=ROOT, capture_output=True, timeout=30)
+        listed = subprocess.run(["git", "ls-files", "-z", *patterns], cwd=ROOT, capture_output=True, timeout=30)
         if listed.returncode == 0 and listed.stdout:
             return [path for path in listed.stdout.decode("utf-8").split("\0") if path and (ROOT / path).is_file()]
     except OSError:
@@ -164,7 +173,7 @@ class Workflows(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.names = sorted(p.name for p in WORKFLOWS.glob("*.yml"))
+        cls.names = sorted(p.name for p in WORKFLOWS.glob("*.y*ml"))  # (GitHub runs a .yaml file too)
         cls.flows = {name: load(name) for name in cls.names}
 
     def test_the_workflows(self):
@@ -690,13 +699,16 @@ class Security(unittest.TestCase):
         by_name = steps(job)
         self.assertEqual(by_name["Install the scanners"]["run"],
                          "python -m pip install --require-hashes -r .github/locks/tools.txt")
-        scans = {"Python (bandit; bandit.yaml)": "git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -c bandit.yaml -q",
-                 "Workflows (zizmor; .github/zizmor.yml)": "zizmor --offline ."}
+        # (the awk that fails the scan when bandit skipped a file has a test of its own below)
+        scans = {"Python (bandit; bandit.yaml)": BANDIT,
+                 "Workflows (zizmor; .github/zizmor.yml)": "zizmor --offline --strict-collection ."}
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         for name, command in scans.items():
             with self.subTest(name):
-                self.assertEqual(by_name[name]["run"], command)
-                self.assertIn(f"\n{command}\n", re.sub(r" +#.*", "", agents), "the same command for a contributor")
+                self.assertEqual(joined(by_name[name]["run"]).strip(), command)
+                self.assertIn(f"\n{command}\n", joined(agents), "the same command for a contributor")
+                settings = (ROOT / name.split("; ")[1].rstrip(")")).read_text(encoding="utf-8")
+                self.assertRegex(joined(settings), rf"(?m)^# (?:Run: )?{re.escape(command)}$", "and in its settings")
         opengrep = by_name["Requests (opengrep; .github/opengrep.yml)"]
         self.assertRegex(opengrep["env"]["OPENGREP_VERSION"], r"^\d+\.\d+\.\d+$")
         check, _, run = opengrep["run"].replace("\\\n", "").splitlines()[-3:]
@@ -705,9 +717,34 @@ class Security(unittest.TestCase):
                    "--strict --error app")
         self.assertEqual(" ".join(run.split()), command.replace("opengrep", '"$RUNNER_TEMP/opengrep"', 1))
         self.assertIn(f"\n{command}\n", agents)
+        self.assertIn(f"\n# {command}\n", (ROOT / ".github" / "opengrep.yml").read_text(encoding="utf-8"))
         for step in job["steps"]:
             self.assertNotIn("continue-on-error", step, "a finding fails the check")
             self.assertIn(step.get("if"), (None, "${{ !cancelled() }}"), "one scan's findings don't hide the others'")
+
+    @unittest.skipUnless(shutil.which("awk"), "no awk")
+    def test_a_file_that_bandit_skips_fails_the_scan(self):
+        clean, issue = "\tNo issues identified.\n", ">> Issue: [B602:x] y\n5\t    No issues identified\n"
+        program = re.search(r"awk '(.*)'$", BANDIT).group(1)
+        for report, passes in ((clean + "Files skipped (0):\n", True),
+                               (clean + "Files skipped (1):\n\t./app/a.py (syntax error)\n", False),
+                               (issue + "Files skipped (0):\n", False),
+                               (issue + "Files skipped (10):\n\t./app/a.py (syntax error)\n", False),
+                               ("", False)):  # it broke down
+            with self.subTest(report):
+                done = subprocess.run(["awk", program], input=report.encode(), capture_output=True, timeout=30)
+                self.assertEqual(done.returncode == 0, passes, done.stderr)
+                self.assertEqual(done.stdout.decode().split(), report.split(), "the report stays in the log")
+
+    def test_the_code_scan_leaves_out_no_file(self):
+        listed = files("*")
+        self.assertEqual([p for p in listed if Path(p).name == ".semgrepignore"], [], "Opengrep obeys it in any folder")
+        self.assertEqual([p for p in listed if re.fullmatch(r"zizmor\.ya?ml", Path(p).name)], [".github/zizmor.yml"])
+        # what Opengrep leaves out by itself: these folders, and files over 1 MB
+        left_out = {"build", "vendor", "dist", "node_modules", "test", "tests", "testsuite"}
+        for path in files("app/*.py"):
+            self.assertFalse(left_out & set(Path(path).parts), path)
+            self.assertLess((ROOT / path).stat().st_size, 1_000_000, path)
 
     def test_the_code_scan_turns_off_no_other_rule(self):
         tools = (ROOT / LOCKS / "tools.in").read_text(encoding="utf-8")
@@ -720,20 +757,24 @@ class Security(unittest.TestCase):
         self.assertEqual(zizmor, {"rules": {"self-repository": {"disable": True}}})
 
     def test_every_accepted_finding_names_its_rule_and_its_reason(self):
-        # without the rule it would hide every finding of its line, and at the top of a file every one of the file
-        accepted = (("*.py", r"#\s*nosec", r"  # nosec B\d{3}(?:, B\d{3})*  # \S.*$"),
-                    ("*.py", r"(?i)\bnosem", r"  # nosem: request-path  # \S.*$"),
-                    (".github/*.yml", r"#\s*zizmor:", r" # zizmor: ignore\[[a-z-]+(?:,[a-z-]+)*\] \S.*$"))
-        for pattern, mark, form in accepted:
+        # Without the rule it would hide every finding of its line, and at the top of a file every one of the file.
+        # Opengrep obeys nosem, nosemgrep and noopengrep, in capitals and in a string too.
+        accepted = ((("*.py",), r"#\s*nosec", r"  # nosec B\d{3}(?:, B\d{3})*  # \S.*$"),
+                    (("*.py",), r"(?i)no(?:sem|opengrep)", r"  # nosem: request-path  # \S.*$"),
+                    ((".github/*.yml", ".github/*.yaml"), r"#\s*zizmor:",
+                     r" # zizmor: ignore\[[a-z-]+(?:,[a-z-]+)*\] \S.*$"))
+        for patterns, mark, form in accepted:
             found = 0
-            for path in files(pattern):
+            for path in files(*patterns):
                 if path.startswith("tests/") or path == ".github/zizmor.yml":  # not scanned, and the settings themselves
                     continue
                 for number, line in enumerate((ROOT / path).read_text(encoding="utf-8").splitlines(), 1):
-                    if re.search(mark, line):
+                    marks = len(re.findall(mark, line))
+                    if marks:
                         found += 1
                         self.assertRegex(line, form, f"{path}:{number}: name the rule, then say why")
-            self.assertTrue(found, f"{pattern}: the marks are looked for the right way")
+                        self.assertEqual(marks, 1, f"{path}:{number}: a second mark could be a bare one")
+            self.assertTrue(found, f"{patterns}: the marks are looked for the right way")
 
     def test_opengreps_rule_knows_what_a_request_brings(self):
         """The rule names the handlers' parameters that hold a request's text. The other parts of an address may be

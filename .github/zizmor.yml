@@ -2,7 +2,7 @@
 # .github/locks/tools.in. A finding fails the check: correct the workflow, or accept the finding on its line, with the
 # rule and the reason, as in
 #   shell: cmd # zizmor: ignore[misfeature] this step tests the Windows command line
-# Run: zizmor --offline .
+# Run: zizmor --offline --strict-collection .
 rules:
   # It asks for `$/` instead of `./` before the repository's own workflows, a matter of style
   self-repository:

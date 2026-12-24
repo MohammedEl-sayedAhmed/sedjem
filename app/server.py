@@ -887,7 +887,8 @@ class Handler(BaseHTTPRequestHandler):
                                  model_id=model["id"], options=options, **extra)
             dest = self.app.store.dir(job["id"]) / f"source{ext.lower()}"
             try:
-                with open(dest, "wb") as f:  # nosem: request-path  # Store.dir's folder, an ending from AUDIO_EXT
+                # nosem: request-path  # Store.dir's folder, and AUDIO_EXT lets only letters and digits into the ending
+                with open(dest, "wb") as f:
                     left = n
                     while left > 0:
                         chunk = self.rfile.read(min(1 << 20, left))
@@ -902,7 +903,7 @@ class Handler(BaseHTTPRequestHandler):
             # The file keeps its own modified time (the browser's lastModified, in ms), as a copy would: it is the
             # recording's date when its tags have none (sysinfo.recording)
             try:
-                # nosem: request-path  # Store.dir's folder, an ending from AUDIO_EXT
+                # nosem: request-path  # Store.dir's folder, and AUDIO_EXT lets only letters and digits into the ending
                 os.utime(dest, (time.time(), float(p["modified"]) / 1000))
             except (KeyError, ValueError, OverflowError, OSError):
                 pass

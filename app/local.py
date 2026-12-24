@@ -126,7 +126,7 @@ def _entry(entry, real):
             # nosem: request-path  # in the folder the user chose
             return (entry.name, entry.path) if entry.is_file() and is_recording(entry.name) else None
         target = os.path.realpath(entry.path)
-        # nosem: request-path  # a link in the folder the user chose
+        # nosem: request-path  # asks only whether the link's file exists, in the folder or out of it
         if not os.path.exists(target):  # a link that leads to nothing
             return None
         if _key(os.path.dirname(target)) != _key(real):  # a link that leads out of the folder

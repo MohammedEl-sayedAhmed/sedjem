@@ -72,13 +72,17 @@ jobs:
       - name: Install the scanners
         run: python -m pip install --require-hashes -r .github/locks/tools.txt
 
+      # bandit skips a file that it can't read and still exits with 0, so awk asks for a report without a skipped file
       - name: Python (bandit; bandit.yaml)
-        run: git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -c bandit.yaml -q
+        run: |
+          git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -c bandit.yaml |
+            awk '{print} /^\tNo issues identified/ {ok++} /^Files skipped \(0\)/ {ok++} END {exit ok != 2}'
 
-      # offline: the rules that ask GitHub would need a token, and their answers change without a commit
+      # offline: the rules that ask GitHub would need a token, and their answers change without a commit;
+      # strict: a file that it can't read is an error, not only a warning
       - name: Workflows (zizmor; .github/zizmor.yml)
         if: ${{ !cancelled() }}
-        run: zizmor --offline .
+        run: zizmor --offline --strict-collection .
 
       # one program, which no lock can name: pinned here by its version and SHA-256, and downloaded without a cache
       - name: Requests (opengrep; .github/opengrep.yml)
