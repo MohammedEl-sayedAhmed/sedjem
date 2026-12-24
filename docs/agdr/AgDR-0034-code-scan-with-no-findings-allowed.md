@@ -9,7 +9,7 @@ status: executed
 
 # A code scan with Bandit, zizmor and Opengrep, and no findings allowed
 
-> In the context of code that one security scanner reads so far, facing tools that report many things that are right as they are, I decided to run Bandit, zizmor and Opengrep in a job of their own with no findings allowed on main to achieve a second look with other rules at every change, accepting 50 marks in the code, that a mark also hides a later value that reaches its line, and that none of the three reads the JavaScript.
+> In the context of code that one security scanner reads so far, facing tools that report many things that are right as they are, I decided to run Bandit, zizmor and Opengrep in a job of their own with no findings allowed on main to achieve a second look with other rules at every change, accepting 51 marks in the code, that a mark also hides a later value that reaches its line, and that none of the three reads the JavaScript.
 
 ## Context
 
@@ -39,7 +39,7 @@ How a finding that is right as it is gets accepted:
 
 | Option | Pros | Cons |
 |--------|------|------|
-| No findings on main, with a mark and a reason at each accepted place | Nothing to keep beside the code; the mark moves with its line; the review sees it where it counts; works the same in every tool | 50 marks at the start; a change inside an accepted line isn't looked at again |
+| No findings on main, with a mark and a reason at each accepted place | Nothing to keep beside the code; the mark moves with its line; the review sees it where it counts; works the same in every tool | 51 marks at the start; a change inside an accepted line isn't looked at again |
 | A committed file with the known findings | No marks in the code | Bandit goes by the rule and the file and doesn't count, so a second finding like a known one goes unnoticed. zizmor goes by line and column, so a line added above brings a finding back. No reasons |
 | A baseline branch, as for CodeQL | Copes with rules that change by themselves | These rules don't. It needs a script, a job that may write, a guard and a ruleset |
 
@@ -104,16 +104,16 @@ at each accepted place, because it is the smallest way in which none of their fi
 
 - A pull request that adds a finding fails `code-scan`. The log names the rule, the file and the line. The scans
   take 5 to 10 s on a laptop, and installing the tools takes longer than that.
-- `code-scan` isn't among the checks that main requires. That is a setting for the maintainer to change
-  ([the pipeline](../14-pipeline.md#before-main)).
+- `code-scan` becomes the eighth check that main requires, once it has passed there. That is a setting of the
+  repository ([the pipeline](../14-pipeline.md#before-main)).
 - 25 marks are for Bandit, 24 for Opengrep and 2 for zizmor.
 - A name put into the page without `esc()` isn't found by this scan. It can still change what the page shows, though
   not run a script. Building the pages' HTML with a function that escapes every value by itself would close that.
 - A new value that reaches a line with a mark isn't reported. A reviewer of a new caller has to look at the marks
   below it. The shared helpers that read and write files have no mark. `probe_seconds` in `app/jobs.py`,
   which reads a recording's length for two callers, has one.
-- A request's text is followed only to file paths, not into a program's arguments, through a file that was saved,
-  through an attribute of the app or into a new thread.
+- The text of a request or an assistant is followed only to file paths, not into a program's arguments, through a
+  file that was saved, through an attribute of the app or into a new thread.
 - The tools don't report a mark that is no longer needed.
 - A new release reaches Sedjem some days later than before. A security update doesn't.
 - A new version of a tool is set by hand, with its new findings looked at in the same pull request.

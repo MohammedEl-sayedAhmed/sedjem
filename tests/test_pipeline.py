@@ -50,10 +50,10 @@ WRITERS = {
     ("stats.yml", "stats"): {"contents"},
     ("pages.yml", "deploy"): {"pages", "id-token"}, ("pages.yml", "on-main"): {"actions"},
 }
-# The checks that main requires (ADR 16): the Tests workflow's four, the dependency review, the CodeQL ratchet and
-# Footprints. A check is named by its job's name, or by the job's id without one.
+# The checks that main requires (ADR 16, AgDR-0034): the Tests workflow's four, the dependency review, the CodeQL
+# ratchet, the code scan and Footprints. A check is named by its job's name, or by the job's id without one.
 REQUIRED_CHECKS = {"checks", "test (ubuntu-24.04)", "test (windows-latest)", "windows-source", "dependency-review",
-                   "codeql-ratchet", "footprints"}
+                   "codeql-ratchet", "code-scan", "footprints"}
 LOCKS = ".github/locks"
 # bandit exits with 0 when it skipped a file, so awk asks for a report without findings and without skipped files
 BANDIT = ("git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -c bandit.yaml | awk '{print} "
@@ -350,17 +350,18 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(names), 4)
         self.assertEqual(set(self.jobs["test"]["strategy"]["matrix"]), {"os"}, "another key would change the names")
         # the others come from their own workflows, under the names that the settings list
-        others = {"security.yml": "dependency-review", "codeql.yml": "codeql-ratchet", "footprints.yml": "footprints"}
-        for name, job_id in others.items():
+        others = {"dependency-review": "security.yml", "codeql-ratchet": "codeql.yml", "code-scan": "security.yml",
+                  "footprints": "footprints.yml"}
+        for job_id, name in others.items():
             job = load(name)["jobs"][job_id]
             self.assertEqual(job.get("name", job_id), job_id, name)
             self.assertNotIn("strategy", job, "a matrix would change the name")
-        self.assertEqual(names | set(others.values()), REQUIRED_CHECKS)
+        self.assertEqual(names | set(others), REQUIRED_CHECKS)
         doc = " ".join((ROOT / "docs" / "14-pipeline.md").read_text(encoding="utf-8").split())
         self.assertIn("`checks`, `test (ubuntu-24.04)`, `test (windows-latest)`, `windows-source`, `dependency-review`, "
-                      "`codeql-ratchet` and `footprints`", doc)
+                      "`codeql-ratchet`, `code-scan` and `footprints`", doc)
         agents = " ".join((ROOT / "AGENTS.md").read_text(encoding="utf-8").split())
-        self.assertIn("seven checks", agents)
+        self.assertIn("eight checks", agents)
         for check in sorted(REQUIRED_CHECKS - names - {"dependency-review"}):
             self.assertIn(f"`{check}`", agents)
 
@@ -810,8 +811,9 @@ class Security(unittest.TestCase):
 
     def test_opengreps_rule_knows_what_a_request_brings(self):
         """The rule names the handlers' parameters that hold a request's text. The other parts of an address may be
-        left out, since their patterns in ROUTES let through nothing that leads to another folder."""
-        from app import server
+        left out, since their patterns in ROUTES let through nothing that leads to another folder. It also names the
+        parameters that hold what an assistant sends."""
+        from app import mcp, server
         rule, = yaml.safe_load((ROOT / ".github" / "opengrep.yml").read_text(encoding="utf-8"))["rules"]
         self.assertEqual((rule["id"], rule["mode"], rule["options"]), ("request-path", "taint", {"interfile": True}))
         followed, = [part["metavariable-regex"]["regex"] for source in rule["pattern-sources"]
@@ -825,6 +827,13 @@ class Security(unittest.TestCase):
                 if not re.search(followed, name):
                     with self.subTest(handler.__name__, parameter=name):
                         self.assertFalse(lets_through(pattern, number, "./\\:"), "name it in the rule's sources")
+        inside = {part["pattern-inside"].splitlines()[0] for source in rule["pattern-sources"]
+                  for part in source["patterns"] if "pattern-inside" in part}
+        self.assertLessEqual({"def $METHOD(..., params, ...):", "def $TOOL(..., call, ...):"}, inside)
+        for tool in mcp.TOOLS:
+            self.assertIn("call", inspect.signature(tool["run"]).parameters, tool["name"])
+        for name in ("request", "serve", "call_tool", "list_resources", "read_resource", "get_prompt", "complete"):
+            self.assertIn("params", inspect.signature(getattr(mcp.Server, name)).parameters, name)
 
     def test_dependabot(self):
         config = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))

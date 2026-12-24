@@ -14,9 +14,10 @@ rules:
       if the user may choose this path, add "# nosem: request-path" and the reason to the line.
     options:
       interfile: true
-    # What a request brings to the handlers of app/server.py and app/remote.py: its address, headers, body and, for the
-    # methods in ROUTES, the parameters. The other parts of an address (an id, a number) can't hold a dot or a slash,
-    # by their patterns in ROUTES. tests/test_pipeline.py checks that this list has the names of those that can.
+    # What a request brings to the handlers of app/server.py, app/remote.py and app/mcp_http.py: its address, headers,
+    # body and, for the methods in ROUTES, the parameters. The other parts of an address (an id, a number) can't hold a
+    # dot or a slash, by their patterns in ROUTES. tests/test_pipeline.py checks that this list has the names of those
+    # that can.
     pattern-sources:
       - patterns:
           - pattern-inside: |
@@ -34,12 +35,25 @@ rules:
           - pattern: "def $F(self, ..., $P, ...): ..."
           - focus-metavariable: $P
           - metavariable-regex: {metavariable: $P, regex: "^(_?params|name)$"}
+      # What an assistant sends to app/mcp.py, over HTTP or not: a message's params, and in them a tool's arguments
+      - patterns:
+          - pattern-inside: |
+              def $METHOD(..., params, ...):
+                ...
+          - pattern: params
+      - patterns:
+          - pattern-inside: |
+              def $TOOL(..., call, ...):
+                ...
+          - pattern-either:
+              - pattern: call.args
+              - pattern: call.$GET(...)
     # The app's own checks. Each refuses what isn't its kind, so what comes out of it can't lead to another place.
     pattern-sanitizers:
-      # Store.dir (app/jobs.py) raises unless the id has the form of a transcription's
+      # Store.dir (app/jobs.py) raises unless the id has the form of a transcription's; app.served is a Store too
       - patterns:
           - pattern: $S.dir(...)
-          - metavariable-regex: {metavariable: $S, regex: "^((self[.])?(app[.]|runner[.])?store|self)$"}
+          - metavariable-regex: {metavariable: $S, regex: "^((self[.])?(app[.]|runner[.]|lib[.])?(store|served)|self)$"}
       # a version's file (app/history.py): this format takes only a number
       - pattern: 'f"v{$N:04d}.json"'
       # A download that the app knows, or a KeyError. Its files' paths are the app's own (app/config.toml), or were

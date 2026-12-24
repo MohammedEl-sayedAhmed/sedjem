@@ -60,11 +60,12 @@ covers `Sedjem.exe --quit` and the start-up entry after the uninstaller
 
 ## Before main
 
-main is protected ([ADR 16](adr/0016-branch-protection-with-seven-checks-and-a-linear-history.md)): it can't be
+main is protected ([ADR 16](adr/0016-branch-protection-with-seven-checks-and-a-linear-history.md), with `code-scan`
+as the eighth check since [AgDR-0034](agdr/AgDR-0034-code-scan-with-no-findings-allowed.md)): it can't be
 force-pushed or deleted, and a pull request can merge only when the checks `checks`, `test (ubuntu-24.04)`,
-`test (windows-latest)`, `windows-source`, `dependency-review`, `codeql-ratchet` and `footprints` have passed and
-its branch is up to date with main. `checks` must be among them: when it fails, the jobs that need it are
-skipped, and GitHub counts a skipped check as passed. The same is why `codeql-ratchet` runs also when a CodeQL
+`test (windows-latest)`, `windows-source`, `dependency-review`, `codeql-ratchet`, `code-scan` and `footprints`
+have passed and its branch is up to date with main. `checks` must be among them: when it fails, the jobs that need it
+are skipped, and GitHub counts a skipped check as passed. The same is why `codeql-ratchet` runs also when a CodeQL
 analysis failed, and then fails. A pull request is merged by squashing, so that history stays linear, and its
 branch is deleted after the merge. Administrators aren't bound by the protection, so the maintainer may push a
 small fix straight to main; larger changes, and every change made by an agent, go through a pull request, and the
@@ -188,8 +189,8 @@ microsoft/winget-pkgs if it is still open; once it is merged, the next version's
   repository's Security tab. This is CodeQL's advanced setup, so its default setup in the settings stays off. A
   pull request fails the check `codeql-ratchet` only on findings that main doesn't have ([the
   ratchet](#the-codeql-ratchet)).
-- The job `code-scan` runs Bandit on the Python, zizmor on the workflows and Opengrep on what the app does with a
-  request's text, and fails on any finding ([the code scan](#the-code-scan)).
+- The job `code-scan` runs Bandit on the Python, zizmor on the workflows and Opengrep on what the app does with the
+  text of a request or an assistant, and fails on any finding ([the code scan](#the-code-scan)).
 - The OpenSSF Scorecard runs every week and when the branch protection rules change, and shows what it finds in
   the Security tab. It scores the repository's own practices, such as pinned actions, token permissions, branch
   protection and dependency updates, and publishes the result to scorecard.dev
@@ -261,7 +262,7 @@ changes only with a commit:
 |---|---|---|---|
 | Bandit | the Python except the tests | a shell started with text from elsewhere, unpacking without a check, weak hashes, parsers that are open to attack, and more | [`bandit.yaml`](../bandit.yaml) |
 | zizmor | the workflows and `dependabot.yml` | a pull request's text pasted into a script, actions that aren't pinned, a checkout that keeps its token | [`zizmor.yml`](../.github/zizmor.yml) |
-| Opengrep | the app's Python | a request's text that reaches a file's path without a check, also through other functions and files | [`opengrep.yml`](../.github/opengrep.yml), with a rule of our own |
+| Opengrep | the app's Python | the text of a request or an assistant that reaches a file's path without a check, also through other functions and files | [`opengrep.yml`](../.github/opengrep.yml), with a rule of our own |
 
 main has no findings, so the check needs no list of known ones, and a new one always fails. When it fails, correct
 the code. When the code is right as it is, accept the finding where it is, with the rule and the reason:
@@ -281,10 +282,12 @@ A file that a tool can't read fails the check too. Bandit only lists such a file
 asks for a report without one. zizmor names the file and shows no findings until it is corrected. Opengrep can read
 past a mistake in a Python file's syntax, and the Bandit step fails on that file.
 
-Opengrep's rule trusts three of the app's own checks, such as `Store.dir`, which refuses an id that isn't a
-transcription's. A new check of this kind goes into the rule, once somebody has read that it really refuses. It runs
-on Linux with the program from [its releases](https://github.com/opengrep/opengrep/releases), at the version and
-SHA-256 in `security.yml`. It reads only the files that git knows, so `git add` a new one first.
+Opengrep's rule follows what a request brings to the three servers (`app/server.py`, `app/remote.py` and
+`app/mcp_http.py`), and what an assistant sends to `app/mcp.py`. It trusts three of the app's own checks, such as
+`Store.dir`, which refuses an id that isn't a transcription's. A new check of this kind goes into the rule, once
+somebody has read that it really refuses. Opengrep runs on Linux with the program from [its
+releases](https://github.com/opengrep/opengrep/releases), at the version and SHA-256 in `security.yml`. It reads
+only the files that git knows, so `git add` a new one first.
 
 What the scan doesn't see:
 

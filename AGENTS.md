@@ -41,11 +41,12 @@ settings.
 
 ## Test and check
 
-CI requires seven checks before a pull request can merge, with the branch up to date with main: `checks`, the tests
+CI requires eight checks before a pull request can merge, with the branch up to date with main: `checks`, the tests
 on Ubuntu and Windows, `windows-source`, the setup from source on Windows, `dependency-review`, `codeql-ratchet`
-(no CodeQL finding that main doesn't have) and `footprints` (no AI-tool attribution, see Rules). Run the first four
-with the virtual environment active (`. .venv/bin/activate`); the `checks` job also runs actionlint on the
-workflows. A pull request is merged by squashing, and its branch is deleted after.
+(no CodeQL finding that main doesn't have), `code-scan` (no finding of Bandit, zizmor or Opengrep) and `footprints`
+(no AI-tool attribution, see Rules). Run the first four with the virtual environment active
+(`. .venv/bin/activate`); the `checks` job also runs actionlint on the workflows. A pull request is merged by
+squashing, and its branch is deleted after.
 
 ```sh
 python -m unittest discover -s tests -v                              # every test; hosted services are local stand-ins
