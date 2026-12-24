@@ -53,7 +53,7 @@ assistants start transcriptions, the MCP server asks the running app for them th
 has proved that it knows the secret ([AgDR 22](agdr/AgDR-0022-assistants-start-jobs-through-the-running-app.md)).
 An assistant that connects to an address uses `app/mcp_http.py` instead, a small HTTP server on a thread of the app.
 It checks who asks and gives each request to the same code as the separate process
-([AgDR 31](agdr/AgDR-0031-assistants-over-http-with-one-token.md)).
+([AgDR 33](agdr/AgDR-0033-assistants-over-http-with-one-token.md)).
 
 The desktop app keeps running in the tray after its window is closed ([the tray](10-desktop.md#the-tray)). Four
 modules do that. `app/background.py` holds the state of the window and the tray and decides what closing the window

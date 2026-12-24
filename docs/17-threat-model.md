@@ -172,7 +172,7 @@ Its own risks are [below](#assistants-over-http).
 While *Let assistants connect over HTTP* is on, the running app also listens on 127.0.0.1, port 8767
 ([over HTTP](11-assistants.md#over-http)). It has only the MCP server there, with the switches and the log above. The
 app's page and API stay on their own port with their own secret
-([AgDR 31](agdr/AgDR-0031-assistants-over-http-with-one-token.md)).
+([AgDR 33](agdr/AgDR-0033-assistants-over-http-with-one-token.md)).
 
 - Any program on the computer can connect to the port, those of other accounts included. Every request needs a token
   of 32 random bytes, compared in constant time, and nothing of a request is acted on before it was checked. A missing

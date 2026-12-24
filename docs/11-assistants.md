@@ -192,7 +192,7 @@ session goes on after Sedjem was closed and opened again. After a new token its 
 `initialize` again. In 2026-07-28 the headers `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` must say the same as
 the body. At most 16 connections are open at one time, and a request has 60 seconds to arrive.
 
-[AgDR 31](agdr/AgDR-0031-assistants-over-http-with-one-token.md) records these choices.
+[AgDR 33](agdr/AgDR-0033-assistants-over-http-with-one-token.md) records these choices.
 
 ### After connecting
 
