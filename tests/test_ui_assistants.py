@@ -416,6 +416,8 @@ class OverHttp(UiTestCase):
         self.assertEqual(self.page.eval_on_selector_all(".ai-http .ai-snippet b", "els => els.map((e) => e.textContent)"),
                          ["Claude Code", "Cursor", "VS Code"])
         self.assertIn("Claude Desktop can't connect", self.page.inner_text(".ai-http-note"))
+        self.assertEqual(self.page.eval_on_selector_all(".ai-http .ai-code", "els => els.filter((e) => e.scrollHeight > e.clientHeight).length"),
+                         0, "each is shown whole on a wide page")
         hints = self.page.eval_on_selector_all(".ai-http .ai-snippet .hint", "els => els.map((e) => e.innerText.replace(/\\s+/g, ' ').trim())")
         self.assertEqual(hints[0], f"Run it in a terminal. The command holds the token. {REMOVE_FIRST}")
         self.assertEqual(hints[1], "Add it to ~/.cursor/mcp.json. The file then holds the token. After a new token, copy it again.")
@@ -582,6 +584,7 @@ class OverHttp(UiTestCase):
         self.page.once("dialog", lambda d: (asked.append(d.message), d.dismiss()))
         self.page.click("#aiHttpNew")
         self.assertIn("The token in use now stops working at once", asked[0])
+        self.assertTrue(asked[0].endswith("has to get the new one: the line above its setting says how."), asked[0])
         self.assertEqual(self.endpoint.token(), old, "nothing without a yes")
         self.page.once("dialog", lambda d: d.accept())
         self.page.click("#aiHttpNew")
@@ -618,9 +621,11 @@ class OverHttp(UiTestCase):
             self.assertEqual(self.focus(), "aiHttpRetry")
             old = self.endpoint.token()  # which assistants may have sent to the program that has the port
             self.assertIn("If you don't know that program", self.page.inner_text("#aiHttpNewHint"))
-            self.page.once("dialog", lambda d: d.accept())
+            asked = []  # and the settings aren't on the page yet
+            self.page.once("dialog", lambda d: (asked.append(d.message), d.accept()))
             self.page.click("#aiHttpNew")
-            self.toast("New token made")
+            self.toast("New token made. Once Sedjem listens, the line above each setting says how that assistant gets it.")
+            self.assertTrue(asked[0].endswith("the new one: once Sedjem listens, the line above its setting says how."), asked[0])
             self.assertNotEqual(self.endpoint.token(), old)
             self.assertEqual(self.focus(), "aiHttpNew")
         self.page.click("#aiHttpRetry")

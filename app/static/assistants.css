@@ -23,7 +23,7 @@
 .ai-snippet-head .set-text .hint { overflow-wrap: anywhere; }
 /* wrapped, so a long path is read whole; Copy copies the text as it is */
 .ai-code {
-  margin: 0; padding: 10px 12px; max-height: 360px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;
+  margin: 0; padding: 10px 12px; max-height: 380px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;
   font: 12px/1.55 var(--mono); color: var(--text); background: var(--sunken);
   border: 1px solid var(--border); border-radius: 8px;
 }

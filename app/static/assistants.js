@@ -278,7 +278,8 @@ function bindAiHttp() {
   });
   click("#aiHttpTokenCopy", (b) => aiCopyToken(b, (token) => token, "Token copied"));
   click("#aiHttpNew", (b) => {
-    if (confirm("Make a new token? The token in use now stops working at once. Every assistant connected over HTTP has to get the new one: the line above its setting says how.")) aiBusy(b, aiNewToken);
+    const then = aiListening(AI.data.http) ? "the" : "once Sedjem listens, the";  // (the settings aren't on the page before)
+    if (confirm(`Make a new token? The token in use now stops working at once. Every assistant connected over HTTP has to get the new one: ${then} line above its setting says how.`)) aiBusy(b, aiNewToken);
   });
   $$("#settings [data-ai-http-copy]").forEach((b) => (b.onclick = () => {
     const s = AI.data.http.snippets[+b.dataset.aiHttpCopy], said = `Copied for ${s.client}`;
@@ -322,7 +323,7 @@ async function aiNewToken() {
   try { token = await aiAskToken(true); } catch (e) { toast(e.message, "error"); return false; }
   if (AI.token !== null) AI.token = token;  // shown stays shown, hidden stays hidden
   redrawTab("assistants");
-  toast("New token made. The line above each setting says how that assistant gets it.");
+  toast(`New token made. ${aiListening(AI.data.http) ? "The" : "Once Sedjem listens, the"} line above each setting says how that assistant gets it.`);
   return true;
 }
 

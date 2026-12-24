@@ -505,7 +505,6 @@ class Sessions(Case):
         self.assertEqual(self.ask(rpc("ping"), self.hello()[0])[0], 200)
 
 
-@unittest.skipIf(ClientSession is None, "the MCP SDK is not installed (pip install -r requirements-dev.txt)")
 class Ended(Case):
     """A request that is being answered when the switch goes off, or when a new token takes the place of its own."""
 
@@ -562,6 +561,7 @@ class Ended(Case):
                 self.again()
 
 
+@unittest.skipIf(ClientSession is None, "the MCP SDK is not installed (pip install -r requirements-dev.txt)")
 class OfficialSdk(Case):
     """The official MCP SDK connects as an assistant does, and checks every answer against the protocol's schema. It
     speaks 2026-07-28 and 2025-11-25; the requests above cover the two versions before."""
