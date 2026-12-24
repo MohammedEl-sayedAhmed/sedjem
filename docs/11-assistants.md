@@ -171,9 +171,10 @@ that connects over HTTP:
 
 - Claude Code: run `claude mcp remove --scope user sedjem`, then copy its setting again and run it.
 - Cursor: copy its setting again, and put it in place of the old one.
-- VS Code: it keeps the old token and doesn't ask for the new one. Open its `mcp.json`, point at the stars after
-  `"sedjem-token"`, press *Edit* and paste the new token. Then run *MCP: List Servers*, choose `sedjem` and restart it.
-  When VS Code asks for an OAuth client ID instead, press *Cancel* until it stops, since Sedjem doesn't use one.
+- VS Code: it keeps the old token and doesn't ask for the new one. It says "Dynamic Client Registration not supported"
+  and asks for an OAuth client ID, which Sedjem doesn't use. Press *Cancel* until it stops. Then open its `mcp.json`,
+  point at the stars after `"sedjem-token"`, press *Edit* and paste the new token. Last, run *MCP: List Servers*, choose
+  `sedjem` and restart it.
 
 #### Another port
 

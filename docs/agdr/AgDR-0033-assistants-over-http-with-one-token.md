@@ -110,6 +110,9 @@ code, switches and log without a new package. In detail:
   it in the shell's history, and in the command's arguments while it runs.
 - Claude Code refuses a name that it has already, and VS Code keeps the token it asked for, so a new token takes a step
   more in both. Settings says which.
+- After a wrong token VS Code looks for an OAuth sign-in, which Sedjem doesn't have, and shows a dialog that doesn't help.
+  An answer of 403 instead of 401 wouldn't change that: the code of VS Code 1.151.1 handles both in the same way. So a
+  wrong token keeps getting 401, the status that the specification asks for, and the docs say what to press.
 - All HTTP clients share one token, so one can't be shut out without the others. The name in the log is what the
   client says it is, as over stdio.
 - The fixed-token check isn't the specification's OAuth flow. A client that offers only OAuth can't connect. Phase 4
