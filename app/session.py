@@ -30,10 +30,12 @@ origin only, are kept in the data folder instead (app/server.py, /api/prefs).
 import hashlib
 import hmac
 import html
+import http.client
 import json
 import os
 import re
 import secrets
+import socket
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -71,6 +73,18 @@ def write_private(path, text):
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+
+
+def port_free(port):
+    """Whether no program on this computer has the port, so that the server could take it now."""
+    with socket.socket() as s:
+        if os.name != "nt":  # as the server binds it: connections the old process left behind don't block it
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("127.0.0.1", port))
+            return True
+        except OSError:
+            return False
 
 
 def running(storage, timeout=2):
@@ -164,11 +178,15 @@ class Session:
     def answers(self, port, timeout=2):
         """Whether this app's own copy, with this secret, answers on port: /api/ping with a new nonce, and a check of
         the proof. A program that only took the port, or passes the nonce on to Sedjem on another port, fails."""
+        if port_free(int(port)):  # a copy that crashed left it noted. Windows tries a refused connection for 2 s
+            return False
         nonce = secrets.token_hex(16)
         try:
             with LOCAL.open(f"http://127.0.0.1:{int(port)}/api/ping?nonce={nonce}", timeout=timeout) as r:
+                if not 0 < int(r.headers.get("Content-Length", 0)) <= 500:  # another program's could go on for ever
+                    return False
                 found = json.load(r)
-        except (OSError, ValueError):
+        except (OSError, ValueError, http.client.HTTPException):  # (the last: it doesn't speak HTTP)
             return False
         if not isinstance(found, dict):
             return False

@@ -452,6 +452,18 @@ class Server(unittest.TestCase):
         self.assertEqual(sessions.running_port(storage, 0, self.port), self.port)
         self.assertEqual(desktop.running_port(self.app.cfg, 0), self.port)
 
+    def test_a_port_that_nobody_has_is_not_asked(self):
+        """A copy that crashed leaves its port noted. Windows would try the refused connection again and again for 2 s,
+        at each start until one ends properly."""
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            unused = s.getsockname()[1]
+        asked = mock.patch.object(sessions.LOCAL, "open", side_effect=AssertionError("asked a port that nobody has"))
+        with tempfile.TemporaryDirectory() as d, asked:
+            Session(d).rotate(unused)
+            self.assertIsNone(sessions.running_port(d))
+            self.assertIsNone(sessions.running(d))
+
     def test_starting_again_opens_this_copy_and_leaves_its_secret_alone(self):
         """A second ./app.sh while this copy runs: it opens the login page for this copy, and changes neither the
         secret nor the noted port, so this copy and its windows keep working."""
@@ -481,11 +493,21 @@ class Server(unittest.TestCase):
     def test_a_program_that_took_the_port_is_not_trusted(self):
         """It says it is Sedjem, passes the real server's proof on, or answers what isn't a proof: a second start must
         not send it the secret, and must not fail on it."""
+        def go_on(handler):  # as a stream does: no length, and more than anyone should read
+            handler.send_response(200)
+            handler.end_headers()
+            try:
+                handler.wfile.write(b"[" * 2_000_000)
+            except OSError:  # nobody reads on
+                pass
+
         session = Session(self.app.cfg.storage)
         cases = {"says it is Sedjem": {}, "passes the real proof on": {"relay": self.port},
                  "a proof that isn't ASCII": {"answer": {"app": "sedjem", "proof": "\u00e9" * 64}},
                  "a proof that isn't text": {"answer": {"app": "sedjem", "proof": 1}},
-                 "an answer that isn't an object": {"answer": ["sedjem"]}}
+                 "an answer that isn't an object": {"answer": ["sedjem"]},
+                 "an answer that isn't HTTP": {"do_GET": lambda handler: handler.wfile.write(b"SSH-2.0-Other_1.0\r\n")},
+                 "an answer that goes on and on": {"do_GET": go_on}}
         for name, attrs in cases.items():
             fake = ThreadingHTTPServer(("127.0.0.1", 0), type("Handler", (Impostor,), attrs))
             threading.Thread(target=fake.serve_forever, daemon=True).start()

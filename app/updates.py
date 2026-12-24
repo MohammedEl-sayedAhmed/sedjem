@@ -37,7 +37,6 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tarfile
@@ -52,6 +51,7 @@ import requests
 
 from . import __version__
 from .config import FROZEN, ROOT, _read_json, replace_file
+from .session import port_free
 from .startup import FLAG as HIDDEN
 
 REPO = "MohammedEl-sayedAhmed/sedjem"  # [updates] repo and api in app/config.toml; the tests point api at a stand-in
@@ -457,17 +457,6 @@ def restart_command():
     -m app or -m app.desktop with the arguments it was given, but --hidden (a start at sign-in, app/startup.py):
     after an update the window opens, so the user sees that Sedjem is back."""
     return [sys.executable, *(a for a in sys.orig_argv[1:] if a != HIDDEN)]
-
-
-def port_free(port):
-    with socket.socket() as s:
-        if os.name != "nt":  # as the server binds it: connections the old process left behind don't block it
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        try:
-            s.bind(("127.0.0.1", port))
-            return True
-        except OSError:
-            return False
 
 
 def restarted(wait=30.0):
