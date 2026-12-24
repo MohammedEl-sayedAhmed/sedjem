@@ -147,7 +147,7 @@ def tests_only(locks=LOCKS):
 def put_back(internal):
     """The library that may only be passed on unchanged, copied again from its package over the one that strip changed."""
     package, pattern = UNCHANGED
-    site = Path(importlib.metadata.distribution(package).locate_file(""))
+    site = Path(str(importlib.metadata.distribution(package).locate_file("")))
     found = [path.relative_to(site) for path in site.glob(pattern)]
     if not found or not all((internal / path).is_file() for path in found):
         sys.exit(f"desktop/build.py: {pattern} isn't both in the package {package} and in the build, so it can't stay as "
