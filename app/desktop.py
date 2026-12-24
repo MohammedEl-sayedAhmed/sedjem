@@ -291,7 +291,7 @@ def webview2_available():
                        (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\{client}")):
         try:
             with winreg.OpenKey(root, path) as k:
-                if str(winreg.QueryValueEx(k, "pv")[0]) not in ("", "0.0.0.0"):
+                if str(winreg.QueryValueEx(k, "pv")[0]) not in ("", "0.0.0.0"):  # nosec B104  # a version number
                     return True
         except OSError:
             continue
@@ -743,6 +743,7 @@ def main(argv=None):
     app.updates.start()  # checks for updates in the background, if the user agreed to it
     app.usage.start()  # sends the anonymous usage counts, while they are allowed (app/usage.py)
     app.remote.start()  # runs jobs for other computers, if that is switched on (app/remote.py)
+    app.mcp_http.start()  # assistants over HTTP, if that is switched on (app/mcp_http.py)
     stopped = threading.Event()  # make_server noted the port in <storage>/port, for a second start (app/session.py)
     controller = None
     try:
@@ -782,6 +783,7 @@ def main(argv=None):
         if controller is not None:
             controller.stop()  # the icon goes with Sedjem
         app.remote.stop()
+        app.mcp_http.stop()  # before the server: an update's new copy waits for that port, then takes this one again
         server.shutdown()
         app.session.stopped(server.server_address[1])  # before the port is free, when an update's new copy goes on
         server.server_close()

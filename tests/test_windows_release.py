@@ -137,9 +137,11 @@ class VersionResource(unittest.TestCase):
             pyinstaller.__main__ = types.SimpleNamespace(run=run)
             notices = types.ModuleType("notices")  # desktop/notices.py, with its own tests in test_notices.py
             notices.write = lambda work, internal, root: (internal / "THIRD-PARTY-NOTICES", 3)
+            notices.bundled = lambda work: set()
             with mock.patch.object(build, "ROOT", root), mock.patch.object(build, "STAMP", stamp_file), \
                     mock.patch.object(build, "sys", types.SimpleNamespace(platform=platform, exit=sys.exit)), \
                     mock.patch.object(build, "git", lambda *args: None), mock.patch.object(sys, "argv", ["build.py"]), \
+                    mock.patch.object(build, "put_back"), \
                     mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__,
                                                   "notices": notices}), \
                     mock.patch.dict(build.os.environ, {"SEDJEM_VERSION": version, "SEDJEM_CHANNEL": ""}), \

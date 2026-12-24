@@ -1,8 +1,8 @@
 /* Sedjem: assistants over MCP (the server side is app/assistants.py; app/mcp.py is the server an assistant
    starts). Settings → Assistants has what assistants can see (two switches, and what is hidden one by one), what
    they can do (save new versions of transcripts, start transcriptions from links or from files in the folders
-   listed, and use hosted models: each off until turned on), the setting that connects each assistant, and what
-   they asked, with the versions they saved standing out. A transcription's page says whether assistants can read
+   listed, and use hosted models: each off until turned on), the setting that connects each assistant, the connection
+   over HTTP (app/mcp_http.py) with its address and token, and what they asked, with the versions they saved standing out. A transcription's page says whether assistants can read
    it and hides it or shows it again, and says when an assistant started it; a lecture's course bar does the same
    for its whole course. Loaded before app.js: it only defines things, and uses app.js's helpers (S, SET, api, $,
    $$, esc, when, toast, ICON, brandTile, renderSettings, desktopApi) and youtube.js's YT_ICON when they run. */
@@ -20,9 +20,10 @@ const AI_SWITCH = { mcp_courses: "Courses and YouTube videos", mcp_recordings: "
   mcp_write: "Let assistants save new versions of transcripts", mcp_links: "Start jobs from YouTube and Google Drive links",
   mcp_files: "Transcribe files in these folders", mcp_hosted: "Use hosted models (uploads the recording)" };
 const AI_SAVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
-// What GET /api/assistants answered: {settings, folders, hidden, log, snippets}. Fetched each time the tab opens.
-// draft: the folder being typed in the browser, kept while Settings is drawn again
-const AI = { data: null, error: "", loading: false, draft: "" };
+// What GET /api/assistants answered: {settings, folders, hidden, log, snippets, http}. Fetched each time the tab opens;
+// load counts the requests, so that only the last one's answer is taken. draft: the folder being typed in the browser,
+// kept while Settings is drawn again. token: the HTTP token while it is shown, and null otherwise (aiForgetToken)
+const AI = { data: null, error: "", load: 0, draft: "", token: null, forgot: 0 };
 
 // ---------------------------------------------------------------------------------------------
 // Settings → Assistants
@@ -32,12 +33,11 @@ function assistantsPanel() {
   const sw = (key, hint, on = set[key] !== false) => `<label class="set-row">
       <div class="set-text"><b>${esc(AI_SWITCH[key])}</b><span class="hint">${esc(hint)}</span></div>
       <input type="checkbox" class="switch" data-setting="${key}" ${on ? "checked" : ""}></label>`;
-  const rest = d ? aiHiddenSection(d.hidden) + aiConnectSection(d.snippets) + aiLogSection(d.log)
+  const rest = d ? aiHiddenSection(d.hidden) + aiConnectSection(d.snippets, d.http) + aiLogSection(d.log)
     : `<p class="hint">${AI.error ? esc(`Couldn't load the rest: ${AI.error}`) : "Loading…"}</p>`;
   return `<h3>Assistants</h3>
     <p class="hint ai-intro">Assistants such as Claude Desktop, Claude Code, Cursor and VS Code can read and search these
-      transcripts through MCP, also while Sedjem is closed. What an assistant reads goes to its model, like anything
-      else shared in a chat with it. Assistants only read, unless you let them do more below.</p>
+      transcripts through MCP. What an assistant reads goes to its model, like anything else shared in a chat with it. Assistants only read, unless you let them do more below.</p>
     <section class="ai-sec" aria-labelledby="ai-see"><h4 id="ai-see">What assistants can see</h4>
       <div class="set-list">${sw("mcp_courses", "Lectures of YouTube playlists, Google Drive folders and courses of files on this computer, and YouTube videos added on their own.")}
         ${sw("mcp_recordings", "Every other transcription: meetings, calls and other files.")}</div></section>
@@ -83,17 +83,85 @@ function aiHiddenSection(hidden) {
       : '<p class="ai-empty">Nothing is hidden. A transcription\'s page can hide it from assistants, and a lecture\'s course bar its whole course.</p>'}</section>`;
 }
 
-function aiConnectSection(snippets) {
+// Beside a command that adds Sedjem, in both lists of settings: Claude Code refuses a name that it has already, as when
+// it changes to HTTP or gets a new token
+const aiRemoveFirst = (s) => (s.remove
+  ? ` If sedjem is set up there already, run <code class="mono">${esc(s.remove)}</code> first.` : "");
+
+function aiConnectSection(snippets, http) {
   const blocks = snippets.map((s, i) => `<div class="ai-snippet">
       <div class="ai-snippet-head"><div class="set-text"><b>${esc(s.client)}</b>
-        <span class="hint">${s.kind === "command" ? "Run it in" : "Add it to"} ${esc(s.where)}</span></div>
+        <span class="hint">${s.kind === "command" ? "Run it in" : "Add it to"} ${esc(s.where)}${s.remove ? "." : ""}${aiRemoveFirst(s)}</span></div>
         <button type="button" class="btn btn-sm" data-ai-copy="${i}" aria-label="Copy the setting for ${esc(s.client)}">${ICON.copy} Copy</button></div>
       <pre class="ai-code" tabindex="0" aria-label="The setting for ${esc(s.client)}"><code>${esc(s.text)}</code></pre></div>`).join("");
   return `<section class="ai-sec" aria-labelledby="ai-connect"><h4 id="ai-connect">Connect an assistant</h4>
     <p class="hint ai-lead">Add the setting for your assistant, then restart it; where a file already lists other servers,
       sedjem goes next to them. Sedjem doesn't need to be running for assistants to read; to start, follow or cancel
       transcriptions, it must be open.</p>
-    <div class="ai-snippets">${blocks}</div></section>`;
+    <div class="ai-snippets">${blocks}</div>${aiHttp(http)}</section>`;
+}
+
+// ---- over HTTP: its switch; while Sedjem listens, the address, the token and a setting for each assistant; while it
+// can't, why, and what to do about it ----
+const aiListening = (http) => http.on && http.listening;
+const aiNewTokenRow = (hint) => `<div class="ai-http-new">
+        <button type="button" class="btn btn-sm btn-ghost btn-danger" id="aiHttpNew" aria-describedby="aiHttpNewHint">Make a new token</button>
+        <span class="hint" id="aiHttpNewHint">${hint}</span></div>`;
+
+function aiHttp(http) {
+  const sub = aiListening(http) ? aiHttpOpen(http) : http.on ? aiHttpTrouble(http) : "";
+  return `<div class="ai-http" role="group" aria-labelledby="ai-http-h"><h5 id="ai-http-h" class="ai-http-h" tabindex="-1">Over HTTP</h5>
+    <div class="set-list"><label class="set-row">
+      <div class="set-text"><b>Let assistants connect over HTTP</b><span class="hint">Off unless you turn it on. For an assistant
+        that connects to an address instead of starting Sedjem itself. It works only while Sedjem is open; the tray is
+        enough. On a computer that other people sign in to, keep this off and use the settings above.</span></div>
+      <input type="checkbox" class="switch" data-setting="mcp_http" ${http.on ? "checked" : ""}></label>${sub}</div>
+    ${aiListening(http) ? aiHttpSettings(http.snippets) : ""}</div>`;
+}
+
+function aiHttpOpen(http) {
+  const shown = AI.token !== null;  // hidden, the field holds as many other letters, never the token
+  return `<div class="set-sub ai-http-sub">
+      <p class="ai-state">${ICON.check}<span>Listening. Assistants on this computer can connect while Sedjem is open.</span></p>
+      <div class="ai-http-field"><label for="aiHttpUrl">Address</label>
+        <div class="ai-http-row"><input type="text" id="aiHttpUrl" readonly value="${esc(http.url)}" spellcheck="false">
+          <button type="button" class="btn btn-sm" id="aiHttpUrlCopy" aria-label="Copy the address">${ICON.copy} Copy</button></div></div>
+      <div class="ai-http-field"><label for="aiHttpToken">Token</label>
+        <div class="ai-http-row"><input type="${shown ? "text" : "password"}" id="aiHttpToken" readonly value="${shown ? esc(AI.token) : "x".repeat(43)}" spellcheck="false" autocomplete="off">
+          <button type="button" class="btn btn-sm" id="aiHttpShow" aria-label="${shown ? "Hide" : "Show"} the token">${shown ? `${AI_ICON.eyeOff} Hide` : `${AI_ICON.eye} Show`}</button>
+          <button type="button" class="btn btn-sm" id="aiHttpTokenCopy" aria-label="Copy the token">${ICON.copy} Copy</button></div></div>
+      ${aiNewTokenRow("Every connected assistant then has to get the new one.")}</div>`;
+}
+
+function aiHttpTrouble(http) {
+  const code = (text) => `<code class="mono">${esc(text)}</code>`;
+  const port = `et another port: ${code("http_port")} under ${code("[assistants]")} in ${code(`${S.status.storage.dir}/config.toml`)}.
+        Then use Quit Sedjem in Settings, ${startAgain()}, and copy each assistant's setting again.`;
+  const fix = { program: `Close that program, then try again. Or s${port}`, port: `S${port}` }[http.fix]
+    || "Assistants can't connect over HTTP until this is solved.";
+  return `<div class="set-sub ai-http-sub">
+      <div class="rm-error" role="alert">${ICON.info}<div><b>Not listening${http.error ? `: ${esc(http.error)}` : ""}.</b><p>${fix}</p></div></div>
+      ${http.fix === "program" ? aiNewTokenRow("If you don't know that program, make a new token: assistants may have sent it the old one.") : ""}
+      <button type="button" class="btn btn-sm" id="aiHttpRetry">Try again</button></div>`;
+}
+
+function aiHttpSettings(snippets) {
+  const token = AI.token !== null ? esc(AI.token) : '<span class="ai-mask" role="img" aria-label="hidden token">••••••••</span>';
+  const blocks = snippets.map((s, i) => {
+    const holds = s.text.includes("<token>"), command = s.kind === "command";
+    const then = command ? "The command holds the token." : holds ? "The file then holds the token. After a new token, copy it again."
+      : `${s.client} asks for the token once: paste it then. After a new token, press Cancel if it asks for a client ID. Then point `
+        + "at the stars after \"sedjem-token\" in that file, press Edit, paste the new token, and restart the server.";
+    return `<div class="ai-snippet">
+      <div class="ai-snippet-head"><div class="set-text"><b>${esc(s.client)}</b>
+        <span class="hint">${command ? "Run it in" : "Add it to"} ${esc(s.where)}. ${esc(then)}${aiRemoveFirst(s)}</span></div>
+        <button type="button" class="btn btn-sm" data-ai-http-copy="${i}" aria-label="Copy the HTTP setting for ${esc(s.client)}">${ICON.copy} Copy</button></div>
+      <pre class="ai-code" tabindex="0" aria-label="The HTTP setting for ${esc(s.client)}"><code>${esc(s.text).replace("&lt;token&gt;", token)}</code></pre></div>`;
+  }).join("");
+  return `<p class="hint ai-lead ai-http-lead">Use one setting for each assistant: an HTTP setting takes the place of the one above.
+      Copy puts the token in, also while it is hidden here.</p>
+    <div class="ai-snippets">${blocks}</div>
+    <p class="ai-empty ai-http-note">Claude Desktop can't connect to an address on this computer. It keeps its setting above.</p>`;
 }
 
 function aiLogSection(log) {
@@ -127,7 +195,11 @@ function bindAssistants() {
     const left = $$("#settings [data-ai-show]");  // the focus goes on to the next one, or to the heading
     (left[Math.min(i, left.length - 1)] || $("#ai-hidden"))?.focus();
   }));
-  $$("#settings [data-ai-copy]").forEach((b) => (b.onclick = () => aiCopy(AI.data?.snippets[+b.dataset.aiCopy])));
+  $$("#settings [data-ai-copy]").forEach((b) => (b.onclick = () => {
+    const s = AI.data.snippets[+b.dataset.aiCopy];
+    aiCopy(s.text, `Copied for ${s.client}`);
+  }));
+  bindAiHttp();
   const clear = $("#aiClear");
   if (clear) clear.onclick = aiClearLog;
   $$("#settings [data-ai-folder-remove]").forEach((b) => (b.onclick = () => aiRemoveFolder(+b.dataset.aiFolderRemove)));
@@ -179,23 +251,99 @@ async function aiRemoveFolder(i) {
 
 // The switches, what is hidden and what assistants asked, as they are now; each time the tab opens
 async function loadAssistants() {
-  if (AI.loading) return;
-  AI.loading = true;
-  try { AI.data = await api.get("/api/assistants"); AI.error = ""; }
-  catch (e) { AI.error = e.message; }
-  finally { AI.loading = false; }
+  const load = ++AI.load;
+  let data = AI.data, error = "";
+  try { data = await api.get("/api/assistants"); } catch (e) { error = e.message; }
+  if (load !== AI.load) return;  // asked again since: that answer is the newer one
+  Object.assign(AI, { data, error });
+  if (data && !aiListening(data.http)) aiForgetToken();  // its field has gone
   if ($("#settings").open && SET.tab === "assistants") renderSettings();
+}
+
+function bindAiHttp() {
+  const click = (id, run) => { const b = $(id); if (b) b.onclick = () => run(b); };
+  // in place of app.js's: whether Sedjem listens comes after the setting is saved, and is what the toast says
+  const sw = $("#settings [data-setting=mcp_http]");
+  if (sw) sw.onchange = () => aiHttpTurn(sw.checked);
+  click("#aiHttpRetry", (b) => aiBusy(b, async () => {
+    await aiHttpTurn(true);
+    if (!AI.data.http.listening) return false;
+    $("#ai-http-h")?.focus();  // the button has gone
+    return true;
+  }));
+  click("#aiHttpUrlCopy", () => aiCopy(AI.data.http.url, "Address copied"));
+  click("#aiHttpShow", (b) => {
+    if (AI.token === null) aiBusy(b, aiShowToken);
+    else { AI.token = null; redrawTab("assistants"); }
+  });
+  click("#aiHttpTokenCopy", (b) => aiCopyToken(b, (token) => token, "Token copied"));
+  click("#aiHttpNew", (b) => {
+    const then = aiListening(AI.data.http) ? "the" : "once Sedjem listens, the";  // (the settings aren't on the page before)
+    if (confirm(`Make a new token? The token in use now stops working at once. Every assistant connected over HTTP has to get the new one: ${then} line above its setting says how.`)) aiBusy(b, aiNewToken);
+  });
+  $$("#settings [data-ai-http-copy]").forEach((b) => (b.onclick = () => {
+    const s = AI.data.http.snippets[+b.dataset.aiHttpCopy], said = `Copied for ${s.client}`;
+    if (s.text.includes("<token>")) aiCopyToken(b, (token) => s.text.replace("<token>", token), said);
+    else aiCopy(s.text, said);
+  }));
+}
+
+// Turns the connection over HTTP on or off; turned on while it is on, Sedjem tries the port again
+async function aiHttpTurn(on) {
+  let error = "";
+  try { S.status = await api.post("/api/settings", { mcp_http: on }); } catch (e) { error = e.message; }
+  await loadAssistants();  // what came of it; draws Settings again
+  error ||= AI.error;
+  const http = AI.data.http;
+  if (error) toast(error, "error");
+  else if (!http.on) toast("Stopped listening");
+  else if (http.listening) toast(`Listening on ${http.url}`);
+  else toast(`Not listening: ${http.error}`, "error");
+}
+
+// The token is asked for when it is needed. The page keeps it only while it shows it: Hide, the switch, another tab and
+// closing Settings (app.js) drop it, and an answer that comes after that isn't shown.
+const aiAskToken = async (fresh = false) => (await api.post("/api/assistants/http/token", { new: fresh })).token;
+function aiForgetToken() {
+  AI.token = null;
+  AI.forgot++;
+}
+
+async function aiShowToken() {
+  const forgot = AI.forgot;
+  let token;
+  try { token = await aiAskToken(); } catch (e) { toast(e.message, "error"); return false; }
+  if (forgot === AI.forgot) AI.token = token;
+  redrawTab("assistants");
+  return true;
+}
+
+async function aiNewToken() {
+  let token;
+  try { token = await aiAskToken(true); } catch (e) { toast(e.message, "error"); return false; }
+  if (AI.token !== null) AI.token = token;  // shown stays shown, hidden stays hidden
+  redrawTab("assistants");
+  toast(`New token made. ${aiListening(AI.data.http) ? "The" : "Once Sedjem listens, the"} line above each setting says how that assistant gets it.`);
+  return true;
+}
+
+function aiCopyToken(b, text, said) {
+  return aiBusy(b, async () => {
+    let token;
+    try { token = await aiAskToken(); } catch (e) { toast(e.message, "error"); return false; }
+    await aiCopy(text(token), said, "the browser doesn't allow it so long after the press; press Copy again");
+    return false;  // (nothing is drawn again: the button is free for the next press)
+  });
 }
 
 // The clipboard where the browser allows it, else a text box out of sight and the copy command. The box goes
 // inside the open dialog: everything outside a modal dialog is inert and can't be selected.
-async function aiCopy(s) {
-  if (!s) return;
+async function aiCopy(text, said, refused = "the browser doesn't allow it here; select the text and copy it") {
   try {
-    try { await navigator.clipboard.writeText(s.text); }
+    try { await navigator.clipboard.writeText(text); }
     catch {
       const back = document.activeElement, box = document.createElement("textarea");
-      box.value = s.text;
+      box.value = text;
       box.className = "ai-copy-box";
       box.setAttribute("readonly", "");
       box.setAttribute("aria-hidden", "true");
@@ -204,9 +352,9 @@ async function aiCopy(s) {
       const copied = document.execCommand("copy");
       box.remove();
       back?.focus();
-      if (!copied) throw new Error("the browser doesn't allow it here; select the text and copy it");
+      if (!copied) throw new Error(refused);
     }
-    toast(`Copied for ${s.client}`);
+    toast(said);
   } catch (e) { toast(`Could not copy: ${e.message}`, "error"); }
 }
 

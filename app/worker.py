@@ -97,9 +97,9 @@ def convert_whisper(src, dst):
     import ctranslate2.converters
     import transformers
     if not (src / "tokenizer.json").exists():  # faster-whisper reads tokenizer.json; made from vocab.json and merges.txt
-        transformers.AutoTokenizer.from_pretrained(str(src)).backend_tokenizer.save(str(src / "tokenizer.json"))
+        transformers.AutoTokenizer.from_pretrained(str(src)).backend_tokenizer.save(str(src / "tokenizer.json"))  # nosec B615  # a local folder
     if not (src / "preprocessor_config.json").exists():  # the number of mel bins (128 for large-v3)
-        mels = transformers.AutoConfig.from_pretrained(str(src)).num_mel_bins
+        mels = transformers.AutoConfig.from_pretrained(str(src)).num_mel_bins  # nosec B615  # a local folder
         transformers.WhisperFeatureExtractor(feature_size=mels).save_pretrained(str(src))
     tmp = dst.with_name(dst.name + ".part")
     shutil.rmtree(tmp, ignore_errors=True)

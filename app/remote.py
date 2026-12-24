@@ -617,7 +617,7 @@ class Remote:
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             ctx.minimum_version = ssl.TLSVersion.TLSv1_3
             ctx.load_cert_chain(cert, key)
-            listener = Listener(("::" if Listener.address_family == socket.AF_INET6 else "0.0.0.0", self.port()),
+            listener = Listener(("::" if Listener.address_family == socket.AF_INET6 else "0.0.0.0", self.port()),  # nosec B104  # for other computers
                                 type("BoundHandler", (Handler,), {"remote": self}), ctx, self)
         except OSError as e:
             self.error = (f"Port {self.port()} is in use by another program: set another one as [remote] port in "

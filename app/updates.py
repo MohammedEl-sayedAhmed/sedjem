@@ -513,7 +513,7 @@ def unpack(archive, dest):
     part.mkdir(parents=True)
     try:
         with tarfile.open(archive, "r:gz") as tar:
-            tar.extractall(part, filter=safe)
+            tar.extractall(part, filter=safe)  # nosec B202  # safe() checks each file; the SHA-256 was checked
         entries = list(part.iterdir())
         top = entries[0] if len(entries) == 1 and entries[0].is_dir() and not entries[0].is_symlink() else part
         os.replace(top, dest)

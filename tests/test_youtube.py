@@ -133,10 +133,10 @@ class Captions(unittest.TestCase):
         self.assertIsNone(youtube.pick_captions({**both, "language": "fr"}, "ar"))
 
     def test_webvtt(self):
-        text = ("﻿WEBVTT\r\nKind: captions\r\n\r\nSTYLE\r\n::cue { color: red }\r\n\r\nNOTE a comment\r\n\r\n"
+        text = ("\ufeffWEBVTT\r\nKind: captions\r\n\r\nSTYLE\r\n::cue { color: red }\r\n\r\nNOTE a comment\r\n\r\n"
                 "intro\r\n00:01.000 --> 00:02.500 align:start position:0%\r\n<v Mona>Hello &amp; <i>welcome</i></v>\r\n"
                 "<00:00:01.500><c>to</c> the class\r\n\r\n"
-                "1:00:03,250 --> 1:00:04,000\r\n‏مرحباً&nbsp;بكم\r\n\r\n00:00:05.000 --> 00:00:06.000\r\n\r\n")
+                "1:00:03,250 --> 1:00:04,000\r\n\u200fمرحباً&nbsp;بكم\r\n\r\n00:00:05.000 --> 00:00:06.000\r\n\r\n")
         self.assertEqual(youtube.parse_vtt(text), [
             {"start": 1.0, "end": 2.5, "text": "Hello & welcome to the class"},
             {"start": 3603.25, "end": 3604.0, "text": "مرحباً بكم"}])
@@ -571,7 +571,7 @@ class Api(unittest.TestCase):
         self.assertEqual((job["job"]["status"], job["job"]["kind"], job["job"].get("course")), ("done", "captions", None))
         md = self.tmp / "courses" / "Videos" / "درس منفرد [vid00000004].md"
         self.settled(md.exists)
-        self.assertIn("‏[00:00] أهلاً بكم في الدرس الأول اليوم نتكلم عن ال variables.", md.read_text(encoding="utf-8"))
+        self.assertIn("\u200f[00:00] أهلاً بكم في الدرس الأول اليوم نتكلم عن ال variables.", md.read_text(encoding="utf-8"))
         with mock.patch.object(server, "show_folder") as shown:
             status, opened = self.call("POST", "/api/open-folder", {"job": job["job"]["id"]})
         self.assertEqual((status, opened["opened"]), (200, str(md.parent)))

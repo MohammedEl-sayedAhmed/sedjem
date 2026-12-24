@@ -181,7 +181,7 @@ def probe_seconds(path):
     """Duration of any audio or video file, in seconds; None if unknown."""
     import av
     try:
-        with av.open(str(path)) as c:
+        with av.open(str(path)) as c:  # nosem: request-path  # the user's file or a job's own, for its length
             if c.duration:
                 return c.duration / av.time_base
             s = next((s for s in c.streams if s.type == "audio"), None)

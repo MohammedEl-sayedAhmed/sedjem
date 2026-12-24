@@ -73,7 +73,7 @@ def main():
 
     engine = ENGINES[args.engine](args)
     prompt = getattr(engine, "prompt", None) or getattr(engine, "context", None) or ""  # what the engine uses
-    config = (args.language + (f"-p{hashlib.sha1(prompt.encode()).hexdigest()[:6]}" if prompt else "")
+    config = (args.language + (f"-p{hashlib.sha1(prompt.encode()).hexdigest()[:6]}" if prompt else "")  # nosec B324  # a short name
               + ("-clip" if args.mode == "clip" else "") + ("-gpu" if args.device == "gpu" else ""))
     out_dir = ROOT / "results" if args.set in PUBLIC_SETS else ROOT / "results" / "meetings" / "bench"
     out_dir.mkdir(parents=True, exist_ok=True)
