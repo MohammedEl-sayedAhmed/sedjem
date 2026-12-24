@@ -9,8 +9,10 @@ import ast
 import configparser
 import fnmatch
 import importlib.util
+import inspect
 import io
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -48,11 +50,14 @@ WRITERS = {
     ("stats.yml", "stats"): {"contents"},
     ("pages.yml", "deploy"): {"pages", "id-token"}, ("pages.yml", "on-main"): {"actions"},
 }
-# The checks that main requires (ADR 16): the Tests workflow's four, the dependency review, the CodeQL ratchet and
-# Footprints. A check is named by its job's name, or by the job's id without one.
+# The checks that main requires (ADR 16, AgDR-0034): the Tests workflow's four, the dependency review, the CodeQL
+# ratchet, the code scan and Footprints. A check is named by its job's name, or by the job's id without one.
 REQUIRED_CHECKS = {"checks", "test (ubuntu-24.04)", "test (windows-latest)", "windows-source", "dependency-review",
-                   "codeql-ratchet", "footprints"}
+                   "codeql-ratchet", "code-scan", "footprints"}
 LOCKS = ".github/locks"
+# bandit exits with 0 when it skipped a file, so awk asks for a report without findings and without skipped files
+BANDIT = ("git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -x '' -c bandit.yaml | awk '{print} "
+          r"/^\tNo issues identified/ {ok++} /^Files skipped \(0\)/ {ok++} END {exit ok != 2}'")
 # Packages that come only as source code, so that installing them builds them: pip with --no-build-isolation after
 # setuptools.txt, uv with the hashes of the build's setuptools, never a build backend fetched unchecked
 BUILT = {"proxy-tools"}
@@ -61,6 +66,7 @@ BUILT = {"proxy-tools"}
 # read and never run
 DOWNLOADS = {
     ("tests.yml", "Workflows (actionlint)"): "sha256",
+    ("security.yml", "Requests (opengrep; .github/opengrep.yml)"): "sha256",
     ("desktop.yml", "Installer (Windows, Inno Setup)"): "sha256",
     ("desktop.yml", "Update over the newest release (Windows)"): "sha256",
     ("desktop.yml", "Send the release to winget"): "sha256",
@@ -116,10 +122,35 @@ def lock_markers(name):
     return {locks.canonical(n): m for n, _, m, _ in locks.packages(text)}
 
 
+def joined(script):
+    """A command that goes on after a pipe on the next line, in a comment too, as one line."""
+    return re.sub(r"\|\n#? +", "| ", script)
+
+
+def lets_through(pattern, number, characters):
+    """Which of these characters a group of a regular expression can match, anywhere in it."""
+    depth, starts, group = 0, [], ""
+    for i, c in enumerate(pattern):  # (no pattern in ROUTES has a parenthesis that is escaped or in brackets)
+        if c == "(":
+            starts.append((i, pattern[i:i + 2] != "(?"))
+            depth += starts[-1][1]
+            starts[-1] += (depth,)
+        elif c == ")":
+            start, counted, own = starts.pop()
+            if counted and own == number:
+                group = pattern[start + 1:i]
+    sets = re.findall(r"\[[^\]]*\]|\\.|[^\\\[\]]", re.sub(r"\{[^}]*\}|\(\?:|[()|*+?]", "", group))
+    return {c for c in characters if any(re.fullmatch(s, c) for s in sets)}
+
+
 def python_files():
-    """The Python files in git. Skips the test outside a checkout."""
+    return files("*.py")
+
+
+def files(*patterns):
+    """The files in git that match. Skips the test outside a checkout."""
     try:
-        listed = subprocess.run(["git", "ls-files", "-z", "*.py"], cwd=ROOT, capture_output=True, timeout=30)
+        listed = subprocess.run(["git", "ls-files", "-z", *patterns], cwd=ROOT, capture_output=True, timeout=30)
         if listed.returncode == 0 and listed.stdout:
             return [path for path in listed.stdout.decode("utf-8").split("\0") if path and (ROOT / path).is_file()]
     except OSError:
@@ -142,7 +173,7 @@ class Workflows(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.names = sorted(p.name for p in WORKFLOWS.glob("*.yml"))
+        cls.names = sorted(p.name for p in WORKFLOWS.glob("*.y*ml"))  # (GitHub runs a .yaml file too)
         cls.flows = {name: load(name) for name in cls.names}
 
     def test_the_workflows(self):
@@ -319,17 +350,18 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(names), 4)
         self.assertEqual(set(self.jobs["test"]["strategy"]["matrix"]), {"os"}, "another key would change the names")
         # the others come from their own workflows, under the names that the settings list
-        others = {"security.yml": "dependency-review", "codeql.yml": "codeql-ratchet", "footprints.yml": "footprints"}
-        for name, job_id in others.items():
+        others = {"dependency-review": "security.yml", "codeql-ratchet": "codeql.yml", "code-scan": "security.yml",
+                  "footprints": "footprints.yml"}
+        for job_id, name in others.items():
             job = load(name)["jobs"][job_id]
             self.assertEqual(job.get("name", job_id), job_id, name)
             self.assertNotIn("strategy", job, "a matrix would change the name")
-        self.assertEqual(names | set(others.values()), REQUIRED_CHECKS)
+        self.assertEqual(names | set(others), REQUIRED_CHECKS)
         doc = " ".join((ROOT / "docs" / "14-pipeline.md").read_text(encoding="utf-8").split())
         self.assertIn("`checks`, `test (ubuntu-24.04)`, `test (windows-latest)`, `windows-source`, `dependency-review`, "
-                      "`codeql-ratchet` and `footprints`", doc)
+                      "`codeql-ratchet`, `code-scan` and `footprints`", doc)
         agents = " ".join((ROOT / "AGENTS.md").read_text(encoding="utf-8").split())
-        self.assertIn("seven checks", agents)
+        self.assertIn("eight checks", agents)
         for check in sorted(REQUIRED_CHECKS - names - {"dependency-review"}):
             self.assertIn(f"`{check}`", agents)
 
@@ -692,6 +724,117 @@ class Security(unittest.TestCase):
         self.assertEqual(review["if"], "github.event_name == 'pull_request'")
         self.assertEqual(review["steps"][0]["with"], {"fail-on-severity": "high"})
 
+    def test_the_code_scan(self):
+        """Bandit on the Python, zizmor on the workflows and Opengrep on the app, with no finding allowed."""
+        job = load("security.yml")["jobs"]["code-scan"]
+        self.assertEqual(job["permissions"], {"contents": "read"}, "the findings are in the log, not in the Security tab")
+        self.assertNotIn("if", job, "for every push and pull request")
+        by_name = steps(job)
+        self.assertEqual(by_name["Install the scanners"]["run"],
+                         "python -m pip install --require-hashes -r .github/locks/tools.txt")
+        # (the awk that fails the scan when bandit skipped a file has a test of its own below)
+        scans = {"Python (bandit; bandit.yaml)": BANDIT,
+                 "Workflows (zizmor; .github/zizmor.yml)": "zizmor --offline --strict-collection ."}
+        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        for name, command in scans.items():
+            with self.subTest(name):
+                self.assertEqual(joined(by_name[name]["run"]).strip(), command)
+                self.assertIn(f"\n{command}\n", joined(agents), "the same command for a contributor")
+                settings = (ROOT / name.split("; ")[1].rstrip(")")).read_text(encoding="utf-8")
+                self.assertRegex(joined(settings), rf"(?m)^# (?:Run: )?{re.escape(command)}$", "and in its settings")
+        opengrep = by_name["Requests (opengrep; .github/opengrep.yml)"]
+        self.assertRegex(opengrep["env"]["OPENGREP_VERSION"], r"^\d+\.\d+\.\d+$")
+        check, _, run = opengrep["run"].replace("\\\n", "").splitlines()[-3:]
+        self.assertEqual(check, 'echo "$OPENGREP_SHA256  $RUNNER_TEMP/opengrep" | sha256sum -c -')
+        command = ("opengrep scan --config .github/opengrep.yml --enable-interfile --interfile-depth=-1 --timeout=0 "
+                   "--strict --error app")
+        self.assertEqual(" ".join(run.split()), command.replace("opengrep", '"$RUNNER_TEMP/opengrep"', 1))
+        self.assertIn(f"\n{command}\n", agents)
+        self.assertIn(f"\n# {command}\n", (ROOT / ".github" / "opengrep.yml").read_text(encoding="utf-8"))
+        for step in job["steps"]:
+            self.assertNotIn("continue-on-error", step, "a finding fails the check")
+            self.assertIn(step.get("if"), (None, "${{ !cancelled() }}"), "one scan's findings don't hide the others'")
+
+    @unittest.skipUnless(shutil.which("awk"), "no awk")
+    def test_a_file_that_bandit_skips_fails_the_scan(self):
+        clean, issue = "\tNo issues identified.\n", ">> Issue: [B602:x] y\n5\t    No issues identified\n"
+        program = re.search(r"awk '(.*)'$", BANDIT).group(1)
+        for report, passes in ((clean + "Files skipped (0):\n", True),
+                               (clean + "Files skipped (1):\n\t./app/a.py (syntax error)\n", False),
+                               (issue + "Files skipped (0):\n", False),
+                               (issue + "Files skipped (10):\n\t./app/a.py (syntax error)\n", False),
+                               ("", False)):  # it broke down
+            with self.subTest(report):
+                done = subprocess.run(["awk", program], input=report.encode(), capture_output=True, timeout=30)
+                self.assertEqual(done.returncode == 0, passes, done.stderr)
+                self.assertEqual(done.stdout.decode().split(), report.split(), "the report stays in the log")
+
+    def test_the_code_scan_leaves_out_no_file(self):
+        listed = files("*")
+        self.assertEqual([p for p in listed if Path(p).name == ".semgrepignore"], [], "Opengrep obeys it in any folder")
+        self.assertEqual([p for p in listed if re.fullmatch(r"zizmor\.ya?ml", Path(p).name)], [".github/zizmor.yml"])
+        # what Opengrep leaves out by itself: these folders, and files over 1 MB
+        left_out = {"build", "vendor", "dist", "node_modules", "test", "tests", "testsuite"}
+        for path in files("app/*.py"):
+            self.assertFalse(left_out & set(Path(path).parts), path)
+            self.assertLess((ROOT / path).stat().st_size, 1_000_000, path)
+
+    def test_the_code_scan_turns_off_no_other_rule(self):
+        tools = (ROOT / LOCKS / "tools.in").read_text(encoding="utf-8")
+        for tool in ("bandit", "zizmor"):
+            self.assertRegex(tools, rf"(?m)^{tool}==\d+\.\d+\.\d+ ")
+        bandit = (ROOT / "bandit.yaml").read_text(encoding="utf-8")
+        self.assertEqual(yaml.safe_load(bandit), {"skips": ["B110", "B404", "B406", "B603", "B606", "B607"]})
+        self.assertEqual(len(re.findall(r"(?m)^  - B\d{3}  # \S.+$", bandit)), 6, "each with its reason")
+        zizmor = yaml.safe_load((ROOT / ".github" / "zizmor.yml").read_text(encoding="utf-8"))
+        self.assertEqual(zizmor, {"rules": {"self-repository": {"disable": True}}})
+
+    def test_every_accepted_finding_names_its_rule_and_its_reason(self):
+        # Without the rule it would hide every finding of its line, and at the top of a file every one of the file.
+        # Opengrep obeys nosem, nosemgrep and noopengrep, in capitals and in a string too.
+        accepted = ((("*.py",), r"#\s*nosec", r"  # nosec B\d{3}(?:, B\d{3})*  # \S.*$"),
+                    (("*.py",), r"(?i)no(?:sem|opengrep)", r"  # nosem: request-path  # \S.*$"),
+                    ((".github/*.yml", ".github/*.yaml"), r"#\s*zizmor:",
+                     r" # zizmor: ignore\[[a-z-]+(?:,[a-z-]+)*\] \S.*$"))
+        for patterns, mark, form in accepted:
+            found = 0
+            for path in files(*patterns):
+                if path.startswith("tests/") or path == ".github/zizmor.yml":  # not scanned, and the settings themselves
+                    continue
+                for number, line in enumerate((ROOT / path).read_text(encoding="utf-8").splitlines(), 1):
+                    marks = len(re.findall(mark, line))
+                    if marks:
+                        found += 1
+                        self.assertRegex(line, form, f"{path}:{number}: name the rule, then say why")
+                        self.assertEqual(marks, 1, f"{path}:{number}: a second mark could be a bare one")
+            self.assertTrue(found, f"{patterns}: the marks are looked for the right way")
+
+    def test_opengreps_rule_knows_what_a_request_brings(self):
+        """The rule names the handlers' parameters that hold a request's text. The other parts of an address may be
+        left out, since their patterns in ROUTES let through nothing that leads to another folder. It also names the
+        parameters that hold what an assistant sends."""
+        from app import mcp, server
+        rule, = yaml.safe_load((ROOT / ".github" / "opengrep.yml").read_text(encoding="utf-8"))["rules"]
+        self.assertEqual((rule["id"], rule["mode"], rule["options"]), ("request-path", "taint", {"interfile": True}))
+        followed, = [part["metavariable-regex"]["regex"] for source in rule["pattern-sources"]
+                     for part in source["patterns"] if "metavariable-regex" in part]
+        for _, pattern, handler in server.ROUTES:
+            query, *parts = list(inspect.signature(handler).parameters)[1:]
+            self.assertRegex(query, followed, handler.__name__)
+            address = re.compile(pattern)
+            self.assertEqual(address.groups, len(parts), handler.__name__)
+            for number, name in enumerate(parts, 1):
+                if not re.search(followed, name):
+                    with self.subTest(handler.__name__, parameter=name):
+                        self.assertFalse(lets_through(pattern, number, "./\\:"), "name it in the rule's sources")
+        inside = {part["pattern-inside"].splitlines()[0] for source in rule["pattern-sources"]
+                  for part in source["patterns"] if "pattern-inside" in part}
+        self.assertLessEqual({"def $METHOD(..., params, ...):", "def $TOOL(..., call, ...):"}, inside)
+        for tool in mcp.TOOLS:
+            self.assertIn("call", inspect.signature(tool["run"]).parameters, tool["name"])
+        for name in ("request", "serve", "call_tool", "list_resources", "read_resource", "get_prompt", "complete"):
+            self.assertIn("params", inspect.signature(getattr(mcp.Server, name)).parameters, name)
+
     def test_dependabot(self):
         config = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
         pip, actions = config["updates"]
@@ -699,6 +842,7 @@ class Security(unittest.TestCase):
         for update in (pip, actions):
             self.assertEqual(update["schedule"]["interval"], "weekly")
             self.assertTrue(update["groups"])
+            self.assertEqual(update["cooldown"], {"default-days": 7}, "a new release waits; a security update never does")
         self.assertEqual(pip["versioning-strategy"], "increase-if-necessary")
         self.assertEqual(pip["groups"]["python"]["update-types"], ["minor", "patch"])
         # the engines first, so they never ride along with the routine updates, and every kind of their release
@@ -812,7 +956,7 @@ class Locks(unittest.TestCase):
             pin = re.search(rf"^{tool}==(\S+)$", (ROOT / "requirements-dev.txt").read_text(encoding="utf-8"), re.M).group(1)
             self.assertEqual(lock_packages("tools.txt")[tool], pin)
         self.assertEqual(set(lock_packages("setuptools.txt")), {"setuptools"})
-        self.assertLessEqual({"ruff", "mypy", "uv", "pip-audit"}, set(lock_packages("tools.txt")))
+        self.assertLessEqual({"ruff", "mypy", "uv", "pip-audit", "bandit", "zizmor"}, set(lock_packages("tools.txt")))
 
     def test_both_systems_and_their_packages(self):
         markers = {m for _, _, m, _ in locks.packages((ROOT / LOCKS / "ci.txt").read_text(encoding="utf-8")) if m}

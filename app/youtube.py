@@ -560,7 +560,7 @@ def parse_vtt(text):
     and direction marks taken out, entities decoded, the lines of a cue joined. Header, NOTE, STYLE and
     REGION blocks, which have no "-->", are skipped."""
     cues = []
-    text = str(text or "").lstrip("﻿").replace("\r\n", "\n").replace("\r", "\n")
+    text = str(text or "").lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     for block in re.split(r"\n[ \t]*\n", text):
         lines = block.strip("\n").split("\n")
         at = next((i for i, x in enumerate(lines) if "-->" in x), None)
@@ -570,7 +570,7 @@ def parse_vtt(text):
         g = m.groups()
         start, end = _seconds(*g[:4]), _seconds(*g[4:])
         words = " ".join(html.unescape(_TAG.sub("", x)) for x in lines[at + 1:])
-        words = " ".join(words.replace("‎", " ").replace("‏", " ").split())
+        words = " ".join(words.replace("\u200e", " ").replace("\u200f", " ").split())
         if words:
             cues.append({"start": start, "end": max(start, end), "text": words})
     return sorted(cues, key=lambda c: (c["start"], c["end"]))

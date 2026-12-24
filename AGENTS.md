@@ -41,11 +41,12 @@ settings.
 
 ## Test and check
 
-CI requires seven checks before a pull request can merge, with the branch up to date with main: `checks`, the tests
+CI requires eight checks before a pull request can merge, with the branch up to date with main: `checks`, the tests
 on Ubuntu and Windows, `windows-source`, the setup from source on Windows, `dependency-review`, `codeql-ratchet`
-(no CodeQL finding that main doesn't have) and `footprints` (no AI-tool attribution, see Rules). Run the first four
-with the virtual environment active (`. .venv/bin/activate`); the `checks` job also runs actionlint on the
-workflows. A pull request is merged by squashing, and its branch is deleted after.
+(no CodeQL finding that main doesn't have), `code-scan` (no finding of Bandit, zizmor or Opengrep) and `footprints`
+(no AI-tool attribution, see Rules). Run the first four with the virtual environment active
+(`. .venv/bin/activate`); the `checks` job also runs actionlint on the workflows. A pull request is merged by
+squashing, and its branch is deleted after.
 
 ```sh
 python -m unittest discover -s tests -v                              # every test; hosted services are local stand-ins
@@ -56,6 +57,22 @@ mypy                                                                 # types, in
 python .github/scripts/locks.py check                                # the locks match the requirement files
 git ls-files -z '*.js' | xargs -0 -n 1 node --check
 git ls-files -z '*.sh' | xargs -0 shellcheck
+```
+
+The job `code-scan` looks for security mistakes, and passes only without a finding. Correct what it finds. When the
+code is right as it is, accept the finding on its line, with the rule and the reason
+([how](docs/14-pipeline.md#the-code-scan)).
+
+```sh
+# two of its tools, once, from their lock; Opengrep is one program (docs/14-pipeline.md, The code scan)
+python -m pip install --require-hashes -r .github/locks/tools.txt
+# the Python, and no file that bandit had to skip (-x '': in a git worktree it would leave out .github/scripts)
+git ls-files -z '*.py' ':!tests/' | xargs -0 bandit -x '' -c bandit.yaml |
+  awk '{print} /^\tNo issues identified/ {ok++} /^Files skipped \(0\)/ {ok++} END {exit ok != 2}'
+# the workflows
+zizmor --offline --strict-collection .
+# a request's text in a file's path, in the files that git knows
+opengrep scan --config .github/opengrep.yml --enable-interfile --interfile-depth=-1 --timeout=0 --strict --error app
 ```
 
 The browser tests (`tests/test_ui*.py`) skip without Playwright or a browser, unless `SEDJEM_UI_REQUIRED=1` is set.

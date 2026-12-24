@@ -13,8 +13,8 @@ the packages those need in turn, for Linux and Windows on Python 3.12 (the workf
                                 which comes only as source code, and pip builds it with this setuptools when told
                                 --no-build-isolation. In an isolated build pip would install the newest setuptools
                                 without checking a hash
-  .github/locks/tools.txt       the pipeline's tools: ruff and mypy at requirements-dev.txt's versions, uv and
-                                pip-audit at .github/locks/tools.in's
+  .github/locks/tools.txt       the pipeline's tools: ruff and mypy at requirements-dev.txt's versions, uv,
+                                pip-audit, bandit and zizmor at .github/locks/tools.in's
 
   make   (the default) make the locks again, after a requirement file changed, and commit them. A package keeps
          the version it has in the lock while the requirements allow it; --upgrade-package NAME (again for more)

@@ -34,7 +34,9 @@ import json
 import os
 import re
 import secrets
+import socket
 import tempfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -71,6 +73,37 @@ def write_private(path, text):
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+
+
+def port_free(port):
+    """Whether no program on this computer has the port, so that the server could take it now."""
+    with socket.socket() as s:
+        if os.name != "nt":  # as the server binds it: connections the old process left behind don't block it
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("127.0.0.1", port))
+            return True
+        except OSError:
+            return False
+
+
+def ask(port, path, timeout):
+    """What the program on port answers to GET path, as JSON, for Session.answers. Any program may have the port, so there
+    are timeout seconds for the whole question, and at most 5,000 bytes are read. (urllib's timeout is for each read: a
+    program that sends one byte a second could hold a start up for hours.) OSError or ValueError: nothing like Sedjem's."""
+    end, got = time.monotonic() + timeout, b""
+    with socket.create_connection(("127.0.0.1", port), timeout=timeout) as s:
+        s.sendall(f"GET {path} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n\r\n".encode())  # 1.0: the server closes at the end
+        while len(got) < 5000 and (left := end - time.monotonic()) > 0:
+            s.settimeout(left)
+            part = s.recv(5000 - len(got))
+            if not part:
+                break
+            got += part
+    head, _, body = got.partition(b"\r\n\r\n")
+    if not re.match(rb"HTTP/1\.\d 200 ", head) or len(body) > 500:  # Sedjem's own has about 100
+        raise ValueError("not an answer of Sedjem's")
+    return json.loads(body)
 
 
 def running(storage, timeout=2):
@@ -164,10 +197,11 @@ class Session:
     def answers(self, port, timeout=2):
         """Whether this app's own copy, with this secret, answers on port: /api/ping with a new nonce, and a check of
         the proof. A program that only took the port, or passes the nonce on to Sedjem on another port, fails."""
+        if port_free(int(port)):  # a copy that crashed left it noted. Windows tries a refused connection for 2 s
+            return False
         nonce = secrets.token_hex(16)
         try:
-            with LOCAL.open(f"http://127.0.0.1:{int(port)}/api/ping?nonce={nonce}", timeout=timeout) as r:
-                found = json.load(r)
+            found = ask(int(port), f"/api/ping?nonce={nonce}", timeout)
         except (OSError, ValueError):
             return False
         if not isinstance(found, dict):

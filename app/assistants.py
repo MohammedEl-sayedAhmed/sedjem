@@ -149,9 +149,9 @@ def recording_path(path, settings):
         raise outside
     if not real.startswith(tuple(f if f.endswith(os.sep) else f + os.sep for f in inside)):
         raise outside
-    if not os.path.exists(real):
+    if not os.path.exists(real):  # nosem: request-path  # in a folder the user allows, checked above
         raise Refused(f"There is no file at {path}.")
-    if not os.path.isfile(real):
+    if not os.path.isfile(real):  # nosem: request-path  # in a folder the user allows, checked above
         raise Refused(f"{path} is not a file.")
     if os.path.splitext(real)[1].lower() not in RECORDING_TYPES:
         raise Refused(f"{path} is not a recording that Sedjem takes ({', '.join(RECORDING_TYPES)}).")
@@ -323,7 +323,7 @@ def http_snippets(url, name="sedjem"):
     code = ["claude", "mcp", "add", "--transport", "http", "--scope", "user", name, url,
             "--header", "Authorization: Bearer <token>"]  # (--header last: it takes every value after it)
     ask = {"type": "promptString", "id": f"{name}-token", "description": "The token from Sedjem's Settings, Assistants",
-           "password": True}
+           "password": True}  # nosec B105  # hides what the user types
     vscode = {"type": "http", "url": url, "headers": {"Authorization": f"Bearer ${{input:{name}-token}}"}}
     return [
         {"client": "Claude Code", "where": "a terminal", "kind": "command", "text": _command_line(code), "remove": _remove(name)},

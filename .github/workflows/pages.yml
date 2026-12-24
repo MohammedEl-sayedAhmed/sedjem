@@ -39,7 +39,7 @@ on:
       - "tests/test_site.py"
       - "tests/site_support.py"
       - ".github/workflows/pages.yml"
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] never a fork's run (the job's if), and it builds main
     workflows: ["Repository stats", "Desktop build"]
     types: [completed]
   release:

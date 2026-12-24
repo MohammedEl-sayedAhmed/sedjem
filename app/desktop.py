@@ -291,7 +291,7 @@ def webview2_available():
                        (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\{client}")):
         try:
             with winreg.OpenKey(root, path) as k:
-                if str(winreg.QueryValueEx(k, "pv")[0]) not in ("", "0.0.0.0"):
+                if str(winreg.QueryValueEx(k, "pv")[0]) not in ("", "0.0.0.0"):  # nosec B104  # a version number
                     return True
         except OSError:
             continue
@@ -677,7 +677,7 @@ def quit_running(storage, wait=60.0):
     deadline = time.monotonic() + wait
     while time.monotonic() < deadline:
         if not theirs.answers(port, timeout=1):
-            time.sleep(1)  # the server stops a moment before its process ends
+            time.sleep(2)  # the server stops a moment before its process ends, which the installer waits for
             return 0
         time.sleep(0.25)
     return 1
