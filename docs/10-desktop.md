@@ -226,7 +226,8 @@ API key.
 ## Build it
 
 ```sh
-pip install -r requirements.txt -r requirements-desktop.txt
+pip install --require-hashes -r .github/locks/setuptools.txt
+pip install --require-hashes --no-build-isolation -r .github/locks/source.txt
 python desktop/build.py              # dist/Sedjem/ (Sedjem.exe on Windows); --console to debug
 dist/Sedjem/Sedjem --self-test     # on Windows add --report selftest.json (a windowed app has no console)
 iscc desktop/installer.iss           # Windows only (Inno Setup 6): dist/Sedjem-<version>-setup.exe
@@ -238,6 +239,9 @@ transcribe.cpp with its CPU and Vulkan backends, numpy); models and NVIDIA's CUD
 included, and the app downloads them when asked. The same executable
 runs the model worker (`Sedjem --transcribe …`), so each transcription still gets its own process,
 and the assistants' MCP server (`Sedjem --mcp`).
+
+The two locks are made for Python 3.12 and have the packages of the released app. A setup from source with `requirements.txt`
+can't build it, because PyAV's own wheel has x264 and x265 ([FFmpeg in PyAV](#ffmpeg-in-pyav)).
 
 Build in an environment without the packages of `requirements-dev.txt`. PyInstaller follows every import it can:
 with the tests' MCP SDK installed, huggingface_hub would bring it into the app, with pydantic, starlette and others.
@@ -255,7 +259,7 @@ checks every library, and stops with the names of the broken ones.
 
 The Tests workflow ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)) runs the tests on
 Windows and Linux for every push to main and pull request, and on Windows also sets Sedjem up from source
-exactly as above, in PowerShell: with pip, checking that `.\app.cmd` starts it, and with uv, checking
+with the two locks, in PowerShell: with pip, checking that `.\app.cmd` starts it, and with uv, checking
 that its self-test passes. [The pipeline](14-pipeline.md) describes all the workflows.
 
 The GitHub Actions workflow [`.github/workflows/desktop.yml`](../.github/workflows/desktop.yml)
@@ -288,11 +292,20 @@ The build stops, with a list, when it finds one of these:
 
 - a package without a licence text, or a file that belongs to no package;
 - a native library that `bundled.toml` doesn't name;
-- a package at another version than the one its entry was checked at.
+- a package at another version than the one its entry was checked at;
+- a package, a library in one, or a library of the Linux system, that is under the GPL alone, with no exception and no
+  other licence to choose. A package whose metadata names no licence needs one in `bundled.toml`, and so does every
+  library of the system, under `[system]`;
+- a package, or a library in one, that is under the LGPL and has no address for its source in `bundled.toml`;
+- a part of PyInstaller that its exception for programs isn't for. `bundled.toml` lists the folders that can be in a build.
 
 `tests/test_notices.py` checks the packages for the same before any build. What is compiled into a library has no
 such check, so it needs the look described below. A Linux build needs Debian or Ubuntu, since it asks `dpkg` who owns
 the system's libraries.
+
+For everything under the LGPL, the notices say where its source is, at the version in the build. For a library of the
+system, that is the page of its version at Launchpad or, for a build on Debian, at snapshot.debian.org. One version isn't
+known: mpg123 in soundfile's Windows library. The notices say so, and name the page with all of its versions.
 
 ### What is listed
 
@@ -330,22 +343,29 @@ the folders for other projects' code, and the workflow that makes the wheels. Co
 
 ### FFmpeg in PyAV
 
-These are the facts for PyAV 18.1.1, checked on 23 December 2026 in both of its wheels, Linux and Windows:
+The builds and the checks use PyAV wheels of our own, whose FFmpeg has no x264 and no x265. Both are under the GPL.
+Sedjem's author also offers it under commercial licences ([ADR 4](adr/0004-agpl-with-commercial-licences.md)), so a build
+can't contain parts that are under the GPL alone. A setup from source with `requirements.txt` gets PyAV's own wheel from
+PyPI, with both ([AgDR-0035](agdr/AgDR-0035-pyav-wheels-without-the-gpl-encoders.md)). A build with PyAV's own wheel stops.
+
+These are the facts for 18.1.1+lgpl1, our build of PyAV 18.1.1:
 
 - The FFmpeg libraries are version 8.1.3, and each reports "LGPL version 3 or later". The text is in the library files.
-- Their configuration, also in the files, has `--enable-version3`, `--enable-libx264` and `--enable-libx265`. It has
-  neither `--enable-gpl` nor `--enable-nonfree`.
-- x264 and x265 are separate libraries in the same wheel, and libavcodec loads both (`objdump -p` on Linux, the names
-  in the DLL on Windows). Their source files say GPL version 2 or later.
-- FFmpeg's own `configure` counts both as GPL libraries and stops without `--enable-gpl`. FFmpeg's `LICENSE.md` says
-  of them: "When combining them with FFmpeg, FFmpeg needs to be licensed as GPL as well by passing `--enable-gpl` to
-  configure."
-- PyAV's build changes that `configure`: `patches/ffmpeg.patch` in
-  [pyav-ffmpeg 8.1.3-1](https://github.com/PyAV-Org/pyav-ffmpeg/tree/8.1.3-1), the build PyAV 18.1.1 names, moves
-  x264 and x265 to the libraries that need only `--enable-version3`.
+- Their configuration, also in the files, has `--enable-version3`. It has none of `--enable-gpl`, `--enable-nonfree`,
+  `--enable-libx264` and `--enable-libx265`, and no x264 or x265 library is in the wheel.
+- The wheels are made with PyAV's own build,
+  [pyav-ffmpeg 8.1.3-1](https://github.com/PyAV-Org/pyav-ffmpeg/tree/8.1.3-1), without the two packages. FFmpeg's own
+  `configure` counts both as GPL libraries. PyAV's build moves them to the libraries that need only `--enable-version3`,
+  and ours leaves that change out, so a build that asks for x264 again stops.
+- The wheels, the source of every library in them and the script that changes PyAV's build are in
+  [their release](https://github.com/MohammedEl-sayedAhmed/pyav-lgpl-wheels/releases/tag/18.1.1-1).
+  The notices of each Sedjem build name that address.
 
-The notices give FFmpeg's licence as its libraries report it, x264's and x265's as GPL-2.0-or-later, and these facts in
-a note. A test reads the licence and the options from the installed wheel on both systems.
+A test reads the licence and the options from the installed wheel on both systems.
+
+For a new version of PyAV or of its FFmpeg, the wheels are built first. Then `.github/locks/av.in` gets their addresses,
+`bundled.toml` the version and the address of the release, and the locks are made again. Dependabot sees neither the
+wheels nor a new PyAV that the range in `requirements.txt` already allows.
 
 ## Releases and nightly previews
 

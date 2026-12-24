@@ -6,7 +6,7 @@
 
 Build on the system you build for (Windows builds on Windows): PyInstaller does not cross-compile.
 The models are not bundled; the app downloads them (Settings → Models). Needs the
-packages in requirements.txt and requirements-desktop.txt. The Windows installer is made from the
+packages in .github/locks/source.txt (docs/10-desktop.md, Build it). The Windows installer is made from the
 result with Inno Setup: iscc desktop/installer.iss
 
 Every build carries a stamp, app/_build.json, so that the app knows what it is running (for updates):
@@ -139,7 +139,7 @@ def tray_options(platform, sep=os.pathsep):
 
 def tests_only(locks=LOCKS):
     """The packages that only the tests need: in their lock, ci.txt, and not in the app's own, source.txt."""
-    tests, own = (set(re.findall(r"^([\w.-]+)==", (locks / name).read_text(encoding="utf-8"), re.M))
+    tests, own = (set(re.findall(r"^([\w.-]+)(?:==| @ )", (locks / name).read_text(encoding="utf-8"), re.M))
                   for name in ("ci.txt", "source.txt"))
     return tests - own
 
@@ -222,6 +222,8 @@ def main():
         "--exclude-module", "pytest", "--exclude-module", "mypy", "--exclude-module", "hf_xet",
         # Python's own, for a prompt (with GNU Readline) and for dbm files: the app has neither
         "--exclude-module", "readline", "--exclude-module", "_gdbm", "--exclude-module", "_dbm",
+        # pywebview's hook for PyInstaller, which --collect-all takes too, and which brings PyInstaller's own modules
+        "--exclude-module", "webview.__pyinstaller", "--exclude-module", "PyInstaller",
     ]
     opts += tray_options(sys.platform, sep)
     if sys.platform.startswith("linux"):
@@ -250,8 +252,7 @@ def main():
     unwanted = sorted(notices.bundled(work) & tests_only())
     if unwanted:
         sys.exit(f"desktop/build.py: the build has packages that only the tests need: {', '.join(unwanted)}. Build in "
-                 "an environment with the packages of requirements.txt and requirements-desktop.txt alone "
-                 "(docs/10-desktop.md, Build it)")
+                 "an environment with the packages of .github/locks/source.txt alone (docs/10-desktop.md, Build it)")
     if "--strip" in opts:
         put_back(ROOT / "dist" / "Sedjem" / "_internal")
     broken = misaligned(ROOT / "dist" / "Sedjem")

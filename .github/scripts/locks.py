@@ -4,8 +4,9 @@ the packages those need in turn, for Linux and Windows on Python 3.12 (the workf
 `uv pip compile --universal --generate-hashes`. The workflows install only from the locks, with
 `pip install --require-hashes`, so that no package can change under a run without a commit that changes its lock.
 
-  .github/locks/ci.txt          requirements.txt, requirements-desktop.txt and requirements-dev.txt: the test jobs
-                                and the Desktop build's tests
+  .github/locks/ci.txt          requirements.txt, requirements-desktop.txt, requirements-dev.txt and .github/locks/av.in:
+                                the test jobs and the Desktop build's tests. av.in has the addresses of the PyAV wheels
+                                without x264 and x265, one for each system
   .github/locks/source.txt      requirements.txt and requirements-desktop.txt, at ci.txt's versions: the setup
                                 from source on Windows (the Tests workflow's windows-source job), and the Desktop
                                 build, which bundles what it installs
@@ -25,7 +26,9 @@ the packages those need in turn, for Linux and Windows on Python 3.12 (the workf
          header holds the SHA-256 of both, and of what it was made with. The quick checks of the Tests
          workflow run this, to fail fast when a requirement file changed without its lock. Standard library only.
   pins   a lock's packages as NAME==VERSION, without markers and hashes: those of every system, not only the one
-         it runs on. The Security workflow gives them to pip-audit.
+         it runs on. The Security workflow gives them to pip-audit. A wheel of our own (18.1.1+lgpl1) is there as the
+         version it was built from (18.1.1), since pip-audit passes over a version that PyPI doesn't have. The
+         package's line for other systems is left out: pip-audit takes one version of each package.
 
     python .github/scripts/locks.py
     python .github/scripts/locks.py --upgrade-package numpy
@@ -39,6 +42,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ".github/locks"
@@ -48,7 +52,7 @@ FORMAT = 1  # what a check line covers; a change here makes every lock out of da
 # Each lock in the order they are made: its file, the requirement files it is made from (None: setuptools, given
 # here) and the files that constrain its versions
 LOCKS = [
-    ("ci.txt", ["requirements.txt", "requirements-desktop.txt", "requirements-dev.txt"], []),
+    ("ci.txt", ["requirements.txt", "requirements-desktop.txt", "requirements-dev.txt", f"{FOLDER}/av.in"], []),
     ("source.txt", ["requirements.txt", "requirements-desktop.txt"], [f"{FOLDER}/ci.txt"]),
     ("setuptools.txt", None, [f"{FOLDER}/ci.txt"]),
     ("tools.txt", [f"{FOLDER}/tools.in"], ["requirements-dev.txt"]),
@@ -57,7 +61,8 @@ LOCKS = [
 # (glibc 2.39) and windows-latest
 SYSTEMS = {"x86_64-manylinux_2_39": "linux", "x86_64-pc-windows-msvc": "win32"}
 CHECK = re.compile(r"# Made from (.+); check sha256:([0-9a-f]{64})")
-PACKAGE = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;\\]+)(?:\s*;\s*([^\\]+?))?\s*\\?")
+# NAME==VERSION, or NAME @ ADDRESS with the address of a wheel
+PACKAGE = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)(?:==| @ )([^\s;\\]+)(?:\s*;\s*([^\\]+?))?\s*\\?")
 HASH = re.compile(r"--hash=sha256:([0-9a-f]{64})")
 
 
@@ -96,13 +101,19 @@ def digest(name, inputs, constraints, lock_text, root=ROOT):
     return h.hexdigest()
 
 
+def version_of(pin):
+    """The version that a lock pins. For the address of a wheel it is the one in the wheel's name."""
+    return unquote(pin.rsplit("/", 1)[1]).split("-")[1] if "://" in pin else pin
+
+
 def packages(text):
-    """The packages of a lock, in order: [(name, version, marker or None, [sha256, ...])]."""
+    """The packages of a lock, in order: [(name, version, marker or None, [sha256, ...])]. One that comes from an
+    address has an entry for each system."""
     found = []
     for line in text.splitlines():
         m = PACKAGE.fullmatch(line.strip()) if line[:1].isalnum() else None
         if m:
-            found.append((m.group(1), m.group(2), m.group(3), []))
+            found.append((m.group(1), version_of(m.group(2)), m.group(3), []))
         elif found and line.startswith(" "):
             found[-1][3].extend(HASH.findall(line))
     return found
@@ -113,7 +124,7 @@ def check(root=ROOT):
     was made, or a file in the folder that isn't one of them. Empty when all is well."""
     problems = []
     folder = root / FOLDER
-    expected = {name for name, _, _ in LOCKS} | {"tools.in"}
+    expected = {name for name, _, _ in LOCKS} | {"av.in", "tools.in"}
     for name, inputs, constraints in LOCKS:
         path = folder / name
         if not path.is_file():
@@ -132,7 +143,7 @@ def check(root=ROOT):
             problems.append(f"{FOLDER}/{name} wasn't made from {sources(inputs, constraints)} as they are now, "
                             f"or was changed after it was made")
     if folder.is_dir():
-        problems += [f"{FOLDER}/{p.name} isn't a lock or tools.in" for p in sorted(folder.iterdir())
+        problems += [f"{FOLDER}/{p.name} isn't a lock, av.in or tools.in" for p in sorted(folder.iterdir())
                      if p.name not in expected]
     return problems
 
@@ -172,7 +183,7 @@ def resolution(text):
         m = PACKAGE.fullmatch(line.strip()) if line[:1].isalnum() else None
         if m:
             current = canonical(m.group(1))
-            found[current] = (m.group(2), [])
+            found[current] = (version_of(m.group(2)), [])
         elif current and line.lstrip().startswith("#"):
             via = re.sub(r"^#\s*(?:via\b)?\s*", "", line.strip())
             if via and not via.startswith("-"):  # a package, not a file (-r, -c)
@@ -275,8 +286,11 @@ def main(argv=None):
                      f"    {COMMAND}\n(it needs uv: python -m pip install --require-hashes -r {FOLDER}/tools.txt)")
         print(f"The locks in {FOLDER}/ match the files they were made from.")
     elif args.command == "pins":
-        for name, version, _, _ in packages(args.lock.read_text(encoding="utf-8")):
-            print(f"{name}=={version}")
+        found = packages(args.lock.read_text(encoding="utf-8"))
+        ours = {name for name, version, _, _ in found if "+" in version}
+        for pin in dict.fromkeys(f"{name}=={version.split('+')[0]}" for name, version, _, _ in found
+                                 if "+" in version or name not in ours):
+            print(pin)
     else:
         make(args.upgrade, args.upgrade_package)
 

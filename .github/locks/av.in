@@ -1,0 +1,5 @@
+# PyAV for the builds and the checks: its own code with an FFmpeg that has no x264 and no x265, which are under the GPL
+# (docs/10-desktop.md, FFmpeg in PyAV). One wheel for each system of the workflows. PyPI doesn't have them, so
+# .github/scripts/locks.py puts these addresses into ci.txt and source.txt, with the SHA-256 of each file.
+av @ https://github.com/MohammedEl-sayedAhmed/pyav-lgpl-wheels/releases/download/18.1.1-1/av-18.1.1%2Blgpl1-cp311-abi3-manylinux_2_28_x86_64.whl ; sys_platform == "linux"
+av @ https://github.com/MohammedEl-sayedAhmed/pyav-lgpl-wheels/releases/download/18.1.1-1/av-18.1.1%2Blgpl1-cp311-abi3-win_amd64.whl ; sys_platform == "win32"
