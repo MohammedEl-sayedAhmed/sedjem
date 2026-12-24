@@ -180,24 +180,35 @@ app's page and API stay on their own port with their own secret
 - A web page could send requests to the port, directly or through a name that it points at 127.0.0.1 (DNS rebinding).
   `Host` must be the literal address, and a request with an `Origin`, even an empty one, is refused. So is one that the
   browser marks as a page's in `Sec-Fetch-Site` or `Sec-Purpose`. No answer has a header that lets a page read it, and
-  none is a page. A page doesn't have the token either.
-- The token could leak from Sedjem. It is in `secrets.json`, which only the user's account can read. Only one route of
-  the app's API gives it, for the page, and the page keeps it only while it is shown. A test looks for it in every other
-  answer, in the exports, the logs and the files of the data folder.
+  none is a page. After DNS rebinding the page and the answer have the same origin, so the page can read the refusal
+  without such a header. What stops it there is the check of `Host`. A page doesn't have the token either.
+- A page could find out whether Sedjem listens, from whether a request fails. Each answer has
+  `Cross-Origin-Resource-Policy: same-origin`, with which the request fails in Chromium as on a port where nothing
+  listens, and no header names Sedjem.
+- The token could leak from Sedjem. It is in `secrets.json`, next to the API keys and protected in the same way ([the
+  hosted services](#the-hosted-services)). Only one route of the app's API gives it, for the page, and the page keeps
+  it only while it is shown. A test looks for it in every other answer, in the exports, the logs and the files of the
+  data folder.
 - A session id only names the client for the log. It is signed with a key made from the token, and each request needs
   the token as well, so a stolen or invented id opens nothing.
 - A program could hold connections open or send a large body. At most 16 connections are open, a request must arrive
   within 60 seconds, and a body over 8 MB is refused by its length. Turning the switch off, or quitting, ends the
   open connections too.
+- Someone with a leaked token could go on after the user reacts, with a batch of many calls. The switch and the token are
+  checked again before each message of a batch and before the answer, and a batch holds at most 100 messages. Left: a
+  tool that runs already goes on to its end, but its answer isn't sent.
 - Left: while Sedjem is closed, or the switch is off, another program can take the port. A client can't check who
   listens, so it sends that program the token, and the program can use it later while Sedjem listens. Settings says when
   another program has the port and offers a new token, which makes the old one worthless. It doesn't make one by itself,
   since a harmless program would then break every assistant's setting. A program that gives the port back before Sedjem
-  starts isn't noticed at all. On a computer that other people sign in to, the switch should stay off.
+  starts, or in the 3 seconds that Sedjem then waits for a port in use, isn't shown at all. On Windows a port that
+  another account has on all addresses gives "access denied" instead of "in use", and Settings offers the new token then
+  too. On a computer that other people sign in to, the switch should stay off.
 - Left: a client that uses `localhost` could reach a program on `[::1]`, which Sedjem doesn't hold. The settings that
   Sedjem gives have 127.0.0.1, and Sedjem refuses `localhost`, so such a setting never works.
 - Left: Claude Code and Cursor keep the token in their own files, and the command for Claude Code leaves it in the
-  terminal's history. VS Code asks for it instead. All clients share one token, so a new one shuts out all of them.
+  terminal's history. While that command runs, the token is in its arguments, which other accounts on Linux can read by
+  default. VS Code asks for the token instead. All clients share one token, so a new one shuts out all of them.
 - Left: another account can keep all 16 connections busy, and assistants then can't connect. The app itself goes on.
 
 ## YouTube links

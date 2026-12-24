@@ -42,7 +42,8 @@ started as `Sedjem --mcp`. From source it is `python -P -m app.mcp`, with the pr
 *Settings → Assistants → Connect an assistant* shows the configuration for each assistant, made for
 the installation it is shown in (the path of the Sedjem program, or of the Python and project folder
 when run from source), with a *Copy* button. Paste it where the assistant expects it, then restart the
-assistant or reload its servers. When Sedjem moves to another folder, copy the snippet again.
+assistant or reload its servers. When Sedjem moves to another folder, copy the snippet again. Claude Code needs
+[one more command](#claude-code) then.
 
 ### Claude Desktop
 
@@ -89,6 +90,12 @@ claude mcp add --scope user sedjem -- /path/to/Sedjem --mcp
 claude mcp list        # sedjem should be listed as connected
 ```
 
+Claude Code refuses a name that it has already. When `sedjem` is set up there, remove it before you run a new command:
+
+```sh
+claude mcp remove --scope user sedjem
+```
+
 `--scope user` makes Sedjem available in every project. Inside Claude Code, `/mcp` shows the server and
 its tools, and the prompts below are slash commands such as `/mcp__sedjem__summarize`.
 
@@ -126,7 +133,8 @@ To set it up:
 
 1. Turn on *Let assistants connect over HTTP* in *Settings → Assistants*, under *Connect an assistant*.
 2. Press *Copy* next to the setting for Claude Code, Cursor or VS Code.
-3. Put the setting where the line above it says. It takes the place of the assistant's setting from above.
+3. Put the setting where the line above it says. It takes the place of the assistant's setting from above. In Claude
+   Code, remove that one first with `claude mcp remove --scope user sedjem`.
 4. Restart the assistant, or reload its servers.
 
 | Assistant | The setting | Where the token is kept |
@@ -149,9 +157,23 @@ Each request needs a token, which Sedjem makes when the connection is first turn
 copied setting. *Make a new token* replaces it at once, and every assistant that connects over HTTP then needs the new
 one. All of them share the one token.
 
-Whoever has the token can do what the switches let assistants do, from this computer and while Sedjem is open. On a computer that
-other people sign in to, keep this connection off. While Sedjem is closed, a program of another account can take the
-port and get the token from an assistant that connects.
+Whoever has the token can do what the switches let assistants do, from this computer and while Sedjem is open. On a
+computer that other people sign in to, keep this connection off. While Sedjem is closed, a program of another account
+can take the port and get the token from an assistant that connects.
+
+On Linux, other accounts can by default read the arguments of a running command, so they can see the token for the
+moment that the command for Claude Code runs.
+
+#### After a new token
+
+The old token stops working at once, also for a request that is still being answered. Give the new one to each assistant
+that connects over HTTP:
+
+- Claude Code: run `claude mcp remove --scope user sedjem`, then copy its setting again and run it.
+- Cursor: copy its setting again, and put it in place of the old one.
+- VS Code: it keeps the old token and doesn't ask for the new one. Open its `mcp.json`, point at the stars after
+  `"sedjem-token"`, press *Edit* and paste the new token. Then run *MCP: List Servers*, choose `sedjem` and restart it.
+  When VS Code asks for an OAuth client ID instead, press *Cancel* until it stops, since Sedjem doesn't use one.
 
 #### Another port
 
@@ -163,14 +185,19 @@ program and press *Try again*, or choose another port in the data folder's `conf
 http_port = 8770
 ```
 
-Then quit Sedjem, start it again and copy each assistant's setting again.
+Then quit Sedjem, start it again and copy each assistant's setting again. In Claude Code, run
+`claude mcp remove --scope user sedjem` before the new command.
+
+On Windows the message can say that another program has the port "or Windows keeps it". Windows gives the same error for
+both. It keeps some ports for itself, for example for virtual machines, and then only another port helps.
 
 When you don't know the program that has the port, press *Make a new token* as well. Assistants may have sent it the old
 one. Sedjem doesn't make a new token by itself, since the program can be harmless, and every assistant's setting would
 stop working.
 
-Sedjem notices only a program that has the port when it wants to listen. One that took the port while Sedjem was
-closed, and gave it back before Sedjem started, leaves no trace.
+Settings shows only a program that has the port now. One that took the port while Sedjem was closed, and gave it back
+before Sedjem started or in the first 3 seconds after that, leaves no trace there. For those 3 seconds Sedjem waits for
+a port in use, since a Sedjem that was just closed can still hold it.
 
 #### For a client of your own
 
@@ -190,7 +217,9 @@ HTTP transport of 2024-11-05 isn't there. Every answer is one JSON message, and 
 In the versions up to 2025-11-25, `initialize` answers with an `Mcp-Session-Id`, which every later request sends back. A
 session goes on after Sedjem was closed and opened again. After a new token its id gets 404, and the client starts with
 `initialize` again. In 2026-07-28 the headers `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` must say the same as
-the body. At most 16 connections are open at one time, and a request has 60 seconds to arrive.
+the body. An unsupported version gets 400 for every message. At most 16 connections are open at one time, a request has 60
+seconds to arrive, and a batch, which only 2025-03-26 has, holds at most 100 messages. When the switch is turned off or
+the token is replaced, a request that is being answered goes no further, and its connection ends without an answer.
 
 [AgDR 33](agdr/AgDR-0033-assistants-over-http-with-one-token.md) records these choices.
 
@@ -411,7 +440,9 @@ course "Python for beginners" with Cohere Transcribe Arabic") and the ones it ca
 start or a cancel that was refused with the reason. A request for something hidden is
 logged too, with no transcriptions, and so is a request for a tool that doesn't exist. *Clear* empties
 the log. It is kept in `mcp/log.jsonl` in the app's data folder (`app_data/` from source), one entry per
-line, and cut back to the newest 2,000 entries whenever it grows past 2,500.
+line, and cut back to the newest 2,000 entries whenever it grows past 2,500. So many new entries push older ones out.
+
+The list of resources isn't in the log. It gives an assistant the titles of the transcriptions that it may see.
 
 ## When it doesn't connect
 
@@ -426,7 +457,9 @@ line, and cut back to the newest 2,000 entries whenever it grows past 2,500.
   the data folder the server reads. When the app runs on another folder (`SEDJEM_HOME`), copy the snippet again from
   that app, so that both read the same folder.
 - Over HTTP, Sedjem must be open, and *Settings → Assistants* must say *Listening*.
-- An assistant that reports 401 over HTTP has an old token, or none. Copy its setting again.
+- An assistant that reports 401 over HTTP, or asks for an OAuth client ID, has an old token or none
+  ([after a new token](#after-a-new-token)).
+- When Claude Code says that `sedjem` exists already, [remove it first](#claude-code).
 - One that reports 403 uses `localhost` or another name in the address, or sends its requests from a web page, as the
   MCP Inspector does without its proxy. Use the address as Settings shows it.
 
@@ -448,8 +481,9 @@ app's server refuses by itself too; the answer when Sedjem isn't open; and a pro
 prove it is Sedjem, with a made-up proof or the real one passed on, never gets the secret.
 `tests/test_mcp_http.py` tests the connection over HTTP on a free port, never the real one: each check with its status
 and their order, a request from a web page, the headers and statuses of each version, sessions that were changed or
-belong to an old token, the switch with connections open, a port in use, slow and too many connections, and the same
-switches, hiding and log as above. The official SDK connects there too, in 2026-07-28 and 2025-11-25.
+belong to an old token, the switch and a new token while a request or a batch is answered, a port in use, slow and too
+many connections, and the same switches, hiding and log as above. The official SDK connects there too, in 2026-07-28
+and 2025-11-25.
 `tests/test_assistants_api.py` looks for the token in the answer of every other route of the app, in the exports and in
 the log, and `tests/test_ui_assistants.py` tests the part in Settings.
 `tests/test_branches.py` checks that the lock on a transcription's history holds across processes.
@@ -466,4 +500,7 @@ like the snippet, answered a question about the Prompt Engineering course throug
 the courses, searched in English and then in Arabic letters, read the outline and a piece of lecture 4,
 and gave the link at the moment the teacher explains tokenizers. Over HTTP, `claude mcp list` of Claude Code 2.1.357
 connected with the copied command, in version 2026-07-28, and after a new token it reported that the token is wrong.
-Claude Desktop, Cursor and VS Code have not been tried yet.
+VS Code 1.151.1 connected over HTTP on Linux with the copied setting, in version 2025-11-25. It asked for the token once
+and still had it after a restart, it listed the tools and opened a transcript, and after a new token it needed the steps
+[above](#after-a-new-token). No tool was called from its chat. Claude Desktop, Cursor and VS Code with the setting that
+starts Sedjem have not been tried yet.

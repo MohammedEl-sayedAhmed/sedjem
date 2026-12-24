@@ -90,8 +90,9 @@ code, switches and log without a new package. In detail:
 - Settings shows the address, the token and a setting for Claude Code, Cursor and VS Code. The VS Code setting asks
   for the token and holds none. Claude Desktop keeps its stdio setting. When another program has the port, Settings
   offers a new token too, since a client may have sent that program the old one.
-- The limits: 16 connections, and 60 seconds for a whole request to arrive. Turning the switch off, or quitting, ends
-  the open connections as well.
+- The limits: 16 connections, 60 seconds for a whole request to arrive, and 100 messages in a batch. Turning the switch
+  off, or quitting, ends the open connections as well. A request that is being answered goes no further once the switch
+  is off or its token was replaced.
 
 ## Consequences
 
@@ -99,14 +100,16 @@ code, switches and log without a new package. In detail:
   address doesn't answer, and reading works only over stdio.
 - Claude Desktop gains nothing from this phase.
 - A program of another account can take the port while Sedjem is closed, get the token from a client that connects,
-  and use it later. The client can't check who listens. The switch is off at first, and Settings shows a port in
-  use. The log shows each read, and *Make a new token* ends a leaked one. On a computer that other people sign in to,
-  the docs say to use stdio.
+  and use it later. The client can't check who listens. The switch is off at first, and Settings shows a port in use.
+  The log shows each read until 2,000 newer entries push it out, and *Make a new token* ends a leaked one. On a
+  computer that other people sign in to, the docs say to use stdio.
 - A client that uses `localhost` is refused with 403, since another program could listen on `[::1]`. The settings in
   Settings use `127.0.0.1`.
 - A tool that runs in a browser page and sends an Origin, such as the MCP Inspector without its proxy, is refused.
 - The token sits in the files of the clients that keep it (Claude Code, Cursor). The Claude Code command also leaves
-  it in the shell's history.
+  it in the shell's history, and in the command's arguments while it runs.
+- Claude Code refuses a name that it has already, and VS Code keeps the token it asked for, so a new token takes a step
+  more in both. Settings says which.
 - All HTTP clients share one token, so one can't be shut out without the others. The name in the log is what the
   client says it is, as over stdio.
 - The fixed-token check isn't the specification's OAuth flow. A client that offers only OAuth can't connect. Phase 4
