@@ -233,11 +233,25 @@ iscc desktop/installer.iss           # Windows only (Inno Setup 6): dist/Sedjem-
 ```
 
 Build on the system you are building for, since PyInstaller doesn't cross-compile. The build is one
-folder, about 470 MB on Linux (CTranslate2, onnxruntime, sherpa-onnx, the FFmpeg libraries,
+folder, about 420 MB on Linux (CTranslate2, onnxruntime, sherpa-onnx, the FFmpeg libraries,
 transcribe.cpp with its CPU and Vulkan backends, numpy); models and NVIDIA's CUDA libraries are not
 included, and the app downloads them when asked. The same executable
 runs the model worker (`Sedjem --transcribe …`), so each transcription still gets its own process,
 and the assistants' MCP server (`Sedjem --mcp`).
+
+Build in an environment without the packages of `requirements-dev.txt`. PyInstaller follows every import it can:
+with the tests' MCP SDK installed, huggingface_hub would bring it into the app, with pydantic, starlette and others.
+The build stops, with their names, when it has a package that only the tests need. It doesn't recognise the ones that
+Debian or Ubuntu installed, which an environment made with `--system-site-packages` can use. It also leaves out Python's
+modules for a prompt (`readline`, with GNU Readline) and for dbm files (`_gdbm` and `_dbm`), which the app doesn't use.
+
+On Linux the build also removes the debug symbols that many packages leave in their libraries, with PyInstaller's
+`--strip`. That takes about 150 MB off the folder and 45 MB off the download. The code in the libraries stays the same,
+but a debugger shows fewer function names when one of them crashes. One file, `libctranslate2`, stays exactly as its
+package has it, because the licences of Intel's MKL and NVIDIA's CUDA runtime, which are inside it, allow no change.
+Stripping it would save less than 1 MB of the download. `strip` can also leave a library in a state that Linux refuses
+to load. The self-test wouldn't notice it in a library that only other processors or graphics cards need, so the build
+checks every library, and stops with the names of the broken ones.
 
 The Tests workflow ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)) runs the tests on
 Windows and Linux for every push to main and pull request, and on Windows also sets Sedjem up from source
@@ -245,9 +259,10 @@ exactly as above, in PowerShell: with pip, checking that `.\app.cmd` starts it, 
 that its self-test passes. [The pipeline](14-pipeline.md) describes all the workflows.
 
 The GitHub Actions workflow [`.github/workflows/desktop.yml`](../.github/workflows/desktop.yml)
-builds and checks the app on Windows and Linux. It runs the unit tests, a self-test from source, the
-build, and a self-test of the build; on Windows also the real-model test, a native-window test and
-the installer, which it uploads and keeps for 7 days. It runs when started by hand
+builds and checks the app on Windows and Linux. It runs the unit tests, then, in another environment
+without the test tools ([locks](14-pipeline.md#locks)), a self-test from source and the build, and a
+self-test of the build; on Windows also the real-model test, a native-window test and the installer,
+which it uploads and keeps for 7 days. It runs when started by hand
 (*Actions → Desktop build → Run workflow*, or `gh workflow run desktop.yml`), for a pull request that
 changes how the app is built or started, for a release from the Release workflow
 ([cutting a release](14-pipeline.md#cutting-a-release)) or a version tag pushed by hand, and for the
@@ -291,8 +306,8 @@ onnxruntime does.
 
 These are left out:
 
-- the Rust crates inside tokenizers, cryptography, pydantic-core and rpds-py, and the C and C++ code that the crates
-  bring: Oniguruma and esaxx in tokenizers. OpenSSL in cryptography is listed;
+- the Rust crates inside tokenizers and cryptography, and the C and C++ code that the crates bring: Oniguruma and
+  esaxx in tokenizers. OpenSSL in cryptography is listed;
 - headers that only describe something outside the build, such as those of Vulkan, CUDA, MPI and Windows. The
   nv-codec-headers and AMD's AMF headers in FFmpeg are listed, since its build downloads each as a project;
 - what a compiler or a generator adds to its output, such as GCC and Cython;
@@ -476,5 +491,5 @@ hand, and the tray by hand ([what was checked, and what not yet](#what-was-check
   NVIDIA GPUs once the NVIDIA libraries are downloaded ([the command line](05-command-line.md#gpu)). The
   Vulkan path was measured on an integrated Intel GPU; the CUDA path is covered by tests with stand-ins
   but hasn't run on an NVIDIA card yet.
-- Size: about 470 MB unpacked, which could shrink by dropping the unused CPU variants of
-  transcribe.cpp.
+- Size: about 420 MB unpacked on Linux and 350 MB on Windows, which could shrink by dropping the
+  unused CPU variants of transcribe.cpp.
