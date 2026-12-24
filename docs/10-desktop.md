@@ -233,7 +233,7 @@ iscc desktop/installer.iss           # Windows only (Inno Setup 6): dist/Sedjem-
 ```
 
 Build on the system you are building for, since PyInstaller doesn't cross-compile. The build is one
-folder, about 570 MB on Linux (CTranslate2, onnxruntime, sherpa-onnx, the FFmpeg libraries,
+folder, about 420 MB on Linux (CTranslate2, onnxruntime, sherpa-onnx, the FFmpeg libraries,
 transcribe.cpp with its CPU and Vulkan backends, numpy); models and NVIDIA's CUDA libraries are not
 included, and the app downloads them when asked. The same executable
 runs the model worker (`Sedjem --transcribe …`), so each transcription still gets its own process,
@@ -244,6 +244,12 @@ with the tests' MCP SDK installed, huggingface_hub would bring it into the app, 
 The build stops, with their names, when it has a package that only the tests need. It doesn't recognise the ones that
 Debian or Ubuntu installed, which an environment made with `--system-site-packages` can use. It also leaves out Python's
 modules for a prompt (`readline`, with GNU Readline) and for dbm files (`_gdbm` and `_dbm`), which the app doesn't use.
+
+On Linux the build also removes the debug symbols that many packages leave in their libraries, with PyInstaller's
+`--strip`. That takes about 150 MB off the folder and 45 MB off the download. The code in the libraries stays the same,
+but a debugger shows fewer function names when one of them crashes. `strip` can also leave a library in a state that
+Linux refuses to load. The self-test wouldn't notice it in a library that only other processors or graphics cards need,
+so the build checks every library, and stops with the names of the broken ones.
 
 The Tests workflow ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)) runs the tests on
 Windows and Linux for every push to main and pull request, and on Windows also sets Sedjem up from source
@@ -483,5 +489,5 @@ hand, and the tray by hand ([what was checked, and what not yet](#what-was-check
   NVIDIA GPUs once the NVIDIA libraries are downloaded ([the command line](05-command-line.md#gpu)). The
   Vulkan path was measured on an integrated Intel GPU; the CUDA path is covered by tests with stand-ins
   but hasn't run on an NVIDIA card yet.
-- Size: about 570 MB unpacked on Linux and 350 MB on Windows, which could shrink by dropping the
+- Size: about 420 MB unpacked on Linux and 350 MB on Windows, which could shrink by dropping the
   unused CPU variants of transcribe.cpp.

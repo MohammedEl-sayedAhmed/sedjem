@@ -2,7 +2,8 @@
 which the app reads for updates. The version and channel come from SEDJEM_VERSION and SEDJEM_CHANNEL or from
 app/__init__.py, the commit and its date from git; a wrong version or a channel that contradicts the version
 stops the build. The stamp is bundled, removed from the source tree afterwards, and never committed.
-Also what the build leaves out, and that a package only the tests need stops it.
+Also what the build leaves out, and that a package only the tests need stops it, and so does a library that Linux
+can't load.
 PyInstaller is not run: its entry point is replaced.
 Run: .venv/bin/python -m unittest discover -s tests -v
 """
@@ -10,6 +11,7 @@ import importlib.util
 import json
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -118,11 +120,20 @@ class Bundle(unittest.TestCase):
                     build.main()
                 self.assertIn("only the tests need: mcp, pydantic-core. Build in", str(stop.exception.code))
                 notices.bundled.assert_called_with(root / "build" / "Sedjem")
+                # and one with a library that strip broke
+                shutil.rmtree(root / "dist")
+                notices.bundled.return_value = {"numpy", "pyinstaller"}
+                with mock.patch.object(build, "misaligned", return_value=["_internal/libggml.so"]) as check, \
+                        self.assertRaises(SystemExit) as stop:
+                    build.main()
+                self.assertIn("can't load these files after strip: _internal/libggml.so", str(stop.exception.code))
+                check.assert_called_once_with(root / "dist" / "Sedjem")
         opts = seen["opts"]
         self.assertIn(f"{stamp_file}{build.os.pathsep}app", [opts[i + 1] for i, o in enumerate(opts) if o == "--add-data"])
         # mypy, which a developer's environment may have, and NumPy imports; and Python's modules for a prompt and dbm files
         for module in ("mypy", "readline", "_gdbm", "_dbm"):
             self.assertIn(("--exclude-module", module), list(zip(opts, opts[1:])))
+        self.assertEqual("--strip" in opts, sys.platform.startswith("linux"), "the debug symbols go on Linux alone")
         self.assertEqual(seen["stamp"]["version"], "0.2.1-preview.20261021")
         self.assertEqual(set(seen["stamp"]), {"version", "commit", "date", "channel", "built"})
 
@@ -132,6 +143,24 @@ class Bundle(unittest.TestCase):
                               "playwright", "coverage", "ruff", "mypy", "pywin32"}, found)
         self.assertFalse(found & {"pyyaml", "anyio", "numpy", "pyinstaller", "pywebview"}, "the app or its build needs them")
         self.assertEqual(found, {re.sub(r"[-_.]+", "-", name).lower() for name in found}, "spelled as notices.bundled() does")
+
+    def test_the_libraries_that_linux_cannot_load(self):
+        def elf(*segments):
+            """An ELF file's header and its table of segments, each (kind, offset, address, align)."""
+            head = b"\x7fELF\x02\x01" + bytes(26) + struct.pack("<QQIHHHHHH", 64, 0, 0, 64, 56, len(segments), 0, 0, 0)
+            return head + b"".join(struct.pack("<IIQQQQQQ", kind, 0, offset, address, address, 0, 0, align)
+                                   for kind, offset, address, align in segments)
+
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            (folder / "libs").mkdir()
+            for name, data in {"good.so": elf((1, 0, 0, 0x1000), (1, 0x2100, 0x5100, 0x1000)),
+                               "libs/bad.so": elf((1, 0, 0, 0x1000), (1, 0x2108, 0x5100, 0x1000)),
+                               "libs/not-loaded.so": elf((1, 0, 0, 0x1000), (4, 0x2108, 0x5100, 0x1000)),  # a note
+                               "libs/any-place.so": elf((1, 0x2108, 0x5100, 1)), "text.so": b"not a library",
+                               "empty.so": b""}.items():
+                (folder / name).write_bytes(data)
+            self.assertEqual(build.misaligned(folder), ["libs/bad.so"])
 
     def test_a_build_without_its_stamp_fails(self):
         with tempfile.TemporaryDirectory() as d:
