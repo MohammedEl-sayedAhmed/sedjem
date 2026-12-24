@@ -1,6 +1,6 @@
 # Sedjem statistics
 
-Updated on 2026-12-23 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-10-05.
+Updated on 2026-12-24 by the Repository stats workflow on main (`.github/workflows/stats.yml`), from GitHub's API. GitHub itself only shows the last 14 days of clones and views; this branch keeps every day since 2026-10-05.
 
 <a href="charts/activity-light.svg#gh-light-mode-only"><img src="charts/activity-light.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
 <a href="charts/activity-dark.svg#gh-dark-mode-only"><img src="charts/activity-dark.svg" width="800" alt="Charts of the downloads of the app, the stars and forks over time, and the clones and page views per day"></a>
@@ -9,7 +9,7 @@ Updated on 2026-12-23 by the Repository stats workflow on main (`.github/workflo
 
 | | |
 |---|---|
-| Downloads of the app, all releases | 481 |
+| Downloads of the app, all releases | 604 |
 | Clones since 2026-10-05 | 7,085 (1,660 unique per day, added up) |
 | Page views since 2026-10-05 | 1,113 (276 unique per day, added up) |
 | Stars, forks, watchers | 11, 1, 0 |
@@ -18,22 +18,28 @@ Updated on 2026-12-23 by the Repository stats workflow on main (`.github/workflo
 
 | Release | File | Downloads |
 |---|---|---|
-| v0.3.9 | Sedjem-0.3.9-linux-x64.tar.gz | 1 |
-| v0.3.9 | Sedjem-0.3.9-setup.exe | 12 |
-| v0.3.9 | SHA256SUMS.txt | 4 |
+| v0.3.11-preview.20261224 | Sedjem-0.3.11-preview.20261224-linux-x64.tar.gz | 1 |
+| v0.3.11-preview.20261224 | Sedjem-0.3.11-preview.20261224-setup.exe | 1 |
+| v0.3.11-preview.20261224 | SHA256SUMS.txt | 1 |
+| v0.3.10 | Sedjem-0.3.10-linux-x64.tar.gz | 10 |
+| v0.3.10 | Sedjem-0.3.10-setup.exe | 68 |
+| v0.3.10 | SHA256SUMS.txt | 30 |
+| v0.3.9 | Sedjem-0.3.9-linux-x64.tar.gz | 2 |
+| v0.3.9 | Sedjem-0.3.9-setup.exe | 41 |
+| v0.3.9 | SHA256SUMS.txt | 11 |
 | v0.3.9-preview.20261223 | Sedjem-0.3.9-preview.20261223-linux-x64.tar.gz | 1 |
 | v0.3.9-preview.20261223 | Sedjem-0.3.9-preview.20261223-setup.exe | 1 |
 | v0.3.9-preview.20261223 | SHA256SUMS.txt | 1 |
-| v0.3.8 | Sedjem-0.3.8-linux-x64.tar.gz | 7 |
-| v0.3.8 | Sedjem-0.3.8-setup.exe | 53 |
+| v0.3.8 | Sedjem-0.3.8-linux-x64.tar.gz | 8 |
+| v0.3.8 | Sedjem-0.3.8-setup.exe | 54 |
 | v0.3.8 | SHA256SUMS.txt | 23 |
-| v0.3.7 | Sedjem-0.3.7-linux-x64.tar.gz | 8 |
-| v0.3.7 | Sedjem-0.3.7-setup.exe | 36 |
+| v0.3.7 | Sedjem-0.3.7-linux-x64.tar.gz | 9 |
+| v0.3.7 | Sedjem-0.3.7-setup.exe | 37 |
 | v0.3.7 | SHA256SUMS.txt | 16 |
-| v0.3.6 | Sedjem-0.3.6-linux-x64.tar.gz | 7 |
-| v0.3.6 | Sedjem-0.3.6-setup.exe | 15 |
+| v0.3.6 | Sedjem-0.3.6-linux-x64.tar.gz | 8 |
+| v0.3.6 | Sedjem-0.3.6-setup.exe | 16 |
 | v0.3.6 | SHA256SUMS.txt | 12 |
-| v0.3.5 | Sedjem-0.3.5-linux-x64.tar.gz | 7 |
+| v0.3.5 | Sedjem-0.3.5-linux-x64.tar.gz | 8 |
 | v0.3.5 | Sedjem-0.3.5-setup.exe | 33 |
 | v0.3.5 | SHA256SUMS.txt | 26 |
 | v0.3.4 | Sedjem-0.3.4-linux-x64.tar.gz | 8 |
@@ -46,7 +52,7 @@ Updated on 2026-12-23 by the Repository stats workflow on main (`.github/workflo
 | v0.3.2 | Sedjem-0.3.2-setup.exe | 21 |
 | v0.3.2 | SHA256SUMS.txt | 2 |
 | v0.3.1 | Sedjem-0.3.1-linux-x64.tar.gz | 4 |
-| v0.3.1 | Sedjem-0.3.1-setup.exe | 137 |
+| v0.3.1 | Sedjem-0.3.1-setup.exe | 143 |
 | v0.3.1 | SHA256SUMS.txt | 3 |
 | v0.3.0 | Sedjem-0.3.0-linux-x64.tar.gz | 2 |
 | v0.3.0 | Sedjem-0.3.0-setup.exe | 3 |
@@ -94,7 +100,7 @@ Updated on 2026-12-23 by the Repository stats workflow on main (`.github/workflo
 | 2026-11-24 | 287 | 26 | 75 | 3 |
 | 2026-11-23 | 131 | 18 | 8 | 4 |
 
-## Where visitors came from (the 14 days to 2026-12-23)
+## Where visitors came from (the 14 days to 2026-12-24)
 
 | Site | Views | Unique visitors |
 |---|---|---|
