@@ -11,7 +11,7 @@ of 127.0.0.1, never the real one (8767), and nothing touches your own data or th
   Listening     the switch, a port in use, the bind, the limits, and the connections that are open when it stops
   Token         made at the first switch-on, kept, replaced, in one private file, in no log and no answer
   SameRules     the switches, hiding, saving and the log hold as they do over stdio
-  TheApp        the job tools, through the app's own API, and the check of --self-test
+  TheApp        the job tools, through the app's own API, the two entry points, and the check of --self-test
 
 What each tool answers is tested in tests/test_mcp.py.
 Run: .venv/bin/python -m unittest discover -s tests -p "test_mcp_http.py" -v
@@ -43,7 +43,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import test_mcp as stdio  # noqa: E402  (its demo data folder; imported as a module, so its tests don't run twice)
 
-from app import assistants, engines, mcp, mcp_http, selftest, server  # noqa: E402
+from app import __main__ as cli  # noqa: E402
+from app import assistants, desktop, engines, mcp, mcp_http, selftest, server  # noqa: E402
 from app.config import Config  # noqa: E402
 from app.jobs import Store  # noqa: E402
 
@@ -628,6 +629,18 @@ class OfficialSdk(Case):
             self.assertIn("Sedjem's token is needed", str(error))
 
 
+class Watched(threading.Event):
+    """An event that says when something has begun to wait for it."""
+
+    def __init__(self):
+        super().__init__()
+        self.waited = threading.Event()
+
+    def wait(self, timeout=None):
+        self.waited.set()
+        return super().wait(timeout)
+
+
 class Listening(Case):
     on = False
 
@@ -735,8 +748,10 @@ class Listening(Case):
             self.cfg = Config(home=self.home)
             self.cfg.save_settings(mcp_http=True)
             self.endpoint = self.new_endpoint()
+            self.endpoint.quitting = Watched()
             with mock.patch.object(mcp_http, "START_WAIT", 60):
                 self.endpoint.start()
+                self.assertTrue(self.endpoint.quitting.waited.wait(10), "it waits for the port, and for quitting")
                 began = time.monotonic()
                 self.endpoint.stop()
             self.assertLess(time.monotonic() - began, 5)
@@ -1041,6 +1056,10 @@ class Token(Case):
 
     def test_keys_saved_at_the_same_moment_are_all_kept(self):
         self.cfg.save_settings(mcp_http=True)
+        real = Config.secrets
+        slow = mock.patch.object(Config, "secrets", lambda cfg: (real(cfg), time.sleep(0.05))[0])  # read, and written later
+        slow.start()
+        self.addCleanup(slow.stop)
         threads = [threading.Thread(target=self.cfg.save_key, args=(f"model-{i}", "k")) for i in range(12)]
         threads.insert(6, threading.Thread(target=self.endpoint.apply))
         for t in threads:
@@ -1136,6 +1155,42 @@ class TheApp(unittest.TestCase):
         jid = re.search(r"id (\d{8}-\d{6}-[0-9a-f]{4})", said["content"][0]["text"]).group(1)
         self.assertEqual(app.store.get(jid)["assistant"], {"client": "sedjem-tests 1.0"})
         app.runner.submit.assert_called_once_with(jid)
+
+    def test_both_ways_to_start_sedjem_start_and_stop_it(self):
+        """An assistant is set up once, so Sedjem listens again after each start, without a visit to Settings."""
+        for entry, argv in ((cli, ["app", "--no-browser"]), (desktop, ["app", "--no-window"])):
+            with self.subTest(entry.__name__), tempfile.TemporaryDirectory(prefix="sedjem-mcp-http-") as tmp, \
+                    contextlib.ExitStack() as stack:
+                (Path(tmp) / "app_data").mkdir()
+                (Path(tmp) / "app_data" / "config.toml").write_text("[assistants]\nhttp_port = 0\n", encoding="utf-8")
+                cfg, seen = Config(home=Path(tmp)), {}
+                cfg.save_settings(mcp_http=True)
+
+                def use_and_quit(app):
+                    deadline = time.monotonic() + 10
+                    while time.monotonic() < deadline and not (app.mcp_http.listener and (app.on_quit or entry is cli)):
+                        time.sleep(0.02)
+                    seen.update(app.mcp_http.view())
+                    app.quit()
+
+                def make(cfg, port=None):
+                    made, app = server.make_server(cfg, port=0)
+                    for part in (app.updates, app.usage, app.remote):  # nothing in the background, nothing online
+                        part.start = lambda: None
+                    app.end_on_signal = lambda: None
+                    seen["app"] = app
+                    threading.Thread(target=use_and_quit, args=(app,), daemon=True).start()
+                    return made, app
+
+                for name, value in {"Config": mock.Mock(return_value=cfg), "make_server": make,
+                                    "running_port": mock.Mock(return_value=None)}.items():
+                    stack.enter_context(mock.patch.object(entry, name, value))
+                stack.enter_context(mock.patch.object(desktop, "install_launcher"))
+                stack.enter_context(mock.patch.object(sys, "argv", argv))
+                stack.enter_context(mock.patch("builtins.print"))
+                entry.main()
+                self.assertEqual((seen["listening"], seen["error"]), (True, None), "its start")
+                self.assertIsNone(seen["app"].mcp_http.listener, "its stop")
 
     def test_the_check_of_the_self_test(self):
         """What every desktop build runs (app/selftest.py, check_mcp_http): it passes here, and says so when Sedjem
