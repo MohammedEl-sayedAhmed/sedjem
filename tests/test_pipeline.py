@@ -110,7 +110,8 @@ def commands(script):
     return re.sub(r"[ \t]*[\\`]\r?\n[ \t]*", " ", script).splitlines()
 
 
-WHEELS = "https://wheels.invalid/download/"  # the releases of the PyAV wheels without x264 and x265
+# The releases of the PyAV wheels without x264 and x265
+WHEELS = "https://github.com/MohammedEl-sayedAhmed/pyav-lgpl-wheels/releases/download/"
 
 
 def lock_packages(name):

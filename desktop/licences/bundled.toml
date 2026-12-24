@@ -55,7 +55,8 @@ texts = ["python/xz-COPYING.txt"]
 
 [packages.av]
 version = "18.1.1+lgpl1"
-source = "https://wheels.invalid/tag/18.1.1-1"  # with how all of it was built
+# With how all of it was built
+source = "https://github.com/MohammedEl-sayedAhmed/pyav-lgpl-wheels/releases/tag/18.1.1-1"
 # Our own wheels, without x264 and x265 (docs/10-desktop.md, FFmpeg in PyAV). The versions are those of the recipe that
 # built the libraries, github.com/PyAV-Org/pyav-ffmpeg at 8.1.3-1 (scripts/pkg.py), which PyAV 18.1.1 names in
 # scripts/ffmpeg-8.1.json; libXau, libdrm and libxcb are AlmaLinux 8's,

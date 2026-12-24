@@ -358,7 +358,8 @@ These are the facts for 18.1.1+lgpl1, our build of PyAV 18.1.1:
   `configure` counts both as GPL libraries. PyAV's build moves them to the libraries that need only `--enable-version3`,
   and ours leaves that change out, so a build that asks for x264 again stops.
 - The wheels, the source of every library in them and the script that changes PyAV's build are in
-  [their release](https://wheels.invalid/tag/18.1.1-1). The notices of each Sedjem build name that address.
+  [their release](https://github.com/MohammedEl-sayedAhmed/pyav-lgpl-wheels/releases/tag/18.1.1-1).
+  The notices of each Sedjem build name that address.
 
 A test reads the licence and the options from the installed wheel on both systems.
 
