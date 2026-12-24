@@ -24,7 +24,7 @@ or an error.
 
 The token is 32 random bytes, in secrets.json under "mcp:http" (Config.save_key), made when the switch is first
 turned on. The page gets it only when the user asks for it (app/server.py, assistants_token), and a new one takes
-the place of the old at once.
+the place of the old at once: also a request that is being answered then goes no further (Handler.still_open).
 
 The versions of the protocol:
   2025-03-26 to 2025-11-25  the client starts with initialize, and only then says its name. The answer carries a
@@ -60,6 +60,7 @@ TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")                 # secrets.token_urlsafe
 BEARER = re.compile(r"bearer +([!-~]{1,500})", re.I)
 HANDSHAKE = tuple(v for v in mcp.LEGACY if v != "2024-11-05")  # the versions with initialize that have this transport
 BATCHES = "2025-03-26"                                   # the only version in which one POST can hold several messages
+MAX_BATCH = 100                                          # and how many
 HEADER_MISMATCH = -32020                                 # 2026-07-28: a header that isn't what the body says
 # The HTTP status of a JSON-RPC error in 2026-07-28; the others are answered with 200, as in the versions before
 STATUS = {mcp.PARSE_ERROR: 400, mcp.INVALID_REQUEST: 400, mcp.INVALID_PARAMS: 400, mcp.UNSUPPORTED_VERSION: 400,
@@ -367,7 +368,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             message = self.guard()
             self.server.due(self.connection, None)
-            self.answer(*self.route(message))
+            answer = self.route(message)
+            self.still_open()
+            self.answer(*answer)
         except Refused as e:
             self.answer(e.status, mcp.error(e.rid, e.code, str(e)), e.headers, e.close)
             if e.close:
@@ -398,7 +401,8 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(403, "Requests from a web page are refused")
         if self.path != PATH:
             raise Refused(404, "Not found")
-        if not self.server.endpoint.keys.ok(self.once("Authorization")):
+        self.keys = self.server.endpoint.keys
+        if not self.keys.ok(self.once("Authorization")):
             raise Refused(401, "Sedjem's token is needed: copy it from Settings, Assistants in Sedjem",
                           headers=[("WWW-Authenticate", 'Bearer realm="sedjem"')])
         if self.command != "POST":
@@ -421,18 +425,26 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, RecursionError):  # also bytes that aren't UTF-8, and [[[[... too deep to read
             raise Refused(400, "Parse error", mcp.PARSE_ERROR, close=False) from None
 
+    def still_open(self):
+        """Before each message and before the answer: once the switch is off, or the token that let this request in was
+        replaced, nothing more is done for it, and the connection ends without an answer."""
+        endpoint = self.server.endpoint
+        if endpoint.listener is not self.server or endpoint.keys is not self.keys:
+            raise ConnectionError("this connection was closed in Settings")
+
     def mcp_server(self, version=None, client=""):
         endpoint = self.server.endpoint
         return mcp.Server(endpoint.cfg, version, client, HANDSHAKE, endpoint.store)
 
     def route(self, message):
         """(status, answer or None, headers) of a message, in the version of the protocol that it uses."""
+        self.still_open()  # (the body can come long after the token)
         header = self.headers.get("MCP-Protocol-Version")
         meta = envelope(message)
         if isinstance(message, dict) and message.get("method") == "initialize" and "id" in message:
             server = self.mcp_server()
             answer = server.handle(message)
-            agreed = [("Mcp-Session-Id", self.server.endpoint.keys.session(server.version, server.client))]
+            agreed = [("Mcp-Session-Id", self.keys.session(server.version, server.client))]
             return 200, answer, agreed if "result" in answer else []
         if mcp.VERSION_KEY in meta or (header is not None and header not in HANDSHAKE):
             return self.modern(message, meta)
@@ -445,7 +457,7 @@ class Handler(BaseHTTPRequestHandler):
         sid = self.once("Mcp-Session-Id")
         if not sid:
             raise refused(400, "Start with initialize, and send its Mcp-Session-Id with each request")
-        agreed = self.server.endpoint.keys.read(sid)
+        agreed = self.keys.read(sid)
         if agreed is None:
             raise refused(404, "This session has ended: start again with initialize")
         version, client = agreed
@@ -453,7 +465,9 @@ class Handler(BaseHTTPRequestHandler):
             raise refused(400, f"MCP-Protocol-Version must be {version}, as agreed in initialize")
         if isinstance(message, list) and version != BATCHES:
             raise refused(400, "Send one message in each request")
-        answer = self.mcp_server(version, client).handle(message)
+        if isinstance(message, list) and len(message) > MAX_BATCH:
+            raise refused(400, f"Send at most {MAX_BATCH} messages in one batch")
+        answer = self.mcp_server(version, client).handle(message, before=self.still_open)
         if answer is None:
             return 202, None, []
         unreadable = isinstance(answer, dict) and (answer.get("error") or {}).get("code") == mcp.INVALID_REQUEST

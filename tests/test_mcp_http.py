@@ -6,6 +6,7 @@ of 127.0.0.1, never the real one (8767), and nothing touches your own data or th
   Version2026   2026-07-28: headers that must repeat the body, and the status of each error
   Handshake     2025-03-26 to 2025-11-25: initialize, notifications, batches
   Sessions      the session id: signed, with nothing kept, good after a restart, ended by a new token
+  Ended         a request, or a batch, that is being answered when the switch goes off or a new token is made
   OfficialSdk   the official MCP SDK (requirements-dev.txt) as the client, in both
   Listening     the switch, a port in use, the bind, the limits, and the connections that are open when it stops
   Token         made at the first switch-on, kept, replaced, in one private file, in no log and no answer
@@ -423,6 +424,14 @@ class Handshake(Case):
             else:
                 self.assertEqual((status, answer["error"]["code"]), (400, mcp.INVALID_REQUEST), version)
 
+    def test_a_batch_has_at_most_100_messages(self):
+        sid, _ = self.hello("2025-03-26")
+        self.assertEqual(len(self.ask([rpc("ping", rid=i) for i in range(100)], sid)[2]), 100)
+        with mock.patch.object(mcp.Server, "one") as one:
+            _, answer = self.refused(400, body=[rpc("ping", rid=i) for i in range(101)], headers=sid)
+        self.assertEqual(answer["error"]["message"], "Send at most 100 messages in one batch")
+        one.assert_not_called()
+
     def test_errors_of_the_protocol_are_answers(self):
         sid, _ = self.hello()
         for method, params, code in (("nope/nope", None, mcp.NO_METHOD), ("tools/call", {"name": "nope"}, mcp.INVALID_PARAMS),
@@ -479,6 +488,62 @@ class Sessions(Case):
 
 
 @unittest.skipIf(ClientSession is None, "the MCP SDK is not installed (pip install -r requirements-dev.txt)")
+class Ended(Case):
+    """A request that is being answered when the switch goes off, or when a new token takes the place of its own."""
+
+    def setUp(self):
+        super().setUp()
+        self.cfg.save_settings(mcp_write=True)
+        self.ways = {"the switch is off": self.off, "a new token": lambda: self.endpoint.token(new=True)}
+
+    def off(self):
+        self.cfg.save_settings(mcp_http=False)
+        self.endpoint.apply()
+
+    def again(self):
+        self.cfg.save_settings(mcp_http=True)
+        self.endpoint.apply()
+
+    def without_an_answer(self, body, headers):
+        done, post = threading.Event(), mcp_http.Handler.do_POST
+        with mock.patch.object(mcp_http.Handler, "do_POST", lambda handler: (post(handler), done.set())):
+            with self.assertRaises((ConnectionError, http.client.BadStatusLine)):  # (Windows can report the end as a reset)
+                self.ask(body, headers)
+            self.assertTrue(done.wait(20))  # what is still done then comes after the client saw the end
+
+    def test_a_batch_goes_no_further(self):
+        save = rpc("tools/call", {"name": "save_version", "arguments": {"id": MEETING, "base_version": 1, "edits": [
+            {"line": 5, "old": "Let's start the sprint planning now.", "new": "Let's start the sprint planning."}]}}, rid=2)
+        for name, end in self.ways.items():
+            with self.subTest(name):
+                sid, _ = self.hello("2025-03-26")
+                with mock.patch.dict(mcp.TOOL, {"list_courses": {**mcp.TOOL["list_courses"], "run": lambda lib, call: end() or "done"}}):
+                    self.without_an_answer([rpc("tools/call", {"name": "list_courses"}), save], sid)
+                self.assertNotIn("save_version", [e["action"] for e in assistants.read_log(self.cfg)])
+                self.again()
+        answer = self.ask([save], self.hello("2025-03-26")[0])[2]  # (the same save, when nothing ends it)
+        self.assertFalse(answer[0]["result"].get("isError", False), answer)
+        self.assertEqual(assistants.read_log(self.cfg)[0]["version"], 2)
+
+    def test_what_was_running_is_not_answered(self):
+        for name, end in self.ways.items():
+            with self.subTest(name):
+                with mock.patch.dict(mcp.TOOL, {"list_courses": {**mcp.TOOL["list_courses"], "run": lambda lib, call: end() or "done"}}):
+                    self.without_an_answer(rpc("tools/call", {"name": "list_courses"}), self.hello()[0])
+                self.again()
+
+    def test_a_body_that_comes_after_the_end_is_not_acted_on(self):
+        guard = mcp_http.Handler.guard
+        for name, end in self.ways.items():
+            with self.subTest(name):
+                sid, _ = self.hello()
+                with mock.patch.object(mcp_http.Handler, "guard", lambda h: (guard(h), end())[0]), \
+                        mock.patch.object(mcp.Server, "one") as one:
+                    self.without_an_answer(rpc("tools/call", SEARCH), sid)
+                one.assert_not_called()
+                self.again()
+
+
 class OfficialSdk(Case):
     """The official MCP SDK connects as an assistant does, and checks every answer against the protocol's schema. It
     speaks 2026-07-28 and 2025-11-25; the requests above cover the two versions before."""

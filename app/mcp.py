@@ -1800,7 +1800,7 @@ def good_id(rid):
 
 class Server:
     """The answers to one assistant's messages. handle() takes a message (a dict, or a list for a batch) and
-    returns the reply, or None when there is none to send; it doesn't raise.
+    returns the reply, or None when there is none to send; it doesn't raise by itself.
 
     Over stdio one Server answers a whole connection. Over HTTP each request gets one of its own (app/mcp_http.py):
     version and client are then what an earlier initialize agreed, handshake the versions that have HTTP, and store
@@ -1828,12 +1828,16 @@ class Server:
             rid = message.get("id") if isinstance(message, dict) and good_id(message.get("id")) else None
             return encode(error(rid, INTERNAL_ERROR, "Internal error"))
 
-    def handle(self, message):
+    def handle(self, message, before=lambda: None):
+        """before: called before each message of a batch; what it raises ends the batch."""
         if isinstance(message, list):  # a batch (2025-03-26): the answers in one array
             if not message:
                 return error(None, INVALID_REQUEST, "Invalid Request: an empty batch")
-            answers = [a for a in map(self.one, message) if a is not None]
-            return answers or None
+            answers = []
+            for one in message:
+                before()
+                answers.append(self.one(one))
+            return [a for a in answers if a is not None] or None
         return self.one(message)
 
     def one(self, msg):
