@@ -60,12 +60,12 @@ class Session(UiTestCase):
         self.assertEqual(self.page.input_value("#jobSort"), "oldest")
         self.assertEqual(self.page.get_attribute("#videoSize", "aria-pressed"), "true")
         self.page.wait_for_timeout(500)
-        self.assertEqual(json.loads(prefs.read_text(encoding="utf-8")), kept, "the page's start saved nothing over them")
+        self.assertEqual(self.prefs(), kept, "the page's start saved nothing over them")
         self.page.evaluate("document.getElementById('themeBtn').click()")  # (over any dialog the first start shows)
         deadline = time.monotonic() + 10
-        while json.loads(prefs.read_text(encoding="utf-8")).get("sedjem-theme") != "light" and time.monotonic() < deadline:
+        while self.prefs().get("sedjem-theme") != "light" and time.monotonic() < deadline:
             time.sleep(0.1)
-        self.assertEqual(json.loads(prefs.read_text(encoding="utf-8"))["sedjem-theme"], "light")
+        self.assertEqual(self.prefs().get("sedjem-theme"), "light")
 
 
 if __name__ == "__main__":
