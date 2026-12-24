@@ -50,16 +50,18 @@ def speaker_timeline(argv):
     import soundfile as sf
 
     import speakers
+    import sysinfo
     ap = argparse.ArgumentParser(prog="app.worker --speaker-timeline")
     ap.add_argument("audio", help="the job's 16 kHz mono FLAC")
     ap.add_argument("--speakers", type=int, default=0, help="the number of speakers, or 0 to estimate it")
     ap.add_argument("--voiceprint-model", default=str(speakers.MODEL))
-    ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--threads", type=int)
     args = ap.parse_args(argv)
     audio, rate = sf.read(args.audio, dtype="float32")
     if rate != speakers.SR or audio.ndim != 1:
         sys.exit(f"{args.audio}: expected 16 kHz mono audio")
-    timeline = speakers.diarize(audio, args.speakers or None, args.threads, args.voiceprint_model)
+    timeline = speakers.diarize(audio, args.speakers or None, min(4, sysinfo.threads_to_use(args.threads)),
+                                args.voiceprint_model)
     print(json.dumps({"centers": [round(float(c), 3) for c in timeline.centers],
                       "labels": [int(s) for s in timeline.labels]}))
     return 0

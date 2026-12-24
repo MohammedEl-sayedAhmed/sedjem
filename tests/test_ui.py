@@ -2,7 +2,6 @@
 Chromium against a Sedjem server with demo transcripts (see tests/ui_support.py).
 Run: .venv/bin/python -m unittest discover -s tests -p "test_ui*.py" -v
 """
-import os
 import re
 import tempfile
 import unittest
@@ -11,7 +10,8 @@ from unittest import mock
 
 from ui_support import LINES, UiTestCase
 
-from app import server  # after ui_support, which puts the project on the path
+import sysinfo  # after ui_support, which puts the project on the path
+from app import server
 
 JOB, MERGE, LONG = "20260925-230000-a1b2", "20260925-230100-b2c3", "20260925-230200-c3d4"
 # a two-hour meeting: 400 lines
@@ -144,8 +144,7 @@ class SettingsDialog(UiTestCase):
         state = self.page.evaluate("""() => ({ dialog: document.getElementById('settings').open,
                                               popover: document.getElementById('toasts').matches(':popover-open') })""")
         self.assertEqual(state, {"dialog": True, "popover": True})
-        # back as it was, within what this machine allows (the default, 10, can be more than a CI runner has)
-        self.api("POST", "/api/settings", {"threads": min(before, os.cpu_count() or 1)})
+        self.api("POST", "/api/settings", {"threads": before})  # back as it was
 
     def test_switches_are_saved(self):
         self.open()
@@ -274,6 +273,54 @@ class SettingsDialog(UiTestCase):
     def test_gpu_chip(self):
         self.open()
         self.assertIn("GPU: Iris Xe", self.page.locator("#topStatus").inner_text())
+
+
+class ProcessorThreads(UiTestCase):
+    """Settings → Speed shows the number of threads that a transcription really gets (#256), here on a computer with
+    4: one fewer than it has until the user chooses a number."""
+
+    def setUp(self):
+        super().setUp()
+        self.available = mock.patch.object(sysinfo, "cpu_threads", return_value=4)
+        self.available.start()
+        self.addCleanup(self.available.stop)
+        saved = self.app.cfg.settings_path.read_text(encoding="utf-8")
+        self.addCleanup(self.app.cfg.settings_path.write_text, saved, encoding="utf-8")
+        self.open()
+        self.open_settings("speed")
+        self.field = self.page.locator("input[data-setting='threads']")
+
+    def shown(self):
+        return self.field.input_value(), self.page.locator("#set-speed .num").inner_text().strip()
+
+    def saved(self):
+        return self.app.cfg.saved_settings().get("threads")
+
+    def test_never_changed(self):
+        self.assertEqual(self.shown(), ("3", "of 4"))
+        self.page.locator("input[data-setting='device']").uncheck()  # another setting saves only itself
+        self.page.wait_for_selector(".toast >> text=Saved")
+        self.assertEqual((self.shown(), self.saved()), (("3", "of 4"), None))
+
+    def test_a_number_chosen(self):
+        self.field.fill("4")
+        self.field.press("Enter")
+        self.page.wait_for_selector(".toast >> text=Saved")
+        self.assertEqual((self.shown(), self.saved()), (("4", "of 4"), 4))
+
+    def test_more_than_the_computer_has(self):
+        self.field.fill("9")
+        self.field.press("Enter")
+        self.page.wait_for_function("() => $('[data-setting=\"threads\"]').value === '3'")
+        self.assertIsNone(self.saved())
+
+    def test_a_number_saved_on_a_bigger_computer(self):
+        self.app.cfg.settings_path.write_text('{"update_check": false, "usage_counts": false, "threads": 10}', encoding="utf-8")
+        self.open()
+        self.page.reload()
+        self.page.wait_for_function("() => typeof S !== 'undefined' && S.status")
+        self.open_settings("speed")
+        self.assertEqual((self.shown(), self.saved()), (("4", "of 4"), 10))
 
 
 class NewTranscriptionByKeyboard(UiTestCase):

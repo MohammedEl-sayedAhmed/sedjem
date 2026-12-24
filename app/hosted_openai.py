@@ -324,7 +324,7 @@ def voice_timeline(cfg, job_dir, opts, on_progress, cancelled):
     log_path = job_dir / "log.txt"
     cmd = engines.worker_command(cfg) + [
         "--speaker-timeline", str(job_dir / "audio.flac"), *args,
-        "--threads", str(min(4, int(cfg.setting("threads"))))]  # as transcribe.py's voice step
+        "--threads", str(min(4, cfg.setting("threads")))]  # as transcribe.py's voice step
     env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8",
            "PYTHONPATH": str(ROOT), "SEDJEM_LOG": str(log_path)}
     with open(log_path, "a", encoding="utf-8") as log:

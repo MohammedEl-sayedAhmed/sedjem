@@ -31,6 +31,7 @@ import soundfile as sf
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+import sysinfo  # noqa: E402
 from app import engines, remote  # noqa: E402
 from app.config import Config  # noqa: E402
 from app.server import make_server  # noqa: E402
@@ -55,7 +56,8 @@ class StandIn:
         self.calls, self.hold, self.running = [], threading.Event(), threading.Event()
 
     def __call__(self, cfg, model, job_dir, job, on_progress, cancelled, register=None):
-        self.calls.append({"home": cfg.home, "model": model["id"], "options": dict(job.get("options") or {})})
+        self.calls.append({"home": cfg.home, "model": model["id"], "options": dict(job.get("options") or {}),
+                           "threads": cfg.setting("threads")})
         (Path(job_dir) / "engine").mkdir(exist_ok=True)
         (Path(job_dir) / "engine" / "audio.json").write_text(json.dumps(LINES[:1]), encoding="utf-8")
         on_progress({"stage": "transcribing", "done": 1, "total": 2})
@@ -531,6 +533,17 @@ class TwoComputers(unittest.TestCase):
         self.assertEqual(status, 201, rerun)
         self.assertEqual(self.job(rerun["id"])["job"]["remote"]["name"], "GPU laptop")
         self.assertEqual(self.stand_in.calls[-1]["model"], "large-v3")
+
+    def test_each_computer_uses_its_own_number_of_threads(self):
+        """The number of the computer that runs the job, not of the one that sends it (#256)."""
+        with mock.patch.object(sysinfo, "cpu_threads", return_value=8):  # (both are this process)
+            for c, threads in ((self.a, 2), (self.b, 5)):
+                self.addCleanup(c.app.cfg.settings_path.write_text, c.app.cfg.settings_path.read_text())
+                c.app.cfg.save_settings(threads=threads)
+            done = self.job(self.send()[1]["id"])
+        self.assertEqual(done["job"]["status"], "done", done["job"].get("error"))
+        self.assertEqual(self.stand_in.calls[0]["threads"], 5, "the model's own")
+        self.assertEqual(done["details"]["run"]["threads"], 5, "the details say so")
 
     def test_a_folders_recordings_go_as_files_read_in_place_do(self):
         """A folder's recordings added as a course (app/local.py) are each sent as a file read in place is: prepared

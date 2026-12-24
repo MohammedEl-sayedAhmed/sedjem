@@ -570,8 +570,9 @@ The other sections are `[server]` (host and port; the host is 127.0.0.1, `localh
 has no login, and it doesn't start with any other; port 0 takes a new free one at each start), `[storage]` (the data
 folder, whether to keep the original, the upload limit), `[defaults]` (model, speakers, language; the
 *Default model* in *Settings → Models* wins over the model here)
-`[local]` (Python, CPU threads, the speaker models and the one chosen, `performance_while_running`) and
-`[assistants]` (the port for assistants [over HTTP](11-assistants.md#over-http)).
+`[local]` (Python, [CPU threads](#processor-threads), the speaker models and the one chosen,
+`performance_while_running`) and `[assistants]` (the port for assistants
+[over HTTP](11-assistants.md#over-http)).
 Personal overrides go in `app_data/config.toml` with the same layout, so `app/config.toml` can stay as
 shipped. A `[[models]]` entry there with the same `id` changes only the fields it lists, and
 `disabled = true` hides a model.
@@ -966,6 +967,30 @@ The app estimates the time from each model's measured speed (`rtf` in the config
 by 3.5 in power-saver mode. On Linux the top bar shows the power profile, *Settings → Speed*
 switches it, and `performance_while_running = true` switches it automatically while local jobs run.
 Local jobs run one at a time. Hosted jobs have their own queue and don't wait for a local one.
+
+### Processor threads
+
+*Settings → Speed* shows how many of the computer's processor threads a local model gets, such as "3 of 4". Until
+you change it, that is one fewer than the computer has, and 10 at most:
+
+| The computer has | The model gets |
+|---|---|
+| 1 or 2 | 1 |
+| 4 | 3 |
+| 8 | 7 |
+| 11 or more | 10 |
+
+One thread stays free because a model that uses all of them slows down a lot when another program is at work. With
+more threads than the computer has, it is several times slower: on 8 threads of the test laptop, a 30-second clip
+took 13 to 17 s with 10 threads, and 3 to 4 s with 7 (Cohere Transcribe 2 Nano on the processor).
+
+A number you choose in *Settings*, or set as `threads` under `[local]` in your own `app_data/config.toml`, is used
+as it is, but never more than the computer has. The step that tells the speakers apart uses the same number, but
+four at most. A job's details show the number its model got. A job sent to [another computer](15-remote-runs.md) gets that
+computer's number.
+
+On Linux, only the processors that Sedjem may use are counted, so `taskset` and a container with its own set of
+processors are followed. A container's limit on processor time isn't.
 
 ## Files
 

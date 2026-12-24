@@ -18,6 +18,8 @@ import time
 import tomllib
 from pathlib import Path
 
+import sysinfo
+
 FROZEN = bool(getattr(sys, "frozen", False))  # running from a PyInstaller build
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = ROOT / "app" / "config.toml"
@@ -90,13 +92,15 @@ class Config:
         data = tomllib.loads(self.file.read_text(encoding="utf-8"))
         self.home = Path(home) if home else home_dir()
         self.storage = Path(storage) if storage else self.path(data["storage"]["dir"])
-        override = self.storage / "config.toml"
+        override, own = self.storage / "config.toml", {}
         if override.exists():
-            data = merge(data, tomllib.loads(override.read_text(encoding="utf-8")))
+            own = tomllib.loads(override.read_text(encoding="utf-8"))
+            data = merge(data, own)
         self.data = data
         self.server = data["server"]
         self.defaults = data["defaults"]
         self.local = data["local"]
+        self.own_threads = own.get("local", {}).get("threads")  # a number the user chose, as one saved in Settings
         self.keep_original = data["storage"].get("keep_original", False)
         self.max_upload = int(data["storage"].get("max_upload_gb", 4) * 1024 ** 3)
         self.courses = self.path(data["storage"].get("courses", "courses"))  # transcripts of YouTube links (app/courses.py)
@@ -125,7 +129,7 @@ class Config:
 
     # Settings changed in the app (Settings → Speed) are saved to <storage>/settings.json and win over
     # the same keys in [local].
-    SETTINGS = {"performance_while_running": False, "device": "auto", "threads": 10,
+    SETTINGS = {"performance_while_running": False, "device": "auto", "threads": sysinfo.MODEL_THREADS,
                 "speaker_model": FALLBACK_SPEAKER_MODEL,  # Settings → Models: an id of [[local.speaker_models]]
                 "default_model": None,  # Settings → Models: the model a new transcription starts with (None: [defaults])
                 "mcp_courses": True, "mcp_recordings": True, "mcp_hidden": [],  # assistants (app/assistants.py)
@@ -151,6 +155,8 @@ class Config:
         return _read_json(self.settings_path)
 
     def setting(self, key):
+        if key == "threads":  # the number really used, which fits the computer
+            return sysinfo.threads_to_use(self.saved_settings().get(key, self.own_threads), self.local.get(key))
         return self.saved_settings().get(key, self.local.get(key, self.SETTINGS[key]))
 
     def settings(self):
@@ -170,7 +176,7 @@ class Config:
             if key == "device" and value in ("auto", "cpu"):
                 continue
             if key == "threads" and isinstance(value, int) and not isinstance(value, bool) \
-                    and 1 <= value <= max(1, os.cpu_count() or 1):
+                    and 1 <= value <= sysinfo.cpu_threads():
                 continue
             if key in ("mcp_courses", "mcp_recordings", "mcp_write", "mcp_links", "mcp_files", "mcp_hosted",
                        "mcp_http") and isinstance(value, bool):

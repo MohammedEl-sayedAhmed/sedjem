@@ -4,7 +4,8 @@ machine() describes the computer: maker and model, operating system, processor, 
 the graphics cards the caller found (the app passes its own GPU check; nothing is probed here).
 recording() describes an audio or video file through PyAV: container, codec, sample rate, channels,
 bit rate, size, length, and when it was made. Neither ever raises; whatever can't be found is None.
-transcribe.py writes both into its .meta.json and the app keeps them with each job. Nothing here is
+transcribe.py writes both into its .meta.json and the app keeps them with each job. cpu_threads() and
+threads_to_use() say how many processor threads a local model gets. Nothing here is
 sent anywhere; the anonymous usage counts (app/usage.py) send only the processor's maker, the memory
 and the number of threads, in broad ranges.
 """
@@ -28,6 +29,7 @@ DESKTOPS = {"kde": "KDE Plasma", "gnome": "GNOME", "x-cinnamon": "Cinnamon", "ci
             "cosmic": "COSMIC", "deepin": "Deepin", "enlightenment": "Enlightenment", "sway": "Sway",
             "hyprland": "Hyprland", "i3": "i3"}
 CPUINFO = Path("/proc/cpuinfo")
+MODEL_THREADS = 10  # for a local model when no number is chosen; tuned on a processor with 12
 MACHINE_KEYS = ("manufacturer", "model", "os", "cpu", "threads", "ram_gb", "arch", "gpus")
 RECORDING_KEYS = ("name", "extension", "format", "format_name", "codec", "codec_name", "sample_rate", "channels",
                   "bit_rate", "size", "duration", "video", "recorded")
@@ -208,6 +210,28 @@ def _machine():
             "cpu": _clean(found.get("cpu")), "threads": _safe(os.cpu_count),
             "ram_gb": round(ram / 2 ** 30, 1) if isinstance(ram, int) and ram > 0 else None,
             "arch": _clean(_safe(platform.machine))}
+
+
+def cpu_threads():
+    """How many processor threads this process may use. On Linux that can be fewer than the computer has (taskset, a
+    container with a set of processors). 1 when the number can't be read: one thread always fits."""
+    try:
+        return len(os.sched_getaffinity(0)) or 1
+    except (AttributeError, OSError):  # only Linux has it
+        return os.cpu_count() or 1
+
+
+def threads_to_use(chosen=None, default=MODEL_THREADS):
+    """How many threads a local model gets (#256): the number the user chose, but never more than cpu_threads(), since
+    a model with more threads than that is several times slower. Without one, the default, but one fewer than
+    cpu_threads() at most: with a thread on each, any other program at work holds the whole model up. What isn't a
+    number from 1 up counts as not chosen."""
+    def count(value):
+        return value if isinstance(value, int) and not isinstance(value, bool) and value >= 1 else None
+    available, chosen = cpu_threads(), count(chosen)
+    if chosen:
+        return min(chosen, available)
+    return max(1, min(count(default) or MODEL_THREADS, available - 1))
 
 
 def machine(gpus=None):

@@ -2495,7 +2495,7 @@ function speedPanel() {
         <div class="set-text"><b>Performance mode while transcribing</b><span class="hint">Switch to performance while a local model runs, and back to ${esc(p === "performance" ? "the previous mode" : p)} when it's done.</span></div>
         <input type="checkbox" class="switch" data-setting="performance_while_running" ${set.performance_while_running ? "checked" : ""}>
       </label>` : "";
-  const threads = set.threads || 10, cores = st.cpu_threads || threads;
+  const threads = set.threads, cores = st.cpu_threads;  // the number really used, and what this computer has for Sedjem
   return `<section id="set-speed">
       <h3>Speed</h3>
       <div class="set-list">
@@ -2507,7 +2507,7 @@ function speedPanel() {
         ${powerRows}
         <div class="set-row">
           <div class="set-text"><b>Processor threads</b><span class="hint">How many of this computer's ${cores} threads the local models use.</span></div>
-          <div class="num"><input type="number" min="1" max="${cores}" value="${Math.min(threads, cores)}" data-setting="threads" aria-label="Processor threads"><span>of ${cores}</span></div>
+          <div class="num"><input type="number" min="1" max="${cores}" value="${threads}" data-setting="threads" aria-label="Processor threads"><span>of ${cores}</span></div>
         </div>
       </div>
     </section>`;
@@ -2586,7 +2586,7 @@ function aboutPanel() {
 }
 
 function bindSettings(focus) {
-  const threads = S.status.settings?.threads || 10, cores = S.status.cpu_threads || threads;
+  const cores = S.status.cpu_threads;
   $$("[data-set-tab]").forEach((b) => (b.onclick = () => {
     SET.tab = b.dataset.setTab;
     renderSettings();
@@ -2630,7 +2630,7 @@ function bindSettings(focus) {
     const key = el.dataset.setting, tab = SET.tab;
     const value = el.type === "radio" || el.tagName === "SELECT" ? el.value  // the speaker model, the default model (Settings → Models)
       : key === "device" ? (el.checked ? "auto" : "cpu") : key === "threads" ? parseInt(el.value, 10) : el.checked;
-    if (key === "threads" && !(value >= 1 && value <= cores)) { el.defaultValue = el.value = S.status.settings?.threads || 10; return; }
+    if (key === "threads" && !(value >= 1 && value <= cores)) { el.defaultValue = el.value = S.status.settings.threads; return; }
     if (key === "threads") el.defaultValue = el.value;  // sent: from here on, another value is one being typed
     try { S.status = await api.post("/api/settings", { [key]: value }); renderTop(); redrawTab(tab); if (S.route.name === "new") renderModelGrid(); toast("Saved"); }
     catch (e) {

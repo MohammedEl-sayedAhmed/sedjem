@@ -43,7 +43,9 @@ host = ""
 
 [local]
 # python = ""               # interpreter for local runs; default: the one running the app
-threads = 10                # CPU threads for the local models
+# CPU threads for the local models. On a computer with 10 threads or fewer, one fewer than it has. A number chosen in
+# Settings, or set in your own config.toml, is used as it is, up to what the computer has.
+threads = 10
 # The speaker model that tells the speakers apart: an id from [[local.speaker_models]] below, also chosen in
 # Settings → Models. While the chosen one isn't downloaded TitaNet-small is used, and without it there are no labels.
 speaker_model = "titanet-small"

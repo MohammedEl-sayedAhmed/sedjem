@@ -28,6 +28,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import transcribe  # noqa: E402
+import sysinfo  # noqa: E402
 from app import engines, jobs  # noqa: E402
 from app.config import Config  # noqa: E402
 from app.downloads import Downloads  # noqa: E402
@@ -435,6 +436,9 @@ class SettingsTests(unittest.TestCase):
         self.home = Path(tempfile.mkdtemp(prefix="sedjem-set-"))
         (self.home / "app_data").mkdir()
         self.cfg = Config(home=self.home)
+        threads = mock.patch.object(sysinfo, "cpu_threads", return_value=12)  # whatever the machine has (tests/test_threads.py)
+        threads.start()
+        self.addCleanup(threads.stop)
 
     def tearDown(self):
         shutil.rmtree(self.home, ignore_errors=True)
@@ -552,6 +556,7 @@ class SettingsApiTests(unittest.TestCase):
         for key in ("version", "settings", "gpu", "cpu_threads", "cuda"):
             self.assertIn(key, st)
         self.assertEqual(st["storage"]["jobs"], 0)
+        self.assertEqual((st["cpu_threads"], st["settings"]["threads"]), (sysinfo.cpu_threads(), sysinfo.threads_to_use()))
         code, st = self.call("POST", "/api/settings", {"device": "cpu", "threads": 1})
         self.assertEqual((code, st["settings"]["device"], st["settings"]["threads"]), (200, "cpu", 1))
         code, err = self.call("POST", "/api/settings", {"threads": -3})

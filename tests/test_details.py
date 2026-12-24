@@ -451,8 +451,9 @@ class DetailsTests(unittest.TestCase):
         try:
             (home / "app_data").mkdir()
             cfg = Config(home=home)
-            cfg.save_settings(threads=3, device="cpu")
-            facts = report.run_facts(cfg, cfg.models["cohere"], [IRIS])
+            with mock.patch.object(sysinfo, "cpu_threads", return_value=12):  # whatever the machine has
+                cfg.save_settings(threads=3, device="cpu")
+                facts = report.run_facts(cfg, cfg.models["cohere"], [IRIS])
             self.assertEqual({k: facts[k] for k in ("engine", "model_file", "threads", "gpu_setting", "app_version")},
                              {"engine": "cohere", "model_file": "cohere-transcribe-arabic-07-2026-Q4_K_M.gguf",
                               "threads": 3, "gpu_setting": "cpu", "app_version": __version__})
