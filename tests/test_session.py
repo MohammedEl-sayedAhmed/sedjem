@@ -17,6 +17,7 @@ import stat
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -458,7 +459,7 @@ class Server(unittest.TestCase):
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             unused = s.getsockname()[1]
-        asked = mock.patch.object(sessions.LOCAL, "open", side_effect=AssertionError("asked a port that nobody has"))
+        asked = mock.patch.object(sessions.socket, "create_connection", side_effect=AssertionError("asked a free port"))
         with tempfile.TemporaryDirectory() as d, asked:
             Session(d).rotate(unused)
             self.assertIsNone(sessions.running_port(d))
@@ -522,6 +523,37 @@ class Server(unittest.TestCase):
                 fake.shutdown()
                 fake.server_close()
                 shutil.rmtree(other, ignore_errors=True)
+
+    def test_a_program_that_answers_slowly_does_not_hold_a_start_up(self):
+        """The time is for the whole question. For each read, one byte at a time could take hours, and an answer in
+        chunks has no length that would end it."""
+        def slowly(start, part):
+            def do_GET(handler):
+                try:
+                    handler.wfile.write(start)
+                    for _ in range(100):  # 10 s
+                        time.sleep(0.1)
+                        handler.wfile.write(part)
+                except OSError:  # nobody reads on
+                    pass
+            return do_GET
+
+        cases = {"a first line without an end": slowly(b"", b"H"),
+                 "a body one byte at a time": slowly(b"HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n", b"["),
+                 "chunks without an end": slowly(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n"
+                                                 b"Transfer-Encoding: chunked\r\n\r\n", b"1\r\n[\r\n")}
+        session = Session(self.app.cfg.storage)
+        for name, do_GET in cases.items():
+            fake = ThreadingHTTPServer(("127.0.0.1", 0), type("Handler", (Impostor,), {"do_GET": do_GET}))
+            threading.Thread(target=fake.serve_forever, daemon=True).start()
+            try:
+                with self.subTest(name):
+                    start = time.monotonic()
+                    self.assertFalse(session.answers(fake.server_address[1], timeout=0.5))
+                    self.assertLess(time.monotonic() - start, 5)
+            finally:
+                fake.shutdown()
+                fake.server_close()
 
 
 class Desktop(unittest.TestCase):
