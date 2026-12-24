@@ -2301,6 +2301,7 @@ function renderSettings(focus) {
   const keys = hosted.filter((m) => m.key_source).length;
   const counts = { models: `${readyLocal} of ${items.length + speakers}`, hosted: `${keys} of ${hosted.length}`, updates: st.update?.available ? "New" : "" };
   if (!SET_TABS.some(([t]) => t === SET.tab)) SET.tab = "models";
+  if (SET.tab !== "assistants") aiForgetToken();  // assistants.js: shown on its tab only
 
   const nav = `<nav class="set-nav" role="tablist" aria-label="Settings sections">${SET_TABS.map(([t, icon, label]) =>
     `<button type="button" role="tab" id="tab-${t}" data-set-tab="${t}" aria-selected="${SET.tab === t}" aria-controls="set-panel" tabindex="${SET.tab === t ? 0 : -1}">
@@ -2833,6 +2834,9 @@ $$("#settings [data-close]").forEach((b) => (b.onclick = () => $("#settings").cl
 // without waiting for the next status check.
 $("#settings").addEventListener("close", async () => {
   $("#settingsBody [data-key-form]")?.reset();  // a key that was typed and not saved isn't kept
+  const tokenShown = AI.token !== null;
+  aiForgetToken();  // nor a token that assistants need (assistants.js): the drawing takes it out of the page too
+  if (tokenShown) renderSettings();
   await refreshStatus();
   if (S.route.name === "new") renderNew();
   aiFollow(S.status?.settings, S.status?.settings?.mcp_hidden);  // a switch changed, or something shown again

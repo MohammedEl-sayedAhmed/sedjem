@@ -3,7 +3,8 @@
 Three diagrams of Sedjem on one computer: what it talks to, the parts inside it, and the steps of one local
 transcription. They are written in Mermaid, which GitHub shows as pictures. [The app](09-app.md) explains how to use
 Sedjem, [the privacy policy](privacy.md) lists everything it contacts, and
-[running jobs on another computer](15-remote-runs.md) covers the second server.
+[running jobs on another computer](15-remote-runs.md) covers the second server and [assistants](11-assistants.md) the
+third.
 
 ## What Sedjem talks to
 
@@ -25,7 +26,7 @@ flowchart LR
   aptabase["Aptabase<br/>anonymous usage counts"]
 
   you -->|"adds recordings,<br/>reads transcripts"| sedjem
-  assistant -->|"reads transcripts, starts jobs<br/>when you allow it (MCP over stdio)"| sedjem
+  assistant -->|"reads transcripts, starts jobs<br/>when you allow it (MCP over stdio,<br/>or HTTP on this computer)"| sedjem
   sedjem -->|"sends audio, gets the transcript<br/>(HTTPS, TLS 1.3)"| other
   sedjem -->|"uploads a recording<br/>after you allow it"| hosted
   sedjem -->|"downloads the models and<br/>libraries you choose"| models
@@ -50,6 +51,9 @@ app itself, and cancelling a job ends that process. The MCP server is a separate
 assistant starts; it reads the data folder directly, so reading works while the app is closed. When the user lets
 assistants start transcriptions, the MCP server asks the running app for them through its local API, after the app
 has proved that it knows the secret ([AgDR 22](agdr/AgDR-0022-assistants-start-jobs-through-the-running-app.md)).
+An assistant that connects to an address uses `app/mcp_http.py` instead, a small HTTP server on a thread of the app.
+It checks who asks and gives each request to the same code as the separate process
+([AgDR 33](agdr/AgDR-0033-assistants-over-http-with-one-token.md)).
 
 The desktop app keeps running in the tray after its window is closed ([the tray](10-desktop.md#the-tray)). Four
 modules do that. `app/background.py` holds the state of the window and the tray and decides what closing the window
@@ -79,6 +83,7 @@ flowchart TB
     worker["Model worker<br/>one subprocess per local job:<br/>faster-whisper, transcribe.cpp, sherpa-onnx"]
     remote["Remote server<br/>HTTPS on port 8766, off until switched on"]
     mcp["MCP server<br/>JSON-RPC over stdio, started by the assistant"]
+    mcphttp["MCP server over HTTP<br/>127.0.0.1, port 8767, off until switched on"]
     data[("Data folder<br/>jobs, settings, secrets.json,<br/>models and courses")]
   end
 
@@ -102,14 +107,17 @@ flowchart TB
   other -->|"sends jobs (HTTPS)"| remote
   remote -->|"queues their jobs"| runner
   assistant -->|"asks (stdio)"| mcp
+  assistant -->|"asks, with a token (HTTP)"| mcphttp
   mcp -->|"reads transcripts, writes its log"| data
+  mcphttp -->|"reads transcripts, writes its log"| data
   mcp -->|"starts, follows and cancels jobs,<br/>when allowed (HTTP)"| server
+  mcphttp -->|"the same (HTTP)"| server
 
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef part fill:#438dd5,stroke:#2e6295,color:#fff
   classDef external fill:#8a8a8a,stroke:#5e5e5e,color:#fff
   class you person
-  class window,tray,ui,server,runner,worker,remote,mcp,data part
+  class window,tray,ui,server,runner,worker,remote,mcp,mcphttp,data part
   class assistant,other,internet,files external
 ```
 

@@ -180,7 +180,7 @@ class Helpers(unittest.TestCase):
         self.assertNotIn("extra", facts["machine"])
         with self.assertRaises(remote.RemoteError):
             remote.clean_hello({"name": "x"})
-        hello = remote.clean_hello({"app": "sedjem", "name": "GPU\n laptop‮", "busy": -3, "models": [
+        hello = remote.clean_hello({"app": "sedjem", "name": "GPU\n laptop\u202e", "busy": -3, "models": [
             {"id": "cohere", "title": "Cohere", "speed": {"rtf": 0.1, "runs_on": "gpu", "measured": "yes"}},
             {"id": "../../etc", "title": "bad"}, "not a model", {"id": "x" * 101}]})
         self.assertEqual(hello["name"], "GPU laptop")

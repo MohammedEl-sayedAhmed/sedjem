@@ -5,6 +5,8 @@
 # install from (.github/locks/): on its pull request for the pip requirements, run python .github/scripts/locks.py
 # and push the locks, or the quick checks fail. A new version of a package in desktop/licences/bundled.toml fails
 # tests/test_notices.py until its libraries and licences have been looked at (docs/10-desktop.md, Third-party notices).
+# A new release waits 7 days before it is proposed, so that a bad one can be found and taken back first. Security
+# updates don't wait. The pipeline's own tools in .github/locks/tools.in are updated by hand.
 version: 2
 updates:
   - package-ecosystem: pip
@@ -13,6 +15,8 @@ updates:
       interval: weekly
       day: monday
       time: "04:00"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     # Leave a range alone while the new release already fits it, and change it only when a release falls outside
     # it. Every exact pin (==) still gets a pull request for each release. The default would raise the lower end
@@ -41,6 +45,8 @@ updates:
       interval: weekly
       day: monday
       time: "04:00"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     # All in one pull request, so that the actions that work together move together: CodeQL's init and analyze
     # fail when they run at different versions. Each stays pinned to a commit, with its version in a comment.

@@ -83,7 +83,7 @@ def rows_api(name, offset, length):
     repo, split = DATASETS[name][:2]
     url = (f"https://datasets-server.huggingface.co/rows?dataset={repo}&config=default&split={split}"
            f"&offset={offset}&length={length}")
-    with urllib.request.urlopen(url, timeout=60) as r:
+    with urllib.request.urlopen(url, timeout=60) as r:  # nosec B310  # Hugging Face's https addresses
         return json.load(r)
 
 
@@ -114,9 +114,9 @@ def load_index(name):
 def fetch_clip(name, row, dst):
     part = dst.with_name(dst.name + ".part")
     try:
-        urllib.request.urlretrieve(row["audio_src"], part)
+        urllib.request.urlretrieve(row["audio_src"], part)  # nosec B310  # an address from Hugging Face's API
     except Exception:  # signed asset URLs expire; ask the rows API for a fresh one
-        urllib.request.urlretrieve(audio_src(rows_api(name, row["idx"], 1)["rows"][0]["row"]), part)
+        urllib.request.urlretrieve(audio_src(rows_api(name, row["idx"], 1)["rows"][0]["row"]), part)  # nosec B310  # the same
     os.replace(part, dst)
 
 
@@ -149,7 +149,7 @@ def prepare_mixat(n_clips=60):
     ids = pinned("mixat")
     if ids is None:
         pool = [k for k, r in rows.items() if r["language"] == "CS" and 3000 <= r["duration_ms"] <= 30000]
-        ids = sorted(random.Random(SEED).sample(pool, n_clips))
+        ids = sorted(random.Random(SEED).sample(pool, n_clips))  # nosec B311  # a sample, not a secret
     (ROOT / "data" / "mixat" / "raw").mkdir(parents=True, exist_ok=True)
     clips = []
     for cid in ids:
@@ -176,7 +176,7 @@ def prepare_arzen(n_clips=40, name="arzen"):
         mixed = [k for k, r in rows.items() if re.search(r"[A-Za-z]", EVENT_TAGS.sub(" ", r["text"]))
                  and re.search(r"[؀-ۿ]", r["text"])]
         ids = []
-        for cid in random.Random(SEED).sample(mixed, min(len(mixed), 3 * n_clips)):
+        for cid in random.Random(SEED).sample(mixed, min(len(mixed), 3 * n_clips)):  # nosec B311  # a sample, not a secret
             if 3 <= sf.info(raw_clip(cid)).duration <= 25:
                 ids.append(cid)
             if len(ids) == n_clips:

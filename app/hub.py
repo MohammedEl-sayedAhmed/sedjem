@@ -484,7 +484,7 @@ def model_id(cfg, repo):
     mid = f"hf-{org}--{name}"
     other = cfg.models.get(mid)
     if other and str((other.get("hub") or {}).get("repo", "")).lower() != repo.lower():
-        mid += "-" + hashlib.sha1(repo.lower().encode()).hexdigest()[:6]
+        mid += "-" + hashlib.sha1(repo.lower().encode()).hexdigest()[:6]  # nosec B324  # a short id, not a check
     return mid
 
 

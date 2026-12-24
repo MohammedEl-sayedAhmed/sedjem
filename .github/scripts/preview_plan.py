@@ -108,7 +108,7 @@ def call(token, path, method="GET", body=None):
         headers["Content-Type"] = "application/json"
     try:
         with urllib.request.urlopen(urllib.request.Request(API + path, data=data, method=method, headers=headers),
-                                    timeout=60) as resp:
+                                    timeout=60) as resp:  # nosec B310  # GitHub's API, a fixed https address
             data = resp.read()
     except urllib.error.HTTPError as e:
         raise GitHubError(e.code, e.read().decode(errors="replace")[:300]) from None

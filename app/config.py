@@ -13,6 +13,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import tomllib
 from pathlib import Path
@@ -107,6 +108,7 @@ class Config:
                     and all(m["id"] != x["id"] for x in data["models"]):
                 self.models[m["id"]] = m
         self.secrets_path = self.storage / "secrets.json"
+        self.secrets_lock = threading.Lock()  # save_key reads the file and writes it whole: one at a time
         self.settings_path = self.storage / "settings.json"
 
     def path(self, value):
@@ -131,6 +133,7 @@ class Config:
                 # assistants may start transcriptions from links, from files in mcp_folders, and with a hosted model
                 # (each off until the user turns it on)
                 "mcp_links": False, "mcp_files": False, "mcp_folders": [], "mcp_hosted": False,
+                "mcp_http": False,  # assistants may connect over HTTP (app/mcp_http.py): off until the user turns it on
                 # updates (app/updates.py): check by itself (None: not asked yet), the channel, a version or
                 # commit the user skipped
                 "update_check": None, "update_channel": "stable", "update_skip": None,
@@ -169,8 +172,8 @@ class Config:
             if key == "threads" and isinstance(value, int) and not isinstance(value, bool) \
                     and 1 <= value <= max(1, os.cpu_count() or 1):
                 continue
-            if key in ("mcp_courses", "mcp_recordings", "mcp_write", "mcp_links", "mcp_files", "mcp_hosted") \
-                    and isinstance(value, bool):
+            if key in ("mcp_courses", "mcp_recordings", "mcp_write", "mcp_links", "mcp_files", "mcp_hosted",
+                       "mcp_http") and isinstance(value, bool):
                 continue
             if key == "mcp_folders":
                 from .assistants import folders_to_save  # (it imports this module)
@@ -244,13 +247,14 @@ class Config:
         return (env or self.secrets().get(f"{model['id']}:region", "").strip() or model.get("region", "")).lower()
 
     def save_key(self, model_id, key):
-        secrets = self.secrets()
-        if key:
-            secrets[model_id] = key
-        else:
-            secrets.pop(model_id, None)
         from .session import write_private  # (it imports this module)
-        write_private(self.secrets_path, json.dumps(secrets))  # mode is ignored on Windows, where the folder is per-user
+        with self.secrets_lock:
+            secrets = self.secrets()
+            if key:
+                secrets[model_id] = key
+            else:
+                secrets.pop(model_id, None)
+            write_private(self.secrets_path, json.dumps(secrets))  # mode is ignored on Windows, where the folder is per-user
         # A write that was stopped leaves its temporary file, secrets.tmp in older versions, maybe with a key removed
         # since. One written in the last minute can be another Sedjem's, still being saved: that takes a few seconds
         for left in (self.secrets_path.with_suffix(".tmp"), *self.storage.glob(f"{self.secrets_path.name}.*.tmp")):

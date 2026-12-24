@@ -432,7 +432,8 @@ and has it "transcribed" by a stand-in for the ElevenLabs API on 127.0.0.1. It a
 generated MPEG-4 clip to the video the job page shows. That fails if the video isn't H.264, but on Linux
 VP9 is right too. It starts the assistants' server (`Sedjem --mcp`) the way an assistant does, on a data
 folder with one transcription, and checks over pipes that it answers in both versions of the MCP
-protocol with nothing else on its output. With `--window`, a native window opens, loads the app and closes, and
+protocol with nothing else on its output. It checks assistants over HTTP too, on a free port: a search in both versions,
+and that a request without the token is refused. With `--window`, a native window opens, loads the app and closes, and
 where a tray exists its icon is made first and removed after. With `--models`
 (about 820 MB of downloads into a temporary folder), whisper-medium and the voiceprint model are fetched with the app's own downloader, and a
 public 11-second speech sample (JFK, from the openai/whisper repository) is transcribed with speaker
