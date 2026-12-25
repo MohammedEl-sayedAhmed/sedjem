@@ -224,7 +224,7 @@ class UiTestCase(unittest.TestCase):
         app/static/app.js). A test can end before that. Then the server could save the last one after the next test's
         setUp has removed them, and that test would start with it (#262)."""
         with contextlib.suppress(Exception):  # (a page that is closed, or on its way to another address)
-            self.page.evaluate("1")  # after this, a request that the page sent just now is in self.saving too
+            self.page.wait_for_function("() => true", timeout=2_000)  # a request sent just now is in self.saving then
         for _ in range(100):
             if not self.saving or self.page.is_closed():
                 return
