@@ -222,6 +222,14 @@ class View:
             "before_show", "closing", "minimized", "restored", "maximized", "shown")})
         self.native = types.SimpleNamespace(FormClosing=Handlers())
 
+    @property
+    def on_top(self):
+        return self.calls.count("topmost") > self.calls.count("not topmost")
+
+    @on_top.setter
+    def on_top(self, on):
+        self.calls.append("topmost" if on else "not topmost")
+
     def show(self):
         self.calls.append("show")
 
@@ -503,13 +511,36 @@ class NativeWindowOnWindows(WindowCase):
         view = self.started()
         self.assertIs(view.form_closing("UserClosing"), True)
         self.assertIs(self.controller.open(), True)
-        self.assertEqual(view.calls, ["hide", "show"], "restoring would undo a maximised window")
+        self.assertNotIn("restore", view.calls, "restoring would undo a maximised window")
         view.events.minimized.set()
         self.assertIs(self.controller.open(), True)
-        self.assertEqual(view.calls[2:], ["show", "restore"])
+        self.assertEqual(view.calls.count("restore"), 1)
         view.events.restored.set()
         self.assertIs(self.controller.open(), True)
-        self.assertEqual(view.calls[4:], ["show"])
+        self.assertEqual(view.calls.count("restore"), 1)
+
+    def test_a_click_brings_it_above_the_other_windows(self):
+        view = self.started()
+        self.assertIs(view.form_closing("UserClosing"), True)
+        self.assertIs(self.controller.clicked(JOB), True)
+        self.assertEqual(view.calls[:4], ["hide", "show", "topmost", "not topmost"], "and it doesn't stay topmost")
+        self.assertEqual(view.calls[4][0], "js", "at the notification's transcription")
+
+    def test_a_normal_start_never_comes_up_over_the_users_work(self):
+        self.assertEqual(self.started().calls, [], "the user may have gone on in another program while Sedjem started")
+
+    def test_the_first_window_after_a_hidden_start_comes_up_too(self):
+        self.start("--hidden")
+        self.assertTrue(wait_for(lambda: self.tray.calls))
+        self.assertIs(self.controller.clicked(None), True)
+        self.assertEqual(self.views[0].calls, ["topmost", "not topmost"])
+
+    def test_one_that_cant_come_up_still_opens(self):
+        view = self.started()
+        self.assertIs(view.form_closing("UserClosing"), True)
+        with mock.patch.object(View, "on_top", property(lambda v: False, mock.Mock(side_effect=RuntimeError("no")))):
+            self.assertIs(self.controller.clicked(None), True)
+        self.assertEqual(view.calls, ["hide", "show"])
 
     def test_quit_closes_the_form(self):
         view = self.started()

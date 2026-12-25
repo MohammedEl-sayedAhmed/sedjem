@@ -457,14 +457,29 @@ def tray_backend():
 
 
 class Ask:
-    """A window that was asked for: at which transcription, and the answer once it is known."""
+    """A window that was asked for: at which transcription, whether above the windows of the other programs (not at a
+    normal start, which may end while the user works in another one), and the answer once it is known."""
 
-    def __init__(self, job=None):
-        self.job, self.shown, self.done = job, False, threading.Event()
+    def __init__(self, job=None, above=False):
+        self.job, self.above, self.shown, self.done = job, above, False, threading.Event()
 
     def answer(self, shown):
         self.shown = bool(shown)
         self.done.set()
+
+
+def above_others(view):
+    """Windows: put the native window above those of the other programs, after a click of the user's. Windows brings a
+    window to the front only for the program that got the click. A click on a notification goes to Windows itself, so
+    Sedjem's window would open behind the one the user works in. Any program may make its window topmost, and one that
+    stops being topmost stays above the ordinary windows."""
+    if not WINDOWS:
+        return
+    try:
+        view.on_top = True
+        view.on_top = False
+    except Exception as e:  # noqa: BLE001 — the window shows all the same
+        print(f"window: coming up failed ({type(e).__name__}: {e})", file=sys.stderr, flush=True)
 
 
 class Window:
@@ -500,7 +515,7 @@ class Window:
             return self.front(job)
         if not self.native:
             return self.browser_window(job)
-        ask = Ask(job)  # the native window is made on the main thread (run)
+        ask = Ask(job, above=True)  # the native window is made on the main thread (run)
         self.asks.put(ask)
         ask.done.wait(SHOW_WAIT)
         return ask.shown
@@ -536,6 +551,7 @@ class Window:
         view.show()
         if self.minimised or not WINDOWS:  # (on Windows this would also undo a maximised window)
             view.restore()
+        above_others(view)
         if job and background.ID.fullmatch(job):
             view.evaluate_js(f"location.hash = {json.dumps('#/job/' + job)}")
         return True
@@ -578,6 +594,8 @@ class Window:
         self.minimised = False
 
     def was_shown(self, ask):
+        if ask.above:
+            above_others(self.view)
         ask.answer(True)
         if self.over.is_set():  # Quit came while the window was being made
             self.view.destroy()
