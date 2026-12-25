@@ -73,6 +73,9 @@ deleted unless `keep_original = true`.
 A file is opened only when it is in one of the formats that carry a recording ([`recordings.py`](../recordings.py) has
 the list). Its content counts, so an MP4 file named `.mp3` works too. A playlist (m3u8, mpd, pls and others) holds no
 recording: its transcription fails and says so. Add the recordings themselves instead.
+A damaged place in a recording is skipped, and the rest is read. When nothing after that place can be read, as in a
+WavPack file, the transcription fails and says so. An MP3 or AAC file that was joined from two recordings is read to its
+end, also when the second one has another sampling rate or another number of channels.
 
 Each model is shown with its strengths (see below). Local ones run through
 `transcribe.py`. Hosted ones upload the recording only after you tick a confirmation box.

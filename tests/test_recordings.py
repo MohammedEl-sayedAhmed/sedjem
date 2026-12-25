@@ -17,6 +17,7 @@ from pathlib import Path
 
 import av
 import numpy as np
+import soundfile as sf
 from av.format import ContainerFormat
 from faster_whisper.audio import decode_audio as whispers
 
@@ -24,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import recordings  # noqa: E402
 import sysinfo  # noqa: E402
-from app import drive, jobs, video  # noqa: E402
+from app import drive, engines, jobs, video  # noqa: E402
 from app.config import Config  # noqa: E402
 from app.jobs import Runner, Store  # noqa: E402
 
@@ -58,6 +59,16 @@ def write(path, container, codec, rate=16000, layout="mono", picture=None, optio
             c.mux(a.encode(f))
         c.mux(a.encode(None))
     return Path(path)
+
+
+def converted(path):
+    out = path.with_name("converted.flac")
+    jobs.convert(path, out, lambda t: None, lambda: False)
+    return sf.info(str(out)).duration
+
+
+# The seconds of sound that each reader gets out of a file: transcribe.py's, and the app's conversion
+READERS = {"decode_audio": lambda path: len(recordings.decode_audio(path)) / 16000, "convert": converted}
 
 
 def samples(container):
@@ -192,7 +203,6 @@ class Formats(Folder):
 
     def test_a_damaged_packet_is_skipped(self):
         path = write(self.tmp / "tone.m4a", "ipod", "aac", rate=48000, seconds=3)
-        whole = recordings.decode_audio(path)
         with av.open(str(path)) as c:
             packets = [(p.pos, p.size) for p in c.demux(audio=0) if p.size]
         data, (at, size) = bytearray(path.read_bytes()), packets[len(packets) // 3]
@@ -200,8 +210,9 @@ class Formats(Folder):
         path.write_bytes(data)
         with self.assertRaises(av.error.InvalidDataError), av.open(str(path)) as c:  # else the test shows nothing
             samples(c)
-        audio = recordings.decode_audio(path)
-        self.assertGreater(len(audio), 0.95 * len(whole), "the sound after it is there too")
+        for reader, seconds in READERS.items():
+            with self.subTest(reader):
+                self.assertGreater(seconds(path), 2.85, "the sound after it is there too")
 
     def test_a_file_joined_from_two(self):
         """The rate and the channels change on the way: all of it is read."""
@@ -210,8 +221,63 @@ class Formats(Folder):
             second = write(self.tmp / f"second.{ending}", container, codec, rate=22050, seconds=3)
             path = self.tmp / f"both.{ending}"
             path.write_bytes(first.read_bytes() + second.read_bytes())
-            with self.subTest(ending):
-                self.assertAlmostEqual(len(recordings.decode_audio(path)) / 16000, 5.0, delta=0.4)
+            for reader, seconds in READERS.items():
+                with self.subTest(ending, reader=reader):
+                    self.assertAlmostEqual(seconds(path), 5.0, delta=0.4)
+
+    def test_the_limits_hold_after_a_change_too(self):
+        """The limits for the recording of a paired computer (app/remote.py), when only the second part is over them."""
+        path, out = self.tmp / "both.mp3", self.tmp / "out.flac"
+        path.write_bytes(write(self.tmp / "first.mp3", "mp3", "libmp3lame", rate=22050, seconds=2).read_bytes()
+                         + write(self.tmp / "second.mp3", "mp3", "libmp3lame", rate=44100, layout="stereo").read_bytes())
+        for limits in {"rate": 32000, "channels": 2}, {"rate": 44100, "channels": 1}:
+            with self.subTest(limits), self.assertRaisesRegex(engines.EngineError, "too high a rate or too many channels"):
+                jobs.convert(path, out, lambda t: None, lambda: False, limits)
+            self.assertEqual(list(self.tmp.glob("*.flac")), [], "nothing is left of it")
+        jobs.convert(path, out, lambda t: None, lambda: False, {"rate": 44100, "channels": 2})
+        self.assertAlmostEqual(sf.info(str(out)).duration, 3.0, delta=0.4)
+
+    def test_nothing_that_can_be_decoded(self):
+        """FFmpeg's reason, not an empty sound file."""
+        path = write(self.tmp / "tone.m4a", "ipod", "aac")
+        data = bytearray(path.read_bytes())
+        with av.open(str(path)) as c:
+            for p in c.demux(audio=0):
+                if p.size:
+                    data[p.pos:p.pos + p.size] = b"\x55" * p.size
+        path.write_bytes(data)
+        for reader, seconds in READERS.items():
+            with self.subTest(reader), self.assertRaises(av.error.FFmpegError):
+                seconds(path)
+
+    def test_a_place_that_nothing_can_be_read_after(self):
+        """FFmpeg can't go on after missing bytes in a WavPack file: an error, not the first part without a word."""
+        path = write(self.tmp / "tone.wv", "wv", "wavpack", rate=48000, seconds=4)
+        data = path.read_bytes()
+        path.write_bytes(data[:len(data) // 2] + data[len(data) // 2 + 500:])
+        for reader, seconds in READERS.items():
+            with self.subTest(reader), self.assertRaises(av.error.InvalidDataError):
+                seconds(path)
+        self.assertEqual(list(self.tmp.glob("*.flac")), [], "nothing is left of it")
+
+    def test_a_recording_without_a_single_sample(self):
+        path = self.tmp / "empty.wav"
+        sf.write(str(path), np.zeros(0, np.float32), 16000)
+        with self.assertRaisesRegex(engines.EngineError, "the recording is empty"):
+            converted(path)
+        self.assertEqual(list(self.tmp.glob("*.flac")), [], "no sound file that nothing opens")
+
+    def test_a_title_in_an_older_encoding(self):
+        """An ID3v1 tag as Arabic programs on Windows wrote it: not UTF-8, and no reason to refuse the recording."""
+        path = write(self.tmp / "talk.mp3", "mp3", "libmp3lame", rate=44100, seconds=2, options={"id3v2_version": "0"})
+        path.write_bytes(path.read_bytes() + (b"TAG" + "محاضرة".encode("cp1256")).ljust(127, b"\0") + b"\xff")
+        with self.assertRaises(UnicodeDecodeError):  # else the test shows nothing
+            av.open(str(path)).close()
+        for reader, seconds in READERS.items():
+            with self.subTest(reader):
+                self.assertAlmostEqual(seconds(path), 2.0, delta=0.2)
+        self.assertAlmostEqual(jobs.probe_seconds(path), 2.0, delta=0.2)
+        self.assertEqual(sysinfo.recording(path)["codec"], "mp3", "the details on the job's page")
 
     def test_sound_without_a_decoder(self):
         path = write(self.tmp / "tone.wav", "wav", "pcm_s16le")
@@ -219,8 +285,9 @@ class Formats(Folder):
         at = data.index(b"fmt ") + 8
         data[at:at + 2] = b"\x99\x99"  # a codec that nobody knows
         path.write_bytes(data)
-        with self.assertRaises(av.error.DecoderNotFoundError):
-            recordings.decode_audio(path)
+        for reader, seconds in READERS.items():
+            with self.subTest(reader), self.assertRaises(av.error.DecoderNotFoundError):
+                seconds(path)
 
     def test_a_video_without_sound(self):
         from media import make_clip

@@ -207,32 +207,35 @@ def convert(source, dest, on_progress, cancelled, limits=None):
             stream = next((s for s in container.streams if s.type == "audio"), None)
             if stream is None:
                 raise engines.EngineError("the file has no audio track")
-            if (stream.sample_rate or 0) > limits.get("rate", float("inf")) \
-                    or (stream.channels or 0) > limits.get("channels", float("inf")):
-                raise engines.EngineError("the recording has too high a rate or too many channels")
-            resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
+
+            def write(frames):
+                for f in frames:
+                    out.write(f.to_ndarray().reshape(-1))
+            form = resampler = None
             last, decoded = 0.0, 0.0  # seconds decoded, counted from the samples (a frame's time can be missing)
             with sf.SoundFile(str(tmp), "w", samplerate=16000, channels=1, subtype="PCM_16", format="FLAC") as out:
-                for packet in container.demux(stream):  # the last packet flushes the decoder
+                for frames in recordings.packets(container, stream):  # (none for a damaged packet)
                     if cancelled():
                         raise engines.Cancelled()
-                    try:
-                        frames = packet.decode()
-                    except av.error.InvalidDataError:  # a damaged packet: skip it
-                        continue
                     for frame in frames:
+                        if form != recordings.form(frame):  # the first one, or a change, as in a file joined from two
+                            if frame.sample_rate > limits.get("rate", float("inf")) \
+                                    or frame.layout.nb_channels > limits.get("channels", float("inf")):
+                                raise engines.EngineError("the recording has too high a rate or too many channels")
+                            if resampler:
+                                write(resampler.resample(None))
+                            form, resampler = recordings.form(frame), av.AudioResampler(format="s16", layout="mono", rate=16000)
                         decoded += frame.samples / (frame.sample_rate or 16000)
                         if decoded > limits.get("seconds", float("inf")):
                             raise engines.EngineError(f"the recording is longer than {limits['seconds'] / 3600:g} hours")
-                        for f in resampler.resample(frame):
-                            out.write(f.to_ndarray().reshape(-1))
+                        write(resampler.resample(frame))
                         if frame.time is not None and time.time() - last > 0.5:
                             last = time.time()
                             on_progress(frame.time)
-                for f in resampler.resample(None):
-                    out.write(f.to_ndarray().reshape(-1))
-            if limits and not decoded:  # (the forced demuxer reads nothing from a file of another format)
-                raise engines.EngineError("the recording has no FLAC audio")
+                if resampler:
+                    write(resampler.resample(None))
+            if not decoded:  # (with limits: the forced demuxer reads nothing from a file of another format)
+                raise engines.EngineError("the recording has no FLAC audio" if limits else "the recording is empty")
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
