@@ -85,6 +85,8 @@ rules:
               - pattern: zipfile.ZipFile($X, ...)
               - pattern: tarfile.open($X, ...)
               - pattern: av.open($X, ...)
+              - pattern: recordings.open_recording($X, ...)
+              - pattern: recordings.decode_audio($X, ...)
               - patterns:
                   - pattern: os.$F($_, $X, ...)
                   - metavariable-regex: {metavariable: $F, regex: "^(rename|replace|link|symlink)$"}

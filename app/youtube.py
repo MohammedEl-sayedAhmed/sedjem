@@ -30,6 +30,8 @@ from itertools import islice
 from pathlib import Path
 from typing import Callable, NamedTuple
 
+import recordings
+
 from .config import replace_file
 from .engines import Cancelled
 from .transcript import MAX_LINE
@@ -509,7 +511,7 @@ def remux(parts, dest, cancelled=lambda: False):
     tmp = dest.with_name(dest.stem + ".tmp.mp4")
     inputs = []
     try:
-        inputs = [av.open(str(p)) for p in parts]
+        inputs = [recordings.open_recording(p) for p in parts]
         vin = next(((c, s) for c in inputs for s in c.streams if s.type == "video"), None)
         ain = next(((c, s) for c in inputs for s in c.streams if s.type == "audio"), None)
         if vin is None:

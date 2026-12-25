@@ -86,6 +86,7 @@ The Linux tray's tests (`tests/test_tray_linux.py`) skip without `dbus-daemon` o
   `engines.py` the local worker and the hosted services, `config.py` and `config.toml` the settings and the models,
   `remote.py` the jobs for other computers, `mcp.py` the MCP server, `mcp_http.py` the same over HTTP, and
   `static/` the UI.
+- `recordings.py`: opens every recording, for the app and for `transcribe.py`.
 - `transcribe.py`, `speakers.py`, `nemotron.py` and `align.py`: the speech and speaker code. The worker runs
   `transcribe.py`. Only `transcribe.py` runs from the command line, and it reaches the other three through
   `--speakers`, `--voiceprint-model` and `--align`.
@@ -126,6 +127,8 @@ The Linux tray's tests (`tests/test_tray_linux.py`) skip without `dbus-daemon` o
   `models/`. Never read, list, quote or commit them.
 - A local job needs its model downloaded first, in Settings → Models: faster-whisper runs with
   `local_files_only=True`.
+- Open a recording only with `recordings.open_recording` or `recordings.decode_audio`, never with `av.open` or
+  faster-whisper's `decode_audio`: they take only the formats of recordings, and say so when a file is something else.
 - Keep heavy libraries out of the app process: the models and the GPU probe run in the worker subprocess. Only the
   worker (`app/worker.py`) imports `transcribe.py`, which loads the engines; the app reads the style hint from
   `style_hint.py`. A module that is imported dynamically needs `--hidden-import` or `--collect-*` in

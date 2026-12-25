@@ -26,7 +26,6 @@ import time
 from pathlib import Path
 
 import numpy as np
-from faster_whisper import decode_audio
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -34,6 +33,7 @@ sys.path.insert(0, str(ROOT / "bench"))
 import nemotron  # noqa: E402
 import speakers  # noqa: E402
 from eval_meetings import evaluate, reference_turns  # noqa: E402
+from recordings import decode_audio  # noqa: E402
 from score import normalize  # noqa: E402
 
 MODEL = ROOT / "models" / "diarization" / "Nemotron-3-Diarization"

@@ -48,9 +48,10 @@ from pathlib import Path
 import numpy as np
 import requests
 import soundfile as sf
-from faster_whisper import WhisperModel, decode_audio
+from faster_whisper import WhisperModel
 from faster_whisper.vad import VadOptions, get_speech_timestamps
 
+import recordings
 import speakers
 import sysinfo  # the number of threads; the computer, the input file and the peak memory, for the .meta.json
 from style_hint import STYLE_PROMPT, gets_style_hint  # Whisper large-v3's Egyptian style hint (the app reads it too)
@@ -551,7 +552,10 @@ def main():
                 pass
 
     report("decoding")
-    audio = decode_audio(args.audio, sampling_rate=SR)
+    try:
+        audio = recordings.decode_audio(args.audio, sampling_rate=SR)
+    except recordings.NotARecording as e:
+        sys.exit(f"{args.audio}: {e}")
     if not len(audio):
         sys.exit(f"{args.audio}: no audio")
     report("loading", audio_s=round(len(audio) / SR, 2))

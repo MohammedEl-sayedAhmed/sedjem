@@ -42,7 +42,6 @@ import time
 from pathlib import Path
 
 import numpy as np
-from faster_whisper import decode_audio
 from threadpoolctl import threadpool_limits
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,6 +50,7 @@ sys.path.insert(0, str(ROOT / "bench"))
 import nemotron  # noqa: E402
 import speakers  # noqa: E402
 from fetch_models import fetch_file, lookup  # noqa: E402
+from recordings import decode_audio  # noqa: E402
 
 DATA = ROOT / "data" / "ami"
 REPO = "datasets/diarizers-community/ami"

@@ -32,10 +32,12 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from faster_whisper import decode_audio
 from faster_whisper.vad import VadOptions, get_speech_timestamps
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import recordings  # noqa: E402
+
 SAMPLES = Path(__file__).resolve().parent / "samples"
 MEETINGS = ROOT / "data" / "meetings"
 SR = 16000
@@ -57,8 +59,9 @@ MAX_CHUNK_S = 25
 
 
 def run_ffmpeg(src, dst, filters, codec="pcm_s16le", rate=SR):
-    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(src), "-ac", "1",
-                    "-af", filters, "-ar", str(rate), "-c:a", codec, "-f", "wav", str(dst)], check=True)
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-format_whitelist", ",".join(recordings.FORMATS),
+                    "-i", str(src), "-ac", "1", "-af", filters, "-ar", str(rate), "-c:a", codec, "-f", "wav", str(dst)],
+                   check=True)
 
 
 def convert(raw, dst, condition):
@@ -223,7 +226,7 @@ def prepare_meetings():
                 continue
             seen.add(path.stat().st_size)
             rec = f"rec{len(seen)}"
-            audio = decode_audio(str(path), sampling_rate=SR)
+            audio = recordings.decode_audio(str(path), sampling_rate=SR)
             if len(audio) <= excerpt + 30 * SR:
                 start = 0
             else:

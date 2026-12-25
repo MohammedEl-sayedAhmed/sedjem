@@ -11,6 +11,7 @@ import time
 from fractions import Fraction
 from pathlib import Path
 
+import recordings
 import sysinfo
 
 from . import engines
@@ -41,19 +42,17 @@ def picture(container):
 
 
 def has_picture(path):
-    import av
     try:
-        with av.open(str(path)) as c:
+        with recordings.open_recording(path) as c:
             return picture(c) is not None
-    except Exception:  # not a media file: the audio conversion reports it
+    except Exception:  # not a recording: the audio conversion reports it
         return False
 
 
 def size(path):
     """{"width", "height"} of a video file as it is shown (turned upright), or None."""
-    import av
     try:
-        with av.open(str(path)) as c:
+        with recordings.open_recording(path) as c:
             v = picture(c)
             if v is None:
                 return None
@@ -108,7 +107,7 @@ def plan(path):
     "copy_audio", "width", "height" (as stored), "turn" (the display rotation), "fps", "seconds",
     "bytes" (the recording's size)}."""
     import av
-    with av.open(str(path)) as c:
+    with recordings.open_recording(path) as c:
         v = picture(c)
         if v is None:
             return None
@@ -192,8 +191,8 @@ class Scaler:
 
 def _write(source, tmp, p, enc, on_progress, cancelled):
     import av
-    with av.open(str(source)) as inp, av.open(str(tmp), "w", format="mp4",
-                                               container_options={"movflags": "+faststart"}) as out:
+    with recordings.open_recording(source) as inp, av.open(str(tmp), "w", format="mp4",
+                                                           container_options={"movflags": "+faststart"}) as out:
         v_in = picture(inp)
         a_in = next(iter(inp.streams.audio), None)
         start = inp.start_time / av.time_base if inp.start_time else 0.0  # the file's timeline starts at 0

@@ -40,6 +40,8 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+import recordings
+
 from . import __version__, assistants
 from .config import FROZEN, ROOT, Config
 from .downloads import Downloads
@@ -193,7 +195,7 @@ def check_video(tmp):
             c.mux(s.encode(frame))
         c.mux(s.encode(None))
     shown = video.make(clip, out, lambda t: None, lambda: False)
-    with av.open(str(out)) as c:
+    with recordings.open_recording(out) as c:
         codec = c.streams.video[0].codec_context.name
     right = ("h264", "vp9") if sys.platform.startswith("linux") else ("h264",)
     return {"ok": shown == {"width": 64, "height": 48} and codec in right, "encoder": video.encoder(), "codec": codec}

@@ -63,7 +63,8 @@ and finish times, the input file's format under `source`, and this computer unde
 and model, operating system, processor, threads, memory). With Whisper it also writes
 `.words.json`, with every word's time and speaker. Partial results are
 written after every chunk, so a crash or a kill hours into a long recording keeps what was done.
-Any audio or video format that FFmpeg reads will do.
+The usual audio and video formats all work, and many rare ones ([`recordings.py`](../recordings.py) has the list). A
+playlist, or another file that holds no recording, is refused. It takes a file, not a web address.
 
 | Option | Meaning |
 |---|---|
@@ -243,6 +244,7 @@ uv pip install --python .venv-bench pyarrow
 | `transcribe.py` | the command line: engines, chunking, gap-fill, speaker attribution, checkpoints |
 | `speakers.py` | voice-based speaker separation |
 | `nemotron.py` | NVIDIA Nemotron-3-Diarization in NumPy, the speaker model that can replace the voiceprints |
+| `recordings.py` | opens a recording in any of the formats of its list, and decodes it (the app uses it too) |
 | `sysinfo.py` | this computer and the input file's format, for the `.meta.json` (the app uses it too) |
 | `style_hint.py` | Whisper large-v3's Egyptian style hint, and which models get it (the app uses it too; it loads no speech engine) |
 | `align.py` | forced alignment for engines without word times (experimental) |

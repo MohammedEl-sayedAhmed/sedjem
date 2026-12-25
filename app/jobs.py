@@ -40,6 +40,7 @@ from pathlib import Path
 
 import soundfile as sf
 
+import recordings
 import sysinfo
 
 from . import courses, drive, engines, report, video, youtube
@@ -181,18 +182,20 @@ def probe_seconds(path):
     """Duration of any audio or video file, in seconds; None if unknown."""
     import av
     try:
-        with av.open(str(path)) as c:  # nosem: request-path  # the user's file or a job's own, for its length
+        # nosem: request-path  # the user's file or a job's own, for its length
+        with recordings.open_recording(path) as c:
             if c.duration:
                 return c.duration / av.time_base
             s = next((s for s in c.streams if s.type == "audio"), None)
             return float(s.duration * s.time_base) if s is not None and s.duration and s.time_base else None
-    except Exception:  # not a media file, or unreadable: the conversion reports the details
+    except Exception:  # not a recording, or unreadable: the conversion reports the details
         return None
 
 
 def convert(source, dest, on_progress, cancelled, limits=None):
-    """Decode any audio or video file to 16 kHz mono FLAC with PyAV (the FFmpeg libraries that
-    faster-whisper already ships), so no separate ffmpeg install is needed on any platform.
+    """Decode an audio or video file, in any of the formats of recordings (recordings.py), to 16 kHz mono FLAC with
+    PyAV (the FFmpeg libraries that faster-whisper already ships), so no separate ffmpeg install is needed on any
+    platform.
     limits, for a recording another computer sent (app/remote.py): {"format", "rate", "channels", "seconds"}: read only as
     that format, refused above that rate or number of channels, and stopped once that much is decoded (a few hundred KB
     of FLAC silence can stand for thousands of hours)."""
@@ -200,7 +203,7 @@ def convert(source, dest, on_progress, cancelled, limits=None):
     limits = limits or {}
     tmp = dest.with_name(dest.stem + ".tmp.flac")
     try:
-        with av.open(str(source), format=limits.get("format")) as container:
+        with recordings.open_recording(source, format=limits.get("format")) as container:
             stream = next((s for s in container.streams if s.type == "audio"), None)
             if stream is None:
                 raise engines.EngineError("the file has no audio track")
@@ -386,7 +389,8 @@ class Runner:
                 fn(jid, name)
             except Exception as e:  # never let one job kill the worker
                 if name != "video":  # (the video is extra: make_video says why it has none)
-                    self.store.update(jid, status="failed", stage=None, error=f"{type(e).__name__}: {e}", finished=now())
+                    why = str(e) if isinstance(e, engines.EngineError) else f"{type(e).__name__}: {e}"
+                    self.store.update(jid, status="failed", stage=None, error=why, finished=now())
                     self.ended(jid, stage={"prepare": "read", "local": "model", "remote": "model"}.get(name, name))
 
     def ended(self, jid, lines=None, stage=None):
@@ -481,6 +485,8 @@ class Runner:
                 return
             except engines.EngineError:
                 raise
+            except recordings.NotARecording as e:  # a playlist, or another kind of file: it says so itself
+                raise engines.EngineError(str(e))
             except Exception as e:
                 raise engines.EngineError(f"could not read the recording: {e}")
         if movie.exists():  # made before, or downloaded with the recording
