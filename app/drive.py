@@ -31,6 +31,8 @@ import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
 
+from recordings import PLAYLISTS
+
 from . import youtube
 from .assistants import RECORDING_TYPES
 from .engines import Cancelled
@@ -53,7 +55,8 @@ NO_DOWNLOAD = "Google Drive doesn't offer this file for download; its owner may 
 NOT_MEDIA = "this file isn't audio or video"
 ELSEWHERE = "Google Drive sent the download to another site ({}), so nothing of it was kept"
 NO_ROOM = "not enough free disk space for this file"
-OTHER_FILES = {  # the extensions of files that are clearly not audio or video: documents, images, archives, programs
+# The extensions of files that are clearly not audio or video: documents, images, archives, programs, and playlists
+OTHER_FILES = PLAYLISTS | {
     "pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "key", "pages",
     "numbers", "epub", "mobi", "html", "htm", "xml", "json", "srt", "vtt", "ass", "jpg", "jpeg", "png", "gif", "bmp",
     "webp", "heic", "svg", "tif", "tiff", "psd", "ai", "eps", "zip", "rar", "7z", "gz", "tar", "exe", "msi", "dmg",
@@ -64,6 +67,8 @@ ICON_HOST = "drive-thirdparty.googleusercontent.com"  # a file's icon there name
 MIME = re.compile(r"[a-z0-9][a-z0-9.+-]{0,126}/[a-z0-9][a-z0-9.+-]{0,126}")
 RESOURCE_KEY = re.compile(r"[A-Za-z0-9_-]{1,128}")  # a folder link's resourcekey=, passed on to the listing
 GENERIC = ("", "application/octet-stream")  # no type, or none Drive knew: the file's extension decides
+PLAYLIST_TYPES = {"audio/mpegurl", "audio/x-mpegurl", "audio/scpls", "audio/x-scpls", "audio/x-ms-wax", "video/x-ms-asx",
+                  "video/x-ms-wvx"}  # they start as sound and video do, but the files are playlists
 FOLDER_TIMEOUT = 30         # seconds to wait for a folder's page
 MAX_PAGE = 8 * 1024 ** 2    # a folder's page is read up to this many bytes (about 6,000 entries)
 MAX_FILES = youtube.MAX_ENTRIES  # a folder's audio and video files are listed up to this many, as a playlist's videos
@@ -145,11 +150,12 @@ def extension(name):
 
 def clearly_not_media(name, info):
     """Whether a file is clearly not audio or video: its name ends in the extension of another kind of file (a
-    document, an image, an archive), and Drive gives no sign that it plays, neither a length nor a copy made to play
-    it. Anything else is taken, and a file that turns out not to be audio or video fails when its sound is read."""
+    document, an image, an archive, a playlist), and Drive gives no sign that it plays, neither a length nor a copy
+    made to play it. Anything else is taken, and a file that turns out not to be audio or video fails when its sound is
+    read."""
     plays = isinstance(info.get("duration"), (int, float)) and info["duration"] > 0 \
         or any(f.get("format_id") != "source" for f in info.get("formats") or [])
-    return extension(name) in OTHER_FILES and not plays
+    return str(name).lower().endswith(tuple(f".{e}" for e in OTHER_FILES)) and not plays
 
 
 def clean_error(e):
@@ -329,9 +335,10 @@ class FolderPage(HTMLParser):
 
 def is_media(name, mime):
     """Whether a file in a folder is audio or video: by the MIME type Drive gives it, or, when Drive gives none or
-    only a generic one, by its name's extension, one of the recordings the app takes (app/assistants.py)."""
+    only a generic one, by its name's extension, one of the recordings the app takes (app/assistants.py). A playlist
+    isn't, though its type starts as theirs do."""
     if mime.startswith(("audio/", "video/")):
-        return True
+        return mime not in PLAYLIST_TYPES
     return mime in GENERIC and f".{extension(name)}" in RECORDING_TYPES
 
 

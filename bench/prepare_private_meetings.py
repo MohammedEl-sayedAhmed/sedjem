@@ -30,6 +30,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_meetings import reference_turns, words_of  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import recordings  # noqa: E402
+
 OUT = ROOT / "data" / "private-meetings"
 
 
@@ -48,6 +51,7 @@ def main():
             if not wav.exists():
                 tmp = wav.with_name(wav.stem + ".tmp.wav")
                 subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-t", str(seconds),
+                                "-format_whitelist", ",".join(recordings.FORMATS),
                                 "-i", str(args.dataset / part["audio"]), "-ac", "1", "-ar", "16000",
                                 "-c:a", "pcm_s16le", "-f", "wav", str(tmp)], check=True)
                 os.replace(tmp, wav)

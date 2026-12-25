@@ -70,6 +70,10 @@ copy. Several files dropped or chosen together, or a folder of recordings, becom
 mono FLAC (about 50 MB per hour), which all the models and the player use. The uploaded original is then
 deleted unless `keep_original = true`.
 
+A file is opened only when it is in one of the formats that carry a recording ([`recordings.py`](../recordings.py) has
+the list). Its content counts, so an MP4 file named `.mp3` works too. A playlist (m3u8, mpd, pls and others) holds no
+recording: its transcription fails and says so. Add the recordings themselves instead.
+
 Each model is shown with its strengths (see below). Local ones run through
 `transcribe.py`. Hosted ones upload the recording only after you tick a confirmation box.
 Speaker labels can be off, estimated, or set to the number of people. For the local models they
@@ -294,9 +298,9 @@ The same *Link* field takes a Google Drive file shared with anyone who has the l
 and shows its name and length; *Start* adds a transcription named after the file without its extension. The links
 Drive gives to share a file all work: `drive.google.com/file/d/…/view`, the older `…/open?id=…` and `…/uc?id=…`. A
 Google Docs file is refused, and so is any link that isn't Drive's. A file is refused as not audio or video only when
-its name ends in the extension of another kind of file, such as a document, an image or an archive, and Drive gives
-no sign that it plays (no length, no copy made to play it). A name such as "Week 1.2" has no extension and is taken
-whole; a file that turns out not to be audio or video fails when its sound is read, as an upload would.
+its name ends in the extension of another kind of file, such as a document, an image, an archive or a playlist, and
+Drive gives no sign that it plays (no length, no copy made to play it). A name such as "Week 1.2" has no extension and
+is taken whole; a file that turns out not to be audio or video fails when its sound is read, as an upload would.
 
 The file is downloaded first, as it is on Drive: the file itself, never a copy that Drive made to play it. Before a
 large file, Drive shows a page saying it can't scan the file for viruses; the download answers that page and goes
@@ -1020,6 +1024,7 @@ processors are followed. A container's limit on processor time isn't.
 | `app/compare.py` | transcriptions of one recording: grouping them, their main transcript and labels, lining them up by time, and combining them into a new version |
 | `app/report.py` | the details of each transcription: what a job records, and how the page and the exports word it |
 | `app/remote.py` | running jobs on another computer: pairing, the serving side's HTTPS server, sending a job and collecting its transcript ([running jobs on another computer](15-remote-runs.md)) |
+| `recordings.py` | the formats that Sedjem takes, and the one place that opens a recording (PyAV), for the app and for `transcribe.py` |
 | `sysinfo.py` | this computer and a recording's format (PyAV), for the details and `transcribe.py`'s `.meta.json` |
 | `style_hint.py` | Whisper large-v3's Egyptian style hint, which the app adds before a job's terms. It loads no speech engine, so the engines stay in the model process |
 | `app/static/` | the interface (HTML, CSS and JavaScript, no build step) |

@@ -22,12 +22,12 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from faster_whisper import decode_audio
 from transformers import AutoProcessor, Nemotron3DiarizationForAudioFrameClassification
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import nemotron  # noqa: E402
+from recordings import decode_audio  # noqa: E402
 
 MODEL = ROOT / "models" / "diarization" / "Nemotron-3-Diarization"
 

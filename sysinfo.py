@@ -19,6 +19,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import recordings
+
 DMI = Path("/sys/class/dmi/id")  # Linux: the firmware's description of the computer
 OS_RELEASE = Path("/etc/os-release")
 KDE_ABOUT = Path("/etc/xdg/kcm-about-distrorc")  # the name KDE's About page shows: Kubuntu's os-release says Ubuntu
@@ -270,7 +272,7 @@ def _made(value):
 
 def _probe(path, info):
     import av
-    with av.open(str(path)) as c:
+    with recordings.open_recording(path) as c:
         audio = next(iter(c.streams.audio), None)
         video = next((s for s in c.streams.video if not _cover_art(s)), None)
         info.update(format=_safe(lambda: c.format.name), format_name=_safe(lambda: c.format.long_name))
@@ -311,7 +313,7 @@ def recording(path, name=None):
                     size=_safe(lambda: path.stat().st_size),
                     recorded=_safe(lambda: _made(datetime.fromtimestamp(path.stat().st_mtime))))
         _probe(path, info)
-    except Exception:  # noqa: BLE001 — not a media file, or unreadable: what was found so far stays
+    except Exception:  # noqa: BLE001 — not a recording, or unreadable: what was found so far stays
         pass
     return info
 

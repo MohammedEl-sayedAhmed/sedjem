@@ -109,9 +109,9 @@ class CustomChannelLayouts(unittest.TestCase):
         self.assertGreater(float(peak), 0.1, "the tone survived, not silence")
         self.assertIn("(FL+FC+FR+", " ".join(layout), "else the film doesn't have the custom layout")
 
-    def test_faster_whisper_reads_it(self):  # the command line gives it the recording as it is
+    def test_the_command_line_reads_it(self):  # it takes the recording as it is
         self.check_sound(self.run_apart(
-            "import sys\nfrom faster_whisper.audio import decode_audio\n"
+            "import sys\nfrom recordings import decode_audio\n"
             "audio = decode_audio(sys.argv[1], sampling_rate=16000)\n"
             "print(len(audio) / 16000, abs(audio).max())\n"))
 

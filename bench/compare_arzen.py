@@ -46,7 +46,6 @@ import time
 from pathlib import Path
 
 import numpy as np
-from faster_whisper import decode_audio
 from threadpoolctl import threadpool_limits
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,6 +54,7 @@ sys.path.insert(0, str(ROOT / "bench"))
 import nemotron  # noqa: E402
 import speakers  # noqa: E402
 from compare_ami import DIAR, FRAME_S, VOICEPRINTS, der, frames, labels_at, timeline_frames, wrong_on_speech  # noqa: E402
+from recordings import decode_audio  # noqa: E402
 
 DATA = ROOT / "data" / "arzen-corpus" / "ArzEn_SpeechCorpus_1.0"
 NEMOTRON = ROOT / "models" / "diarization" / "Nemotron-3-Diarization"

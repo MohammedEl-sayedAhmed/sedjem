@@ -18,13 +18,12 @@ import sys
 import time
 from pathlib import Path
 
-from faster_whisper import decode_audio
-
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "bench"))
 import speakers  # noqa: E402
 from eval_meetings import evaluate, reference_turns  # noqa: E402
+from recordings import decode_audio  # noqa: E402
 from score import normalize  # noqa: E402
 
 DIAR = ROOT / "models" / "diarization"
