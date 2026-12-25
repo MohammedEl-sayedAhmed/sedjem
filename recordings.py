@@ -34,9 +34,6 @@ ONLY = {"format_whitelist": ",".join(FORMATS), "protocol_whitelist": "file", "en
 # The endings of playlists and of other lists of files
 PLAYLISTS = frozenset({"m3u", "m3u8", "mpd", "pls", "xspf", "asx", "wax", "wvx", "wpl", "zpl", "ram", "smil", "cue",
                        "ffconcat", "sdp"})
-# How such files start (in lower case), or, for those in XML, what is near the start
-LIST_STARTS = ("#extm3u", "ffconcat version", "[playlist]", "[reference]", "v=0\n", "v=0\r")
-LIST_TAGS = ("<mpd", "<playlist", "<asx", "<smil", "<smoothstreamingmedia", "<compositionplaylist")
 
 IS_LIST = "this file is a playlist or another list of files, not a recording. Add the recordings themselves."
 NOT_ONE = "this file isn't a recording that Sedjem can read"
@@ -49,29 +46,16 @@ class NotARecording(ValueError):
 def open_recording(path, container_options=None, **more):
     """av.open for reading a recording: a file in one of FORMATS, whatever its name. more: av.open's other arguments
     (format=, options=, metadata_errors= ...). Raises NotARecording for a playlist and for a file in another format, and
-    PyAV's own errors for the rest (a missing or a damaged file)."""
+    PyAV's own errors for the rest (a missing or a damaged file). The name only chooses between the two messages."""
     import av
     try:
         return av.open(str(path), "r", container_options={**(container_options or {}), **ONLY}, **more)
     except (av.error.ArgumentError, av.error.InvalidDataError, av.error.EOFError) as e:
-        if is_a_list(path):
+        if Path(path).suffix[1:].lower() in PLAYLISTS:
             raise NotARecording(IS_LIST) from e
         if isinstance(e, av.error.ArgumentError):  # what FFmpeg answers for a format that isn't on the list
             raise NotARecording(NOT_ONE) from e
         raise
-
-
-def is_a_list(path):
-    """Whether a file that couldn't be opened is a playlist or another list of files, by its name or how it starts. It
-    only chooses the message: the list of formats is what refuses the file."""
-    if Path(path).suffix[1:].lower() in PLAYLISTS:
-        return True
-    try:
-        with open(path, "rb") as f:
-            start = f.read(4096).decode("utf-8", errors="replace").lstrip("\ufeff \t\r\n").lower()
-    except OSError:
-        return False
-    return start.startswith(LIST_STARTS) or (start.startswith("<") and any(tag in start for tag in LIST_TAGS))
 
 
 def decode_audio(path, sampling_rate=16000):

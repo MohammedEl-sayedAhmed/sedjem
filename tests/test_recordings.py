@@ -230,10 +230,14 @@ class Formats(Folder):
 
 class NotRecordings(Folder):
     def test_a_playlist(self):
-        for name in "lectures.m3u8", "lectures.m3u", "lectures.mp3", "lectures":
-            with self.subTest(name), self.assertRaises(recordings.NotARecording) as e:
+        for name in "lectures.m3u8", "lectures.m3u", *(f"lectures.{ending.upper()}" for ending in recordings.PLAYLISTS):
+            for text in PLAYLIST, "":
+                with self.subTest(name, text=text), self.assertRaises(recordings.NotARecording) as e:
+                    recordings.open_recording(self.text_file(name, text))
+                self.assertEqual(str(e.exception), recordings.IS_LIST)
+        for name in "lectures.mp3", "lectures", "lectures.txt":  # the name doesn't say it: refused all the same
+            with self.subTest(name), self.assertRaises((recordings.NotARecording, av.error.InvalidDataError)):
                 recordings.open_recording(self.text_file(name, PLAYLIST))
-            self.assertEqual(str(e.exception), recordings.IS_LIST)
 
     def test_other_files_that_hold_no_recording(self):
         for name, text in ("notes.srt", SUBTITLES), ("notes.vtt", "WEBVTT\n\n00:01.000 --> 00:02.000\nhello\n\n" * 3):
@@ -244,27 +248,18 @@ class NotRecordings(Folder):
         with self.assertRaises(av.error.InvalidDataError):
             recordings.open_recording(self.tmp / "damaged.mp3")
 
-    def test_which_files_are_called_a_list(self):
-        for name, text, is_list in (("a.m3u", "talk.mp3\n", True), ("a.pls", "", True), ("a.txt", "\ufeff\n#EXTM3U\n", True),
-                                    ("a.mp3", "[playlist]\nFile1=talk.mp3\n", True), ("a.bin", '<asx version="3.0">', True),
-                                    ("a.xml", '<?xml version="1.0"?><playlist version="1">', True), ("a.html", "<p>a playlist</p>", False),
-                                    ("a.mp3", "ID3", False), ("a", "", False)):
-            with self.subTest(name=name, text=text):
-                self.assertEqual(recordings.is_a_list(self.text_file(name, text)), is_list)
-        self.assertFalse(recordings.is_a_list(self.tmp / "gone.mp3"))
-
 
 class InTheApp(Folder):
     """The readers of the app: what a file that holds no recording gives in each."""
 
     def test_each_reader_refuses_a_playlist(self):
         from app import youtube
-        path = self.text_file("lectures.mp3", PLAYLIST)
+        path = self.text_file("lectures.m3u8", PLAYLIST)
         self.assertIsNone(jobs.probe_seconds(path))
         self.assertFalse(video.has_picture(path))
         self.assertIsNone(video.size(path))
         found = sysinfo.recording(path)
-        self.assertEqual((found["name"], found["codec"], found["duration"]), ("lectures.mp3", None, None))
+        self.assertEqual((found["name"], found["codec"], found["duration"]), ("lectures.m3u8", None, None))
         out = self.tmp / "out.flac"
         for read in (lambda: jobs.convert(path, out, lambda t: None, lambda: False), lambda: video.plan(path),
                      lambda: video.make(path, out, lambda t: None, lambda: False), lambda: youtube.remux([path], out),
@@ -278,7 +273,6 @@ class InTheApp(Folder):
         runner = Runner(store, Config(home=self.tmp))
         self.addCleanup(runner.shutdown)
         for path, why in ((self.text_file("lectures.m3u8", PLAYLIST), recordings.IS_LIST),
-                          (self.text_file("lectures.mp3", PLAYLIST), recordings.IS_LIST),
                           (self.text_file("notes.srt", SUBTITLES), recordings.NOT_ONE)):
             for uploaded in (False, True):  # read where it is, or a copy in the job's folder
                 with self.subTest(path.name, uploaded=uploaded):
