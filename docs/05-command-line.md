@@ -76,7 +76,7 @@ Any audio or video format that FFmpeg reads will do.
 | `--prompt TEXT` | a style or vocabulary hint for Whisper, in faster-whisper or GGUF (`''` turns off the large-v3 default). Adding a team's jargon is plausible but untested: the one hint measured helped stock large-v3 a lot and the fine-tune not at all |
 | `--voiceprint-model FILE` | another speaker-embedding ONNX model for `--speakers` |
 | `--language ar` | the default. `en` also works, and `auto` lets Whisper and the llama-server models detect the language. Cohere can't detect it, so `auto` means Arabic there |
-| `--threads N` | CPU threads (default 10) |
+| `--threads N` | CPU threads, never more than the computer has. The default is one fewer than it has, and 10 at most ([why](09-app.md#processor-threads)) |
 | `--device auto` | the default: use a graphics card when one works, else the CPU (see [GPU](#gpu)). `cpu` never touches the GPU; `gpu` stops with an error instead of falling back |
 | `--cuda-libs DIR` | a folder with NVIDIA's cuBLAS, for Whisper on an NVIDIA GPU (default: `models/nvidia-cuda`, where the app puts it, or the `nvidia-cublas-cu12` pip package) |
 | `--gpu-info` | print the GPUs the engines can use, as JSON, and exit |

@@ -106,6 +106,7 @@ class AssistantsApi(unittest.TestCase):
                                         "snippets": assistants.http_snippets(url)})
 
     def test_hiding_and_showing_again(self):
+        before = self.cfg.settings()
         body = self.hide(f"job:{MEETING}")
         self.assertEqual(body["hidden"], [{"key": f"job:{MEETING}", "kind": "transcription", "title": "Sprint planning",
                                            "detail": "Recording, 19 Oct 2026"}])
@@ -122,7 +123,8 @@ class AssistantsApi(unittest.TestCase):
         self.hide(f"job:{MEETING}", False)  # showing again twice is harmless
         self.assertNotIn(f"job:{MEETING}", [h["key"] for h in body["hidden"]])
         self.assertEqual(len(self.call("GET", "/api/assistants")[1]["hidden"]), 3)
-        self.assertEqual(self.cfg.settings()["threads"], 10, "the other settings are kept")
+        after = self.cfg.settings()
+        self.assertEqual({**after, "mcp_hidden": None}, {**before, "mcp_hidden": None}, "the other settings are kept")
 
     def test_a_deleted_transcription_keeps_its_key(self):
         self.hide(f"job:{GONE}")

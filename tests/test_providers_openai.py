@@ -31,6 +31,7 @@ import soundfile as sf
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+import sysinfo  # noqa: E402
 from app import engines, worker  # noqa: E402
 from app import hosted_openai as H  # noqa: E402
 from app.config import Config  # noqa: E402
@@ -569,7 +570,8 @@ class VoiceStep(unittest.TestCase):
     def test_worker_mode_prints_the_timeline(self):
         fake = types.SimpleNamespace(centers=np.array([0.75, 1.5, 2.25]), labels=np.array([1, 2, 2]))
         out = io.StringIO()
-        with mock.patch("speakers.diarize", return_value=fake) as diarize, contextlib.redirect_stdout(out):
+        with mock.patch("speakers.diarize", return_value=fake) as diarize, contextlib.redirect_stdout(out), \
+                mock.patch.object(sysinfo, "cpu_threads", return_value=8):
             code = worker.speaker_timeline([str(self.tmp / "audio.flac"), "--speakers", "0",
                                             "--voiceprint-model", "x.onnx", "--threads", "2"])
         self.assertEqual(code, 0)
@@ -589,6 +591,7 @@ class VoiceStep(unittest.TestCase):
         cancelled = (lambda: time.time() - t0 > cancel_after) if cancel_after else (lambda: False)
         progress = []
         with mock.patch.object(engines, "worker_command", lambda cfg: [sys.executable, str(self.fake)]), \
+                mock.patch.object(sysinfo, "cpu_threads", return_value=8), \
                 mock.patch.dict(os.environ, {"FAKE_VOICES": behaviour}):
             return H.voice_timeline(self.cfg, self.tmp, {"speakers": 3}, progress.append, cancelled), progress
 

@@ -37,6 +37,8 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import sysinfo
+
 from . import assistants, compare, courses, drive, engines, exports, hub, local, remote, report, session, updates, usage
 from . import mcp_http
 from . import startup
@@ -377,7 +379,7 @@ class App:
             "update": self.updates.summary(settings),
             # the switch for the anonymous usage counts, and whether the first-start dialog is to tell of them
             "usage": self.usage.summary(settings),
-            "cpu_threads": os.cpu_count(),
+            "cpu_threads": sysinfo.cpu_threads(),
             "speakers_ready": self.cfg.speakers_ready(),
             "power": power_profile(),
             "performance_while_running": bool(self.cfg.setting("performance_while_running")),

@@ -52,7 +52,7 @@ from faster_whisper import WhisperModel, decode_audio
 from faster_whisper.vad import VadOptions, get_speech_timestamps
 
 import speakers
-import sysinfo  # the computer, the input file and the peak memory, for the .meta.json
+import sysinfo  # the number of threads; the computer, the input file and the peak memory, for the .meta.json
 from style_hint import STYLE_PROMPT, gets_style_hint  # Whisper large-v3's Egyptian style hint (the app reads it too)
 
 SR = 16000
@@ -522,7 +522,9 @@ def main():
                          "or the Nemotron-3-Diarization folder")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "results" / "poc"),
                     help="output folder (default: results/poc)")
-    ap.add_argument("--threads", type=int, default=10)
+    ap.add_argument("--threads", type=int, metavar="N",
+                    help=f"CPU threads, at most as many as the computer has (default: {sysinfo.MODEL_THREADS}, or "
+                         "one fewer than the computer has when that is less)")
     ap.add_argument("--progress-file", help="keep this JSON file updated with the current stage (used by the app)")
     ap.add_argument("--align", metavar="MODEL_DIR",
                     help="cohere/llama: forced-align the text to get word times (align.py), so with --speakers "
@@ -535,6 +537,9 @@ def main():
         ap.error("the audio file is required")
     if args.speakers is not None and args.speakers < 0:
         ap.error("--speakers must be 0 (estimate) or the number of speakers")
+    if args.threads is not None and args.threads < 1:
+        ap.error("--threads must be 1 or more")
+    args.threads = sysinfo.threads_to_use(args.threads)
 
     def report(stage, **extra):
         if args.progress_file:  # written whole and renamed, so a reader never sees half a file
