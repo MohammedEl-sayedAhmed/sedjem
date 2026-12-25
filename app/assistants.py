@@ -138,12 +138,14 @@ def recording_path(path, settings):
     if not allowed:
         raise Refused("The user hasn't chosen any folders that assistants may transcribe files from: they are chosen "
                       "in Settings → Assistants.")
+    outside = Refused(f"{path} is not inside a folder that the user lets assistants transcribe files from: "
+                      f"{', '.join(allowed)}.")
+    if _elsewhere(path, allowed):  # before realpath, which on Windows contacts the computer a path names
+        raise outside
     real = os.path.realpath(path)
     # Inside an allowed folder by its path's parts (commonpath), not as text, so /music-other isn't inside /music.
     # The same test is made again as text on the folder with a separator after it, which is the check CodeQL
     # recognises before a path is used.
-    outside = Refused(f"{path} is not inside a folder that the user lets assistants transcribe files from: "
-                      f"{', '.join(allowed)}.")
     inside = [f for f in allowed if _common(real, f) == f]
     if not inside:
         raise outside
@@ -156,6 +158,17 @@ def recording_path(path, settings):
     if os.path.splitext(real)[1].lower() not in RECORDING_TYPES:
         raise Refused(f"{path} is not a recording that Sedjem takes ({', '.join(RECORDING_TYPES)}).")
     return real
+
+
+def _elsewhere(path, allowed):
+    """Whether a path names a network share or a device that none of the allowed folders (real paths) is on. Only the
+    text is read, so nothing is contacted. Windows only: a path on Linux or macOS has no drive."""
+    def drive(p):
+        p = os.path.normcase(os.path.normpath(p))  # normpath as realpath does it: \x\..\??\UNC is \??\UNC
+        # \??\ is Windows' own spelling of \\?\, and splitdrive finds no drive in it
+        return p if p.startswith("\\??\\") else os.path.splitdrive(p)[0]
+    named = drive(path)
+    return named.startswith(("\\\\", "\\??\\")) and named not in map(drive, allowed)
 
 
 def _common(path, folder):

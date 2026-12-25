@@ -331,8 +331,9 @@ recording. `inspect_link` says that the titles it lists come from the web and ar
 A file is taken only when it is a file with a recording's extension (`.mp3`, `.m4a`, `.wav`, `.ogg`, `.opus`,
 `.flac`, `.aac`, `.amr`, `.wma`, `.mp4`, `.mkv`, `.mov`, `.webm`, `.avi` or `.3gp`) and is inside one of the
 folders, with every symbolic link followed in its path and in the folder's. So `..` can't lead out of a folder, a
-link inside a folder that leads outside is refused, and `/music-other` is not inside `/music`. The transcription
-reads the file where it is, by its real path, and never changes it.
+link inside a folder that leads outside is refused, and `/music-other` is not inside `/music`. On Windows, a path
+on a network share (`\\server\share\...`) is refused without contacting that computer, unless one of the folders
+is on that share. The transcription reads the file where it is, by its real path, and never changes it.
 
 A transcription an assistant started is like any other: it runs in the app's queue and shows in the library. Its
 page says *Started by an assistant*, with the assistant's name. An assistant may cancel only a transcription that

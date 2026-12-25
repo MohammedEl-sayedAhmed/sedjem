@@ -1,10 +1,12 @@
 """Tests for what assistants may see and do over MCP (app/assistants.py): the two switches and hiding one by one,
 the switches that let them act (off until turned on, and only a real true turns one on), the folders they may
-transcribe files from and the check of a file's path, the settings' checks, the access log (kept short, never failing
-a request), and the connection snippets.
+transcribe files from and the check of a file's path (on Windows, with nothing contacted for a path on another
+computer), the settings' checks, the access log (kept short, never failing a request), and the connection snippets.
 Run: .venv/bin/python -m unittest discover -s tests -v
 """
+import contextlib
 import json
+import ntpath
 import os
 import shutil
 import sys
@@ -23,6 +25,44 @@ MEETING = {"id": "20261019-100000-aaaa", "title": "Sprint planning"}
 LECTURE = {"id": "20261019-110000-bbbb", "title": "Intro", "youtube_id": "vidpython01",
            "course": {"id": "PLcourse", "title": "Python", "index": 1, "count": 3}}
 VIDEO = {"id": "20261019-120000-cccc", "title": "A talk", "youtube_id": "vidalone001"}
+
+# Paths on another computer, or named as a device, in every way Windows takes them. No test looks at one for real, and
+# no computer can have a name in .invalid.
+FAR = (r"\\far.invalid\share\a.mp3", "//far.invalid/share/a.mp3", r"/\far.invalid/share\a.mp3",
+       r"\\FAR.INVALID\Share\a.mp3", r"\\far.invalid@8080\DavWWWRoot\a.mp3", r"\\far.invalid",
+       r"\\?\UNC\far.invalid\share\a.mp3", r"\\?\unc\far.invalid\share\a.mp3", "//?/UNC/far.invalid/share/a.mp3",
+       r"\\.\UNC\far.invalid\share\a.mp3", r"\??\UNC\far.invalid\share\a.mp3", "/??/UNC/far.invalid/share/a.mp3",
+       r"\x\..\??\UNC\far.invalid\share\a.mp3", r"\\?\GLOBALROOT\Device\Mup\far.invalid\share\a.mp3",
+       r"\\?\C:\far.invalid\a.mp3", r"\\.\C:\far.invalid\a.mp3", r"\??\C:\far.invalid\a.mp3")
+
+
+class Windows:
+    """In the place of os in app/assistants.py: the paths of Windows, on any system. What only reads a path's text is
+    ntpath's own. What would look at the disk is made up: it knows the files given, with Z: as the share \\\\nas\\music,
+    and notes in looked every path it was asked about."""
+    sep = "\\"
+
+    def __init__(self, *files):
+        self.files, self.looked, self.path = files, [], self
+
+    def __getattr__(self, name):
+        return getattr(ntpath if hasattr(ntpath, name) else os, name)
+
+    def realpath(self, path):
+        self.looked.append(path)
+        path = ntpath.normpath(path)
+        return r"\\nas\music" + path[2:] if path[:2] == "Z:" else path
+
+    def isfile(self, path):
+        self.looked.append(path)
+        return path in self.files
+
+    def isdir(self, path):
+        self.looked.append(path)
+        return any(f.startswith(path.rstrip("\\") + "\\") for f in self.files)
+
+    def exists(self, path):
+        return self.isfile(path) or self.isdir(path)
 
 
 class Visibility(unittest.TestCase):
@@ -130,6 +170,63 @@ class Visibility(unittest.TestCase):
                 assistants.recording_path(bad, settings)
         with self.assertRaises(assistants.Refused):
             assistants.recording_path(str(allowed / "talk.mp3"), {"mcp_folders": "not a list"})
+
+    def test_a_path_on_another_computer_is_refused_before_anything_looks_at_it(self):
+        windows = Windows(r"C:\Lectures\a.mp3", r"\\nas\music\a.mp3")
+        near = (r"\\nas\other\far.mp3", r"\\nas2\music\far.mp3", r"\\nas\music\..\..\..\far\x\a.mp3")
+        with mock.patch.object(assistants, "os", windows):
+            for folder, paths in (("C:\\Lectures", (*FAR, *near)), ("Z:\\", (*FAR, *near[:2]))):
+                settings = {"mcp_folders": [folder]}
+                allowed = assistants.folders(settings)
+                self.assertEqual(len(allowed), 1, folder)
+                with self.assertRaises(assistants.Refused) as e:
+                    assistants.recording_path(r"C:\Other\a.mp3", settings)
+                same = str(e.exception)
+                for path in paths:
+                    with self.subTest(folder=folder, path=path):
+                        windows.looked.clear()
+                        with self.assertRaises(assistants.Refused) as e:
+                            assistants.recording_path(path, settings)
+                        self.assertEqual(windows.looked, [folder, allowed[0]], "only the allowed folder was looked at")
+                        self.assertEqual(str(e.exception), same.replace(r"C:\Other\a.mp3", path), "as any path outside")
+
+    def test_a_share_the_user_allowed_still_works(self):
+        share = r"\\nas\music\Talks\a.mp3"
+        with mock.patch.object(assistants, "os", Windows(share, r"C:\Lectures\a.mp3", r"\\?\C:\Long\a.mp3")):
+            for folder in (r"\\nas\music\Talks", "\\\\nas\\music\\", "//nas/music/Talks", "Z:\\", r"Z:\Talks"):
+                settings = {"mcp_folders": ["C:\\Lectures", folder]}
+                for path in (share, "//nas/music/Talks/a.mp3", r"Z:\Talks\a.mp3"):
+                    self.assertEqual(assistants.recording_path(path, settings), share, (folder, path))
+                self.assertEqual(assistants.recording_path("C:/Lectures/a.mp3", settings), r"C:\Lectures\a.mp3", folder)
+            self.assertEqual(assistants.recording_path(r"\\?\C:\Long\a.mp3", {"mcp_folders": [r"\\?\C:\Long"]}),
+                             r"\\?\C:\Long\a.mp3", "a folder that the user wrote as a device path")
+            self.assertFalse(assistants._elsewhere(r"\\NAS\Music\a.mp3", [r"\\nas\music\Talks"]), "in capitals")
+
+    def test_this_systems_own_functions_are_never_asked_about_another_computer(self):
+        """The same with a real folder and the real os.path (on Windows, Windows' own rules for a path's text)."""
+        folder, looked = self.home / "music", []
+        folder.mkdir()
+        (folder / "talk.mp3").write_bytes(b"(a recording)")
+        settings = {"mcp_folders": [str(folder)]}
+
+        def guarded(real):
+            def look(path, *args, **kwargs):
+                if "far.invalid" in os.fspath(path).lower():  # noted, and never passed on
+                    looked.append(path)
+                    return path
+                return real(path, *args, **kwargs)
+            return look
+        with contextlib.ExitStack() as patches:
+            for name in ("realpath", "exists", "isfile", "isdir"):
+                patches.enter_context(mock.patch.object(os.path, name, guarded(getattr(os.path, name))))
+            for path in FAR:
+                if os.name != "nt" and path.startswith("/"):
+                    continue  # a path on this computer, on any system but Windows
+                with self.assertRaises(assistants.Refused, msg=path):
+                    assistants.recording_path(path, settings)
+            found = assistants.recording_path(str(folder / "talk.mp3"), settings)
+        self.assertEqual(looked, [])
+        self.assertEqual(found, os.path.realpath(folder / "talk.mp3"))
 
     def test_the_folders_setting_is_checked(self):
         folder = str(self.home / "music")

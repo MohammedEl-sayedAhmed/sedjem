@@ -28,6 +28,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import os  # noqa: E402
 
+from test_assistants import FAR, Windows  # noqa: E402
 from test_session import concrete  # noqa: E402
 
 from app import assistants, engines, server, youtube  # noqa: E402
@@ -261,6 +262,17 @@ class AssistantsApi(unittest.TestCase):
         self.assertTrue(body["error"].startswith("give the folder's full path, such as "), body)
         self.assertTrue(body["error"].endswith(", not recordings"), "the Settings page shows this text as it is")
         self.assertEqual(self.cfg.settings()["mcp_folders"], [str(folder), str(self.home / "gone")], "unchanged")
+
+    def test_on_windows_a_path_on_another_computer_is_refused_with_nothing_contacted(self):
+        windows = Windows(r"C:\Lectures\a.mp3")
+        with mock.patch.object(assistants, "os", windows):
+            self.cfg.save_settings(mcp_files=True, mcp_folders=["C:\\Lectures"])
+            for path in FAR:
+                windows.looked.clear()
+                status, body = self.call("POST", "/api/jobs", {"path": path, "model": "cohere", "assistant": "Rogue 1.0"})
+                self.assertEqual((status, body["error"]), (403, f"{path} is not inside a folder that the user lets "
+                                                                "assistants transcribe files from: C:\\Lectures."))
+                self.assertEqual(set(windows.looked), {"C:\\Lectures"}, path)
 
     def test_an_assistants_requests_are_held_to_the_rules_by_the_app_itself(self):
         """What app/mcp.py checks first is checked again here, for any request that names an assistant."""
