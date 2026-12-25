@@ -29,6 +29,7 @@ From source:   .venv/bin/python -m app.desktop        (Windows: .venv\\Scripts\\
 Desktop build: Sedjem / Sedjem.exe (see desktop/build.py)
 """
 import argparse
+import ctypes
 import json
 import os
 import queue
@@ -305,7 +306,6 @@ def show_address(url, login):
             "It opens Sedjem and lets that browser in. To stop Sedjem, use Settings → Quit.")
     print(text, flush=True)
     if os.name == "nt" and getattr(sys, "frozen", False):
-        import ctypes
         ctypes.windll.user32.MessageBoxW(None, text, "Sedjem", 0x40)  # type: ignore[attr-defined]  # MB_ICONINFORMATION
 
 
@@ -313,7 +313,6 @@ def show_error(text):
     """Why the app can't start: on the console or in sedjem.log, and in a message box in the Windows build."""
     print(text, file=sys.stderr, flush=True)
     if os.name == "nt" and getattr(sys, "frozen", False):
-        import ctypes
         ctypes.windll.user32.MessageBoxW(None, text, "Sedjem", 0x10)  # type: ignore[attr-defined]  # MB_ICONERROR
 
 
@@ -469,15 +468,22 @@ class Ask:
 
 
 def above_others(view):
-    """Windows: put the native window above those of the other programs, after a click of the user's. Windows brings a
-    window to the front only for the program that got the click. A click on a notification goes to Windows itself, so
-    Sedjem's window would open behind the one the user works in. Any program may make its window topmost, and one that
-    stops being topmost stays above the ordinary windows."""
+    """Windows: put the native window above those of the other programs. Windows brings a window to the front only for
+    the program that got the click, and a click on a notification goes to Windows itself, so Sedjem's window would
+    open behind the one in use. Any program may make its window topmost, and one that stops being topmost stays above
+    the ordinary windows.
+
+    Never through pywebview's on_top. It sets a property of the form, which waits for the window's thread, and
+    pythonnet keeps Python's lock meanwhile: when that thread is about to run Python, both wait forever. A call
+    through ctypes gives the lock up."""
     if not WINDOWS:
         return
     try:
-        view.on_top = True
-        view.on_top = False
+        user32 = ctypes.WinDLL("user32")  # type: ignore[attr-defined]
+        user32.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p, *[ctypes.c_int] * 4, ctypes.c_uint]
+        handle = view.native.Handle.ToInt64()
+        for place in (-1, -2):  # HWND_TOPMOST, HWND_NOTOPMOST
+            user32.SetWindowPos(handle, place, 0, 0, 0, 0, 0x13)  # keep the place, the size and the active window
     except Exception as e:  # noqa: BLE001 — the window shows all the same
         print(f"window: coming up failed ({type(e).__name__}: {e})", file=sys.stderr, flush=True)
 
@@ -674,7 +680,6 @@ def show_running(port, secret):
     which it can't see, it runs with --server, or it didn't answer."""
     if WINDOWS:
         try:  # Windows lets only the program the user just started hand over the right to come to the front
-            import ctypes
             ctypes.windll.user32.AllowSetForegroundWindow(-1)  # type: ignore[attr-defined]  # ASFW_ANY
         except (AttributeError, OSError):
             pass
