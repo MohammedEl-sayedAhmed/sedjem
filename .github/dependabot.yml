@@ -6,7 +6,7 @@
 # and push the locks, or the quick checks fail. A new version of a package in desktop/licences/bundled.toml fails
 # tests/test_notices.py until its libraries and licences have been looked at (docs/10-desktop.md, Third-party notices).
 # A new release waits 7 days before it is proposed, so that a bad one can be found and taken back first. Security
-# updates don't wait. The pipeline's own tools in .github/locks/tools.in are updated by hand.
+# updates don't wait. The pipeline's own tools in .github/locks/tools.in and clicks.in are updated by hand.
 # It doesn't see PyAV's wheels in .github/locks/av.in, which are our own (docs/10-desktop.md, FFmpeg in PyAV).
 version: 2
 updates:

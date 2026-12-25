@@ -16,6 +16,7 @@ the packages those need in turn, for Linux and Windows on Python 3.12 (the workf
                                 without checking a hash
   .github/locks/tools.txt       the pipeline's tools: ruff and mypy at requirements-dev.txt's versions, uv,
                                 pip-audit, bandit and zizmor at .github/locks/tools.in's
+  .github/locks/clicks.txt      .github/locks/clicks.in: comtypes, for the clicks on the tray after the Desktop build
 
   make   (the default) make the locks again, after a requirement file changed, and commit them. A package keeps
          the version it has in the lock while the requirements allow it; --upgrade-package NAME (again for more)
@@ -56,6 +57,7 @@ LOCKS = [
     ("source.txt", ["requirements.txt", "requirements-desktop.txt"], [f"{FOLDER}/ci.txt"]),
     ("setuptools.txt", None, [f"{FOLDER}/ci.txt"]),
     ("tools.txt", [f"{FOLDER}/tools.in"], ["requirements-dev.txt"]),
+    ("clicks.txt", [f"{FOLDER}/clicks.in"], []),
 ]
 # The systems the workflows run on, as uv names them for --python-platform, with their sys_platform: ubuntu-24.04
 # (glibc 2.39) and windows-latest
@@ -124,7 +126,8 @@ def check(root=ROOT):
     was made, or a file in the folder that isn't one of them. Empty when all is well."""
     problems = []
     folder = root / FOLDER
-    expected = {name for name, _, _ in LOCKS} | {"av.in", "tools.in"}
+    made_from = {Path(i).name for _, inputs, _ in LOCKS for i in inputs or [] if i.startswith(FOLDER)}  # the .in files
+    expected = {name for name, _, _ in LOCKS} | made_from
     for name, inputs, constraints in LOCKS:
         path = folder / name
         if not path.is_file():
@@ -143,7 +146,7 @@ def check(root=ROOT):
             problems.append(f"{FOLDER}/{name} wasn't made from {sources(inputs, constraints)} as they are now, "
                             f"or was changed after it was made")
     if folder.is_dir():
-        problems += [f"{FOLDER}/{p.name} isn't a lock, av.in or tools.in" for p in sorted(folder.iterdir())
+        problems += [f"{FOLDER}/{p.name} isn't a lock or what one is made from" for p in sorted(folder.iterdir())
                      if p.name not in expected]
     return problems
 

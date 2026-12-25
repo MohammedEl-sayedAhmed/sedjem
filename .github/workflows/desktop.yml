@@ -24,13 +24,17 @@ on:
       - "requirements*.txt"
       - ".github/locks/**"
       - "app/__main__.py"
+      - "app/background.py"
       - "app/desktop.py"
+      - "app/startup.py"
+      - "app/tray_windows.py"
       - "app.sh"
       - "app.cmd"
       - ".github/workflows/**"
       - ".github/scripts/preview_plan.py"
       - ".github/scripts/release.py"
       - ".github/scripts/run_tests.py"
+      - "tests/test_windows_clicks.py"
   workflow_call:
     inputs:
       version:
@@ -558,11 +562,66 @@ jobs:
           path: dist/Sedjem-*-linux-x64.tar.gz
           retention-days: 7
 
+  clicks:
+    # The installed build, used as a person uses it: a real mouse clicks on the icon beside the clock, on its menu and
+    # on the notifications (tests/test_windows_clicks.py, AgDR-0036). windows-11-arm is Windows 11 on an ARM processor,
+    # which emulates the x64 build; windows-latest is Windows Server on x64, with Windows 11's taskbar.
+    needs: [version, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Sedjem-windows-setup
+          path: setup
+
+      - name: Install comtypes
+        run: python -m pip install --require-hashes -r .github/locks/clicks.txt
+
+      - name: Keep other programs' windows away
+        # On the Windows 11 machine two programs can take the front in the middle of a click, and an open menu closes.
+        # GitHub's agent calls wsl.exe every minute or so, which isn't installed and offers that in a console of its own:
+        # with the entry below Windows runs `rem` in its place, which does nothing. OneDrive installs itself at the first
+        # sign-in and opens a window: its start-up entry goes.
+        if: matrix.os == 'windows-11-arm'
+        run: |
+          reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe" /v Debugger /d "cmd.exe /c rem" /f
+          Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name OneDriveSetup -ErrorAction Ignore
+
+      - name: Click through the tray
+        run: python -m unittest tests.test_windows_clicks -v
+        env:
+          SEDJEM_CLICKS: setup
+          SEDJEM_CLICKS_PICTURES: pictures
+
+      - name: Upload the pictures of the screen
+        # also when every click worked: they show how the tray looks there
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tray-${{ matrix.os }}
+          path: pictures
+          retention-days: 7
+          if-no-files-found: ignore
+
   release:
     # A release tag publishes a release, after the approval of the "release" environment when it asks for one
     # (docs/14-pipeline.md); a preview, a pre-release of its commit, with notes saying what it is.
     if: needs.version.outputs.publish == 'true'
-    needs: [version, build]
+    needs: [version, build, clicks]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: ${{ needs.version.outputs.channel == 'stable' && 'release' || '' }}

@@ -1,6 +1,6 @@
 """Tests for the tray icon and the notifications on Windows (app/tray_windows.py): the real NotifyIcon on its own
-thread, as far as a session with no person can check it. A real click is not possible here, so the tests run the
-menu's lines with PerformClick and call the click handlers on the icon's thread. The texts are checked everywhere.
+thread, without a mouse. The tests run the menu's lines with PerformClick and call the click handlers on the icon's
+thread; tests/test_windows_clicks.py clicks for real, on the installed build. The texts are checked everywhere.
 The last tests are about the window that such a click opens (app/desktop.py): it comes up above another program's.
 Run: .venv\\Scripts\\python -m unittest tests.test_tray_windows -v
 Needs, on Windows: pythonnet (requirements-desktop.txt)

@@ -158,16 +158,24 @@ the desktop app itself on it: started hidden, opened from the tray's menu, and s
 recording is read. On the workflows' Windows runner the tests make the real icon and run its menu by code, and the
 installer test covers `--quit` and the uninstaller.
 
+After each Desktop build a script installs it on GitHub's Windows 11 machine and on Windows Server and clicks with a
+real mouse, with another program in front ([the pipeline](14-pipeline.md#clicks-on-the-tray)): the notice at the first
+close, the icon, its menu, a transcription's notification, *Quit* with its question, and the start-up entry, which
+Windows' list of startup apps must have as on.
+
+On 25 December 2026 a preview did the same on a laptop with Windows 10. The computer was then restarted with *Start
+Sedjem when you sign in* on: Sedjem didn't hold up the restart, and after signing in it started by itself, with its
+icon and without a window.
+
 On 23 December 2026 the app ran from source in a GNOME Shell 50.1 of its own, without a screen, with Ubuntu's
 AppIndicator extension, a mouse driven by code and Brave as the window. The icon and its menu, a single and a double
 click, the window hidden and brought back, the first notice, the notifications with their click (also later, from
 GNOME's list), *Quit* with its question, the start-up entry, the desktop without the extension, the icon's return
 after the state GNOME has while the screen is locked, and an update's restart all worked.
 
-What nobody has checked yet: everything on Windows 11 (how the icon looks, a click with a real mouse, the
-notifications and their click, signing out and in with the switch on, *Startup apps*, and a shut-down while Sedjem is
-hidden); on GNOME, a real sign-out and sign-in, a real lock of the screen and a shut-down; the packaged Linux build;
-and KDE Plasma, which was not run at all.
+What nobody has checked yet: on Windows 11, a restart with the switch on, and a computer with an x64 processor
+(GitHub's Windows 11 machine has an ARM one, which emulates it); on GNOME, a real sign-out and sign-in, a real lock of
+the screen and a shut-down; the packaged Linux build; and KDE Plasma, which was not run at all.
 
 ## Where things are kept
 
@@ -492,8 +500,8 @@ app and closed, through Edge WebView2), and the installer (`Sedjem-0.1.0-setup.e
 first Windows run found one real bug: reading a job's status file while another thread replaced it
 failed on Windows, never on Linux. Such reads are now retried. The whole run took about 4 minutes.
 
-Not yet tested on Windows: the native open and save dialogs, a long local transcription by
-hand, and the tray by hand ([what was checked, and what not yet](#what-was-checked-and-what-not-yet)).
+Not yet tested on Windows: the native open and save dialogs, and a long local transcription by
+hand. The tray has [a section of its own](#what-was-checked-and-what-not-yet).
 
 ## Not done yet
 

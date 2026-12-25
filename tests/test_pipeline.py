@@ -470,6 +470,7 @@ class DesktopBuild(unittest.TestCase):
         for path in ("desktop/build.py", "desktop/installer.iss", "requirements.txt", "requirements-desktop.txt",
                      "requirements-dev.txt", ".github/locks/ci.txt", ".github/locks/source.txt", ".github/locks/setuptools.txt",
                      "app/__main__.py", "app/desktop.py", "app.sh", "app.cmd",
+                     "app/background.py", "app/startup.py", "app/tray_windows.py", "tests/test_windows_clicks.py",
                      ".github/workflows/tests.yml", ".github/scripts/release.py", ".github/scripts/run_tests.py"):
             with self.subTest(path):
                 self.assertTrue((ROOT / path).exists())
@@ -481,6 +482,23 @@ class DesktopBuild(unittest.TestCase):
                       "  version=$app publish=false", version)
         for job in ("release", "winget"):
             self.assertIn("needs.version.outputs.", self.jobs[job]["if"])
+
+    def test_a_version_is_published_only_after_the_clicks_on_the_tray(self):
+        self.assertEqual(self.jobs["release"]["needs"], ["version", "build", "clicks"])
+        job = self.jobs["clicks"]
+        self.assertEqual(job["strategy"]["matrix"]["os"], ["windows-11-arm", "windows-latest"])
+        self.assertNotIn("continue-on-error", job)
+        installer = steps(self.jobs["build"])["Upload the Windows installer"]["with"]
+        setup = steps(job)["actions/download-artifact"]["with"]
+        self.assertEqual(setup["name"], installer["name"], "the installer that this run built")
+        clicks = steps(job)["Click through the tray"]
+        self.assertEqual(clicks["run"], "python -m unittest tests.test_windows_clicks -v")
+        self.assertEqual(clicks["env"]["SEDJEM_CLICKS"], setup["path"], "without it every test is skipped")
+        self.assertEqual(clicks["env"]["SEDJEM_CLICKS_PICTURES"],
+                         steps(job)["Upload the pictures of the screen"]["with"]["path"])
+        self.assertIn("comtypes", lock_packages("clicks.txt"))
+        names = list(steps(job))
+        self.assertLess(names.index("Keep other programs' windows away"), names.index("Click through the tray"))
 
     def test_a_release_waits_for_the_release_environment(self):
         self.assertEqual(self.jobs["release"]["environment"], "${{ needs.version.outputs.channel == 'stable' && 'release' || '' }}")
@@ -886,7 +904,7 @@ class Locks(unittest.TestCase):
     def test_made_from_the_requirement_files_as_they_are(self):
         self.assertEqual(locks.check(), [], "python .github/scripts/locks.py, then commit .github/locks/")
         self.assertEqual(sorted(p.name for p in (ROOT / LOCKS).iterdir()),
-                         sorted([name for name, _, _ in locks.LOCKS] + ["av.in", "tools.in"]))
+                         sorted([name for name, _, _ in locks.LOCKS] + ["av.in", "clicks.in", "tools.in"]))
 
     def test_the_check_finds_a_change_without_new_locks(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -912,7 +930,7 @@ class Locks(unittest.TestCase):
             (root / LOCKS / "ci.txt").unlink()
             (root / LOCKS / "notes.txt").write_text("", encoding="utf-8")
             self.assertIn(f"{LOCKS}/ci.txt is missing", locks.check(root))
-            self.assertIn(f"{LOCKS}/notes.txt isn't a lock, av.in or tools.in", locks.check(root))
+            self.assertIn(f"{LOCKS}/notes.txt isn't a lock or what one is made from", locks.check(root))
 
     def test_every_package_is_pinned_with_its_hashes(self):
         for name, _, _ in locks.LOCKS:

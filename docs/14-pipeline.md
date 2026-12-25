@@ -11,7 +11,7 @@ the rules for public text, and the choices still open.
 | Workflow | When | What |
 |---|---|---|
 | Tests (`tests.yml`) | every push to main and every pull request | the quick checks, then the test suite on Linux and Windows and the setup from source on Windows |
-| Desktop build (`desktop.yml`) | pull requests that change how the app is built or started, by hand, and when Release or Nightly preview calls it | the tests again, both builds with their self-tests, the installer and its update tests; publishes only when called or for a pushed tag |
+| Desktop build (`desktop.yml`) | pull requests that change how the app is built or started, by hand, and when Release or Nightly preview calls it | the tests again, both builds with their self-tests, the installer and its update tests, and [clicks on the installed app](#clicks-on-the-tray); publishes only when called or for a pushed tag |
 | Release (`release.yml`) | by hand, with the version | checks the version and the commit, tags it, has the Desktop build publish it, and then starts Pages on main |
 | Nightly preview (`preview.yml`) | once a day | a pre-release of main's newest tested commit ([updates](12-updates.md#nightly-preview-builds)) |
 | CodeQL (`codeql.yml`) | every push to main and pull request, and on Mondays | CodeQL's security queries on the Python, the JavaScript and the workflows; a pull request fails only on findings that main doesn't have (`codeql-ratchet`), and main's findings are written to the `security-baseline` branch ([the ratchet](#the-codeql-ratchet)) |
@@ -40,8 +40,9 @@ after it passes:
   public text ([`tests/test_public_text.py`](../tests/test_public_text.py)).
 
 The Desktop build runs for a pull request that changes `desktop/`, a requirement file or a lock, how the app starts
-(`app/__main__.py`, `app/desktop.py`, `app.sh`, `app.cmd`), a workflow, or a script the build runs. It builds
-and checks, and never publishes then. Other changes wait for the nightly build.
+(`app/__main__.py`, `app/desktop.py`, `app.sh`, `app.cmd`), what the clicks on the tray go through (`app/background.py`,
+`app/startup.py`, `app/tray_windows.py`, `tests/test_windows_clicks.py`), a workflow, or a script the build runs. It
+builds and checks, and never publishes then. Other changes wait for the nightly build.
 
 A new push to a pull request cancels the runs it replaces. On main every commit keeps its own Tests run, since
 the nightly preview and the Release workflow look for a passed run of the commit itself. The test jobs keep pip's
@@ -57,6 +58,24 @@ not on Windows, where neither exists. The tests of the Windows icon (`tests/test
 pythonnet loads, so on the Windows runner, with the lock's pythonnet. The Desktop build's installer test also
 covers `Sedjem.exe --quit` and the start-up entry after the uninstaller
 ([the desktop app](10-desktop.md#releases-and-nightly-previews)).
+
+### Clicks on the tray
+
+After the build, the job `clicks` installs the new installer on two of GitHub's machines and uses Sedjem with a real
+mouse, as a person does (`tests/test_windows_clicks.py`,
+[AgDR-0036](agdr/AgDR-0036-clicks-on-the-tray-on-githubs-windows-11.md)). `windows-11-arm` is Windows 11 on an ARM
+processor, which emulates Sedjem's x64 build. `windows-latest` is Windows Server on x64, with Windows 11's taskbar.
+With another program in front, it closes Sedjem's window and opens it again from the first notice, the icon, the
+menu and the notification of a transcription. It also cancels *Quit* while a transcription runs, starts Sedjem with
+its start-up entry, and quits it.
+
+A version is published only when both passed. The run keeps pictures of the screen for 7 days, in the artifacts
+`tray-windows-11-arm` and `tray-windows-latest`, so how the tray looks there can be checked too. When the job fails,
+look at them first: a new version of GitHub's machine can put something over the desktop that the test doesn't know.
+Everywhere else the test is skipped, since it ends programs, changes settings and moves the mouse.
+
+GitHub has no Windows 10 machine, and Windows 10 behaves differently in places: a window that opened behind the program
+in use after a click on a notification did so only there. A change of what a click does still needs a try on Windows 10.
 
 ## Before main
 
@@ -325,8 +344,9 @@ locks, with `pip install --require-hashes`, which refuses any file whose hash is
 | `source.txt` | `requirements.txt` and `requirements-desktop.txt`, at `ci.txt`'s versions | the Desktop build for the app, which bundles what it installs, and the setup from source on Windows (`windows-source`), with pip and with uv |
 | `setuptools.txt` | setuptools, at `ci.txt`'s version | the jobs that install `ci.txt` or `source.txt`, first |
 | `tools.txt` | ruff and mypy at `requirements-dev.txt`'s versions, uv, pip-audit, Bandit and zizmor at those in `tools.in` | the quick checks, the Security workflow, and `windows-source` for uv |
+| `clicks.txt` | comtypes, at the version in `clicks.in` | the Desktop build's [clicks on the tray](#clicks-on-the-tray) |
 
-The Desktop build uses three of them, and has two environments, each with `setuptools.txt` first. It runs the tests in
+The Desktop build makes the app with the first three, in two environments, each with `setuptools.txt` first. It runs the tests in
 the one with `ci.txt`, and then builds the app in the one with `source.txt`, so that the test tools' packages can't
 get into the app ([AgDR-0032](agdr/AgDR-0032-the-app-built-in-an-environment-of-its-own.md)). Both have the same
 versions, so the app is built from what was tested. `desktop/build.py` stops when a package that is in `ci.txt` alone
