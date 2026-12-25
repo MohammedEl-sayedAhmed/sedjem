@@ -12,6 +12,7 @@ page, <test>.png.
 Run: .venv/bin/python -m unittest discover -s tests -p "test_ui*.py" -v
 Needs: pip install -r requirements-dev.txt
 """
+import contextlib
 import json
 import os
 import shutil
@@ -195,6 +196,10 @@ class UiTestCase(unittest.TestCase):
             f"try {{ sessionStorage.setItem('sedjem-token', {json.dumps(self.app.session.secret)}); }} catch (e) {{}}")
         if TRACES:
             self.context.tracing.start(screenshots=True, snapshots=True)
+        self.saving = set()  # the preferences that a page has sent and the server hasn't answered yet
+        self.context.on("request", lambda r: r.method == "PATCH" and r.url.endswith("/api/prefs") and self.saving.add(r))
+        for answered in ("requestfinished", "requestfailed"):
+            self.context.on(answered, self.saving.discard)
         self.page = self.context.new_page()
         self.page.set_default_timeout(10_000)
         self.errors = []
@@ -214,9 +219,21 @@ class UiTestCase(unittest.TestCase):
                 return
             self.page.wait_for_timeout(50)
 
+    def wait_for_preferences(self):
+        """For up to 5 seconds: until the server has answered every preference that the open page sent (prefPut in
+        app/static/app.js). A test can end before that. Then the server could save the last one after the next test's
+        setUp has removed them, and that test would start with it (#262)."""
+        with contextlib.suppress(Exception):  # (a page that is closed, or on its way to another address)
+            self.page.wait_for_function("() => true", timeout=2_000)  # a request sent just now is in self.saving then
+        for _ in range(100):
+            if not self.saving or self.page.is_closed():
+                return
+            self.page.wait_for_timeout(50)
+
     def tearDown(self):
         if TRACES:
             self.keep_trace()
+        self.wait_for_preferences()
         self.context.close()
         self.assertEqual(self.errors, [], "the page logged errors")
 

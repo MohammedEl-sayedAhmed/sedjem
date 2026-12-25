@@ -56,12 +56,13 @@ def convert(source, dest, *rest):
     return real(source, dest, *rest)
 
 def make(source, dest, *rest):
-    if (home / "after-the-transcript").exists():  # the video ends the app only once the transcript is there
-        while any(j["status"] != "done" for j in app_store.list()):
-            time.sleep(0.02)
-    if (home / "next-to-slow").exists():  # and, at the first start, only while the other recording is being read
+    if (home / "next-to-slow").exists():  # at the first start: the video ends the app while slow.wav is being read
         (home / "next-to-slow").unlink()
         slow.wait(30)
+    elif slow.is_set() or (home / "after-the-transcript").exists():
+        # only once the transcript is there: when slow.wav went first, its job could be running otherwise
+        while any(j["status"] != "done" for j in app_store.list()):
+            time.sleep(0.02)
     os._exit(70)
 
 jobs.convert, video.make = convert, make
