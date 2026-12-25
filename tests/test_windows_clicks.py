@@ -154,7 +154,9 @@ class Desktop:
         return self.inside(self.uia.GetRootElement(), kind=kind, scope=self.api.TreeScope_Children)
 
     def inside(self, element, name=None, id=None, kind=None, scope=None):
-        """The elements in one: all, those with a name, with an automation id, or of a window class."""
+        """The elements in one: all, those with a name, with an automation id, or of a window class. None has none."""
+        if element is None:
+            return []
         api, condition = self.api, self.uia.CreateTrueCondition()
         for wanted, what in ((name, api.UIA_NamePropertyId), (id, api.UIA_AutomationIdPropertyId),
                              (kind, api.UIA_ClassNamePropertyId)):
@@ -242,7 +244,7 @@ class Desktop:
         """Sedjem's icon, beside the clock or behind the arrow there, which a click opens first."""
         def shown():
             for place in (self.taskbar(), self.hidden_icons()):
-                for e in self.inside(place, id="NotifyItemIcon") if place else ():
+                for e in self.inside(place, id="NotifyItemIcon"):
                     if e.CurrentName.startswith("Sedjem") and self.rests(e, place.CurrentNativeWindowHandle):
                         return e
         if not self.read(shown) and not self.read(self.hidden_icons):
@@ -451,6 +453,7 @@ class TrayClicks(unittest.TestCase):
 
     # ---- the tests --------------------------------------------------------------------------------
     def test_1_the_first_close_is_explained(self):
+        self.assertTrue(self.desktop.wait(self.desktop.in_taskbar, 15), "Sedjem's window has no button in the taskbar")
         self.close_window()
         notice = self.desktop.notification("Sedjem is still running")
         self.assertTrue(notice, "no notice after the first close")
@@ -496,12 +499,20 @@ class TrayClicks(unittest.TestCase):
         self.desktop.click_on(self.menu()["Quit"])
         self.opens("Quit")
         page = self.desktop.uia.ElementFromHandle(self.window())
-        cancel = self.desktop.wait(lambda: self.desktop.inside(page, name="Cancel"), 20)
+
+        def question():
+            return [e for e in self.desktop.inside(page, name="Cancel") if self.desktop.rests(e)]
+        cancel = self.desktop.wait(question, 20)
         self.assertTrue(cancel, "Quit doesn't ask")
         self.picture("5-the-question")
+        time.sleep(1)  # to read it: Chromium ignores a click within a double click's time after its question came up
         self.desktop.click_on(cancel[0])
+        self.assertTrue(self.desktop.wait(lambda: not self.desktop.inside(page, name="Cancel"), 10),
+                        "a click on Cancel left the question open")
+        self.assertEqual(self.status(job), "running", "Cancel stopped the transcription")
         Service.go.set()
-        self.assertTrue(self.desktop.wait(lambda: self.status(job) == "done", 30), "Cancel stopped the transcription")
+        self.assertTrue(self.desktop.wait(lambda: self.status(job) == "done", 30),
+                        "the transcription doesn't finish after Cancel")
 
     def test_6_hidden_at_sign_in(self):
         import winreg
@@ -523,6 +534,7 @@ class TrayClicks(unittest.TestCase):
         self.assertTrue(self.desktop.wait(self.desktop.icon, 120), "started as at sign-in, Sedjem has no icon")
         self.assertFalse(self.desktop.wait(self.window, 5), "started as at sign-in, Sedjem opened its window")
         self.assertFalse(self.desktop.in_taskbar(), "started as at sign-in, Sedjem is in the taskbar")
+        self.assertTrue(self.running(), "started as at sign-in, Sedjem ended again")
 
     def test_7_quit_in_the_menu(self):
         self.close_window()

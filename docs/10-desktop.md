@@ -163,9 +163,11 @@ real mouse, with another program in front ([the pipeline](14-pipeline.md#clicks-
 close, the icon, its menu, a transcription's notification, *Quit* with its question, and the start-up entry, which
 Windows' list of startup apps must have as on.
 
-On 25 December 2026 a preview did the same on a laptop with Windows 10. The computer was then restarted with *Start
-Sedjem when you sign in* on: Sedjem didn't hold up the restart, and after signing in it started by itself, with its
-icon and without a window.
+On 24 and 25 December 2026 the same was tried on a laptop with Windows 10. With the preview 0.3.11-preview.20261224.2:
+the icon, its menu, *Quit* with its question, the start-up entry, and a restart of the computer with *Start Sedjem when
+you sign in* on. Sedjem didn't hold up the restart, and after signing in it started by itself, with its icon and
+without a window. With the build of pull request #265: the clicks on the first notice and on a transcription's
+notification, and on the icon once more.
 
 On 23 December 2026 the app ran from source in a GNOME Shell 50.1 of its own, without a screen, with Ubuntu's
 AppIndicator extension, a mouse driven by code and Brave as the window. The icon and its menu, a single and a double

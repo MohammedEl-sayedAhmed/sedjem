@@ -26,10 +26,10 @@ status: executed
 |---|---|---|
 | Windows | 11 Enterprise, 25H2 (build 26200) | Server 2025, 24H2 (build 26100), with Windows 11's taskbar |
 | Processor | ARM | x64 |
-| Over the desktop | Windows' first-start page | nothing |
+| Over the desktop | Windows' first-start page, and a console of GitHub's agent | a console of GitHub's agent |
 | Windows that open by themselves | a console of wsl.exe, which GitHub's agent calls every minute or so, and OneDrive's | none |
 | "Do not disturb" | on | on |
-| Sedjem's first start | 34 seconds | 3 seconds |
+| Sedjem's first start, measured twice | 14 and 34 seconds | 3 seconds each time |
 
 ## Options Considered
 
