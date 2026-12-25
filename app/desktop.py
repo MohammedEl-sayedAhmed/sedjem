@@ -29,6 +29,7 @@ From source:   .venv/bin/python -m app.desktop        (Windows: .venv\\Scripts\\
 Desktop build: Sedjem / Sedjem.exe (see desktop/build.py)
 """
 import argparse
+import ctypes
 import json
 import os
 import queue
@@ -305,7 +306,6 @@ def show_address(url, login):
             "It opens Sedjem and lets that browser in. To stop Sedjem, use Settings → Quit.")
     print(text, flush=True)
     if os.name == "nt" and getattr(sys, "frozen", False):
-        import ctypes
         ctypes.windll.user32.MessageBoxW(None, text, "Sedjem", 0x40)  # type: ignore[attr-defined]  # MB_ICONINFORMATION
 
 
@@ -313,7 +313,6 @@ def show_error(text):
     """Why the app can't start: on the console or in sedjem.log, and in a message box in the Windows build."""
     print(text, file=sys.stderr, flush=True)
     if os.name == "nt" and getattr(sys, "frozen", False):
-        import ctypes
         ctypes.windll.user32.MessageBoxW(None, text, "Sedjem", 0x10)  # type: ignore[attr-defined]  # MB_ICONERROR
 
 
@@ -457,14 +456,36 @@ def tray_backend():
 
 
 class Ask:
-    """A window that was asked for: at which transcription, and the answer once it is known."""
+    """A window that was asked for: at which transcription, whether above the windows of the other programs (not at a
+    normal start, which may end while the user works in another one), and the answer once it is known."""
 
-    def __init__(self, job=None):
-        self.job, self.shown, self.done = job, False, threading.Event()
+    def __init__(self, job=None, above=False):
+        self.job, self.above, self.shown, self.done = job, above, False, threading.Event()
 
     def answer(self, shown):
         self.shown = bool(shown)
         self.done.set()
+
+
+def above_others(view):
+    """Windows: put the native window above those of the other programs. Windows brings a window to the front only for
+    the program that got the click, and a click on a notification goes to Windows itself, so Sedjem's window would
+    open behind the one in use. Any program may make its window topmost, and one that stops being topmost stays above
+    the ordinary windows.
+
+    Never through pywebview's on_top. It sets a property of the form, which waits for the window's thread, and
+    pythonnet keeps Python's lock meanwhile: when that thread is about to run Python, both wait forever. A call
+    through ctypes gives the lock up."""
+    if not WINDOWS:
+        return
+    try:
+        user32 = ctypes.WinDLL("user32")  # type: ignore[attr-defined]
+        user32.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p, *[ctypes.c_int] * 4, ctypes.c_uint]
+        handle = view.native.Handle.ToInt64()
+        for place in (-1, -2):  # HWND_TOPMOST, HWND_NOTOPMOST
+            user32.SetWindowPos(handle, place, 0, 0, 0, 0, 0x13)  # keep the place, the size and the active window
+    except Exception as e:  # noqa: BLE001 — the window shows all the same
+        print(f"window: coming up failed ({type(e).__name__}: {e})", file=sys.stderr, flush=True)
 
 
 class Window:
@@ -500,7 +521,7 @@ class Window:
             return self.front(job)
         if not self.native:
             return self.browser_window(job)
-        ask = Ask(job)  # the native window is made on the main thread (run)
+        ask = Ask(job, above=True)  # the native window is made on the main thread (run)
         self.asks.put(ask)
         ask.done.wait(SHOW_WAIT)
         return ask.shown
@@ -536,6 +557,7 @@ class Window:
         view.show()
         if self.minimised or not WINDOWS:  # (on Windows this would also undo a maximised window)
             view.restore()
+        above_others(view)
         if job and background.ID.fullmatch(job):
             view.evaluate_js(f"location.hash = {json.dumps('#/job/' + job)}")
         return True
@@ -578,6 +600,8 @@ class Window:
         self.minimised = False
 
     def was_shown(self, ask):
+        if ask.above:
+            above_others(self.view)
         ask.answer(True)
         if self.over.is_set():  # Quit came while the window was being made
             self.view.destroy()
@@ -656,7 +680,6 @@ def show_running(port, secret):
     which it can't see, it runs with --server, or it didn't answer."""
     if WINDOWS:
         try:  # Windows lets only the program the user just started hand over the right to come to the front
-            import ctypes
             ctypes.windll.user32.AllowSetForegroundWindow(-1)  # type: ignore[attr-defined]  # ASFW_ANY
         except (AttributeError, OSError):
             pass

@@ -1,21 +1,25 @@
 """Tests for the tray icon and the notifications on Windows (app/tray_windows.py): the real NotifyIcon on its own
 thread, as far as a session with no person can check it. A real click is not possible here, so the tests run the
 menu's lines with PerformClick and call the click handlers on the icon's thread. The texts are checked everywhere.
+The last tests are about the window that such a click opens (app/desktop.py): it comes up above another program's.
 Run: .venv\\Scripts\\python -m unittest tests.test_tray_windows -v
 Needs, on Windows: pythonnet (requirements-desktop.txt)
 """
+import ctypes
 import importlib.util
 import os
+import subprocess
 import sys
 import threading
 import time
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from app import tray_windows  # noqa: E402
+from app import desktop, tray_windows  # noqa: E402
 
 ICON = ROOT / "desktop" / "sedjem.ico"
 WINDOWS = os.name == "nt"
@@ -184,6 +188,125 @@ class NotifyIconTests(unittest.TestCase):
         tray._commands.put(("call", items[2].PerformClick))
         self.assertTrue(tray._ended.wait(5))
         self.assertFalse(tray.present)
+
+
+
+# Another program: a process with a window of its own, which writes the window's handle once it shows
+ANOTHER_PROGRAM = """
+import clr
+clr.AddReference("System.Windows.Forms")
+import System.Windows.Forms as Forms
+form = Forms.Form()
+form.Shown += lambda sender, args: print(form.Handle.ToInt64(), flush=True)
+Forms.Application.Run(form)
+"""
+
+
+# A window that is told to come up from another thread while its own thread still runs Python, as when pywebview's
+# shown event starts Window.was_shown. In a process of its own: a freeze would stop every test
+COMES_UP_AS_IT_SHOWS = """
+import ctypes, sys, threading, time, types
+sys.path.insert(0, sys.argv[1])
+from app import desktop
+import clr
+clr.AddReference("System.Windows.Forms")
+import System.Windows.Forms as Forms
+form = Forms.Form()
+
+def come_up(handle):
+    desktop.above_others(types.SimpleNamespace(native=form))
+    ctypes.WinDLL("user32").PostMessageW(ctypes.c_void_p(handle), 0x0010, None, None)  # WM_CLOSE
+
+def shown(sender, args):
+    threading.Thread(target=come_up, args=(form.Handle.ToInt64(),)).start()
+    end = time.monotonic() + 0.5
+    while time.monotonic() < end:
+        pass
+form.Shown += shown
+Forms.Application.Run(form)
+print("came up and closed")
+"""
+
+
+@unittest.skipUnless(HAS_CLR, "Windows with pythonnet only")
+class AboveOthersTests(unittest.TestCase):
+    """desktop.above_others on a real window. Windows refused to bring it to the front, as it does after a click on a
+    notification, so it is behind the window of the program in which the user works."""
+
+    def setUp(self):
+        self.user32 = ctypes.WinDLL("user32")
+        self.user32.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p, *[ctypes.c_int] * 4, ctypes.c_uint]
+        self.user32.GetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        self.user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
+
+    def another_program(self):
+        proc = subprocess.Popen([sys.executable, "-c", ANOTHER_PROGRAM], stdout=subprocess.PIPE, text=True)
+
+        def end():
+            proc.kill()
+            proc.wait()
+            proc.stdout.close()
+        self.addCleanup(end)
+        late = threading.Timer(60, proc.kill)  # then the line is empty
+        late.start()
+        try:
+            return int(proc.stdout.readline())
+        finally:
+            late.cancel()
+
+    def window(self):
+        """A window of this process on a thread of its own, as pywebview's is, and its handle."""
+        import clr
+        clr.AddReference("System.Windows.Forms")
+        import System.Windows.Forms as Forms
+        shown, out = threading.Event(), {}
+
+        def run():
+            form = out["form"] = Forms.Form()
+
+            def now(sender, args):
+                out["handle"] = form.Handle.ToInt64()
+                shown.set()
+            form.Shown += now
+            Forms.Application.Run(form)
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        self.assertTrue(shown.wait(30), "the window did not show")
+
+        def end():
+            self.user32.PostMessageW(out["handle"], 0x0010, None, None)  # WM_CLOSE
+            thread.join(10)
+        self.addCleanup(end)
+        return out["form"], out["handle"]
+
+    def from_the_top(self, *handles):
+        """These windows, the one above the others first."""
+        found = []
+
+        @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+        def each(handle, _):
+            if handle in handles:
+                found.append(handle)
+            return True
+        self.user32.EnumWindows(each, None)
+        return found
+
+    def test_it_comes_up_and_does_not_stay_topmost(self):
+        theirs = self.another_program()
+        form, mine = self.window()
+        self.user32.SetWindowPos(mine, 1, 0, 0, 0, 0, 0x13)  # HWND_BOTTOM; keep the place, the size, the active window
+        self.assertEqual(self.from_the_top(mine, theirs), [theirs, mine])
+        desktop.above_others(types.SimpleNamespace(native=form))
+        self.assertEqual(self.from_the_top(mine, theirs), [mine, theirs])
+        self.assertEqual(self.user32.GetWindowLongW(mine, -20) & 0x8, 0, "WS_EX_TOPMOST: it would cover every program")
+
+    def test_it_never_freezes_the_app(self):
+        try:
+            done = subprocess.run([sys.executable, "-c", COMES_UP_AS_IT_SHOWS, str(ROOT)], capture_output=True, text=True,
+                                  timeout=60)
+        except subprocess.TimeoutExpired:
+            self.fail("frozen: the window's thread and the one that brings it up wait for each other")
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "came up and closed"), done.stderr)
 
 
 if __name__ == "__main__":

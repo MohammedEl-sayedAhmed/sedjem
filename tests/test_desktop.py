@@ -220,7 +220,7 @@ class View:
         self.url, self.calls, self.closed = url, [], threading.Event()
         self.events = types.SimpleNamespace(**{name: Handlers() for name in (
             "before_show", "closing", "minimized", "restored", "maximized", "shown")})
-        self.native = types.SimpleNamespace(FormClosing=Handlers())
+        self.native = types.SimpleNamespace(FormClosing=Handlers(), Handle=types.SimpleNamespace(ToInt64=lambda: 77))
 
     def show(self):
         self.calls.append("show")
@@ -481,6 +481,15 @@ class NativeWindow(WindowCase):
 class NativeWindowOnWindows(WindowCase):
     windows = True
 
+    def setUp(self):
+        super().setUp()
+        self.user32 = mock.Mock()  # notes on the window when it is moved among those of the other programs
+        self.user32.SetWindowPos.side_effect = lambda handle, place, *rest: self.views[-1].calls.append(
+            {-1: "topmost", -2: "not topmost"}[place])
+        patch = mock.patch.object(desktop.ctypes, "WinDLL", create=True, return_value=self.user32)
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def started(self):
         self.start()
         self.assertTrue(wait_for(lambda: self.views and self.views[0].native.FormClosing))
@@ -503,13 +512,38 @@ class NativeWindowOnWindows(WindowCase):
         view = self.started()
         self.assertIs(view.form_closing("UserClosing"), True)
         self.assertIs(self.controller.open(), True)
-        self.assertEqual(view.calls, ["hide", "show"], "restoring would undo a maximised window")
+        self.assertNotIn("restore", view.calls, "restoring would undo a maximised window")
         view.events.minimized.set()
         self.assertIs(self.controller.open(), True)
-        self.assertEqual(view.calls[2:], ["show", "restore"])
+        self.assertEqual(view.calls.count("restore"), 1)
         view.events.restored.set()
         self.assertIs(self.controller.open(), True)
-        self.assertEqual(view.calls[4:], ["show"])
+        self.assertEqual(view.calls.count("restore"), 1)
+
+    def test_a_click_brings_it_above_the_other_windows(self):
+        view = self.started()
+        self.assertIs(view.form_closing("UserClosing"), True)
+        self.assertIs(self.controller.clicked(JOB), True)
+        self.assertEqual(view.calls[:4], ["hide", "show", "topmost", "not topmost"], "and it doesn't stay topmost")
+        self.assertEqual(view.calls[4][0], "js", "at the notification's transcription")
+        self.assertEqual([call.args for call in self.user32.SetWindowPos.call_args_list],
+                         [(77, place, 0, 0, 0, 0, 0x13) for place in (-1, -2)], "it takes no keyboard and doesn't move")
+
+    def test_a_normal_start_never_comes_up_over_the_users_work(self):
+        self.assertEqual(self.started().calls, [], "the user may have gone on in another program while Sedjem started")
+
+    def test_the_first_window_after_a_hidden_start_comes_up_too(self):
+        self.start("--hidden")
+        self.assertTrue(wait_for(lambda: self.tray.calls))
+        self.assertIs(self.controller.clicked(None), True)
+        self.assertEqual(self.views[0].calls, ["topmost", "not topmost"])
+
+    def test_one_that_cant_come_up_still_opens(self):
+        view = self.started()
+        self.assertIs(view.form_closing("UserClosing"), True)
+        self.user32.SetWindowPos.side_effect = OSError("no")
+        self.assertIs(self.controller.clicked(None), True)
+        self.assertEqual(view.calls, ["hide", "show"])
 
     def test_quit_closes_the_form(self):
         view = self.started()
