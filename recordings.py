@@ -45,11 +45,11 @@ class NotARecording(ValueError):
 
 def open_recording(path, container_options=None, **more):
     """av.open for reading a recording: a file in one of FORMATS, whatever its name. more: av.open's other arguments
-    (format=, options=, metadata_errors= ...). Raises NotARecording for a playlist and for a file in another format, and
-    PyAV's own errors for the rest (a missing or a damaged file). The name only chooses between the two messages."""
+    (format=, options= ...). Raises NotARecording for a playlist and for a file in another format, and PyAV's own errors
+    for the rest (a missing or a damaged file). The name only chooses between the two messages."""
     import av
-    try:
-        return av.open(str(path), "r", container_options={**(container_options or {}), **ONLY}, **more)
+    try:  # metadata_errors: a title in an older encoding, such as Windows' Arabic one, is no reason to refuse a file
+        return av.open(str(path), "r", container_options={**(container_options or {}), **ONLY}, metadata_errors="ignore", **more)
     except (av.error.ArgumentError, av.error.InvalidDataError, av.error.EOFError) as e:
         if Path(path).suffix[1:].lower() in PLAYLISTS:
             raise NotARecording(IS_LIST) from e
@@ -58,36 +58,39 @@ def open_recording(path, container_options=None, **more):
         raise
 
 
+def packets(container, stream):
+    """The frames of a sound stream, a list for each packet. A damaged packet gives an empty list, and the rest is read.
+    PyAV's error is raised where nothing more of the file can be read, so that no sound is lost without a word, and when
+    no packet at all can be decoded."""
+    import av
+    first_error, some = None, False
+    for packet in container.demux(stream):  # (the last one flushes the decoder)
+        try:
+            frames = packet.decode()
+        except av.error.FFmpegError as e:
+            frames, first_error = [], first_error or e
+        some = some or bool(frames)
+        yield frames
+    if first_error and not some:
+        raise first_error
+
+
+def form(frame):
+    """What an AudioResampler takes only one of. It changes on the way in a file joined from two."""
+    return frame.format.name, frame.layout.name, frame.layout.nb_channels, frame.sample_rate
+
+
 def decode_audio(path, sampling_rate=16000):
     """The sound of a recording as mono float32 samples, as faster-whisper's function of the same name gives it. That
-    one opens files in any format, and stops at a damaged packet. Here the packet is skipped and the rest is read, also
-    where the rate or the channels change on the way, as in a file joined from two. When no packet can be decoded, PyAV's
-    first error is raised."""
+    one opens files in any format, and stops at a damaged packet and where the rate or the channels change."""
     import av
     import numpy as np
-
-    def frames(container):
-        packets = container.demux(container.streams.audio[0])  # the last packet flushes the decoder
-        while True:
-            try:
-                packet = next(packets, None)
-            except av.error.InvalidDataError:  # nothing after this place can be read
-                return
-            if packet is None:
-                return
-            try:
-                yield from packet.decode()
-            except av.error.FFmpegError as e:
-                if not errors:
-                    errors.append(e)
-
-    def form(frame):
-        return frame.format.name, frame.layout.name, frame.layout.nb_channels, frame.sample_rate
-    parts, errors = [np.zeros(0, np.int16)], []
-    with open_recording(path, metadata_errors="ignore") as container:
+    parts = [np.zeros(0, np.int16)]
+    with open_recording(path) as container:
         if not container.streams.audio:
             raise NotARecording("the file has no audio track")
-        for _, alike in itertools.groupby(frames(container), form):
+        frames = itertools.chain.from_iterable(packets(container, container.streams.audio[0]))
+        for _, alike in itertools.groupby(frames, form):
             resampler, waiting = av.AudioResampler(format="s16", layout="mono", rate=sampling_rate), av.AudioFifo()
 
             def resample(frame, resampler=resampler):
@@ -100,6 +103,4 @@ def decode_audio(path, sampling_rate=16000):
             if waiting.samples:
                 resample(waiting.read())
             resample(None)
-    if errors and len(parts) == 1:
-        raise errors[0]
     return np.concatenate(parts).astype(np.float32) / 32768.0
