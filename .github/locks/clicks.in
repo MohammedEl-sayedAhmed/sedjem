@@ -1,0 +1,4 @@
+# What the clicks on the tray need (tests/test_windows_clicks.py), locked with its hashes into clicks.txt by
+# .github/scripts/locks.py (docs/14-pipeline.md). Outside Dependabot's view: a new version is set here by hand, and the
+# locks are made again.
+comtypes==1.5.0  # calls Windows' UI Automation, which reads the taskbar, the menus and the notifications
