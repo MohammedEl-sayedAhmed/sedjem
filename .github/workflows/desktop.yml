@@ -597,6 +597,7 @@ jobs:
         # with the entry below Windows runs `rem` in its place, which does nothing. OneDrive installs itself at the first
         # sign-in and opens a window: its start-up entry goes.
         if: matrix.os == 'windows-11-arm'
+        shell: pwsh
         run: |
           reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe" /v Debugger /d "cmd.exe /c rem" /f
           Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name OneDriveSetup -ErrorAction Ignore
