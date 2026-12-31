@@ -15,7 +15,8 @@
              real pipes: the 2026-07-28 discover and a search, then the initialize handshake and the tools
 7. mcp_http  assistants over HTTP (app/mcp_http.py), listening in this process on a free port of 127.0.0.1, never
              the real one: a search in each version of the protocol, and a request without the token is refused
-8. window    (--window) a native window opens, loads the app and closes
+8. window    (--window) a native window opens, its page is let in through the bridge as the desktop app's is, loads the
+             app and closes
 9. models    (--models, downloads about 820 MB) whisper-medium and the voiceprint model are
              downloaded with the app's own downloader, and a public 11 s speech sample (JFK, from
              the openai/whisper repository) is transcribed with speaker labels through the app
@@ -170,7 +171,7 @@ def check_server_and_job(tmp, results, window):
                           and info.channels == 1, "status": r["job"]["status"], "error": r["job"].get("error"),
                           "lines": len(r["lines"]), "audio": f"{info.samplerate} Hz, {info.channels} ch, {info.duration:.1f} s"}
         if window:
-            results["window"] = check_window(base + "/")
+            results["window"] = check_window(base + "/", token)
     finally:
         app.runner.shutdown()
         server.shutdown()
@@ -320,16 +321,20 @@ def check_mcp_http(tmp):
         endpoint.stop()
 
 
-def check_window(url):
+def check_window(url, secret):
     import webview
-    from .desktop import native_address
+    from .desktop import SessionApi, native_address
     outcome: dict = {"ok": False}
 
     def probe(win):
         try:
             for _ in range(120):
+                if win.evaluate_js("document.getElementById('noAccess') !== null"):
+                    outcome["error"] = "the page wasn't let in: it says to open Sedjem from its own window"
+                    break
+                # S.status: the page's state, which it has only from an answer of the API
                 if win.evaluate_js("document.title") == "Sedjem" and win.evaluate_js(
-                        "document.querySelector('#view') && document.querySelector('#view').children.length > 0"):
+                        "typeof S !== 'undefined' && !!S.status && document.querySelector('#view').children.length > 0"):
                     outcome.update(ok=True, backend=getattr(webview, "renderer", None) or "")
                     break
                 time.sleep(0.5)
@@ -342,7 +347,8 @@ def check_window(url):
     watchdog.daemon = True
     watchdog.start()
     try:
-        webview.start(probe, webview.create_window("Sedjem self-test", native_address(url), width=900, height=600))
+        webview.start(probe, webview.create_window("Sedjem self-test", native_address(url), js_api=SessionApi(secret),
+                                                   width=900, height=600))
     except Exception as e:  # noqa: BLE001
         outcome["error"] = f"{type(e).__name__}: {e}"
     watchdog.cancel()
