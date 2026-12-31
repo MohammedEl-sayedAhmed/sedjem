@@ -133,7 +133,8 @@ CENSUS = (("where", (("countries", "country", "installs"), ("regions", "place", 
 # The latest release's files, which the download links point at (pages.yml downloads the release's details into a
 # folder given with --release): each system's file by its name, where GitHub serves them, and the form of a SHA256
 LATEST = "https://github.com/MohammedEl-sayedAhmed/sedjem/releases/latest"  # without the details, the release's page
-RELEASE_FILES = {"windows": re.compile(r"Sedjem-[\w.-]+-setup\.exe"), "linux": re.compile(r"Sedjem-[\w.-]+-linux-x64\.tar\.gz")}
+RELEASE_FILES = {"windows": re.compile(r"Sedjem-[\w.-]+-setup\.exe"), "linux": re.compile(r"Sedjem-[\w.-]+-linux-x64\.tar\.gz"),
+                 "macos": re.compile(r"Sedjem-[\w.-]+-macos-arm64\.dmg")}
 DOWNLOADS = "https://github.com/MohammedEl-sayedAhmed/sedjem/releases/download/"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 DAILY = 35  # the most days a running total is drawn by the day; a longer one is drawn by the week
@@ -455,7 +456,7 @@ def version_key(tag):
 
 
 def release(folder):
-    """The latest release from folder: its version and, for Windows and Linux, its file's name, size, address and
+    """The latest release from folder: its version and, for Windows, Linux and macOS, its file's name, size, address and
     SHA256, from release.json (gh api repos/OWNER/NAME/releases/latest). The SHA256 is the one SHA256SUMS.txt gives,
     when the folder has it, or else GitHub's digest of the file; a file whose two differ shows neither. None without a
     folder, and None with a line in the log when release.json is missing or isn't a release's."""
@@ -519,6 +520,25 @@ def release_file(rel, system, words, lang):
     return f'<dl class="file">{"".join(rows)}</dl>'
 
 
+def mac_offer(rel, words, lang):
+    """What the page has for macOS, when the latest release has a file for it: the hero's button and the link beside
+    it, which site.js shows on a Mac, and the download section's way. Without one all of it is empty, so that no reader
+    is offered a file that isn't there. And the words that name every system, in place of those that leave macOS out."""
+    f = (rel or {}).get("files", {}).get("macos")
+    if not f:
+        return dict.fromkeys(("mac_href", "mac_button", "mac_others", "mac_way"), "")
+    url = html.escape(f["url"])
+    return {
+        "mac_href": f' data-href-macos="{url}"',
+        "mac_button": f'<span data-os="macos" hidden>{words["hero.macos"]}</span>',
+        "mac_others": f'<span data-os="macos" hidden>{words["hero.others_macos"]}</span>',
+        "mac_way": f'        <div class="way">\n          <h3>{words["get.macos"]}</h3>\n          <p>{words["get.macos_text"]}</p>\n'
+                   f'          <a class="btn" href="{url}" data-download="macos" data-place="get">{words["hero.macos"]}</a>\n'
+                   f'          {release_file(rel, "macos", words, lang)}\n        </div>',
+        "hero.others_windows": words["hero.others_windows_mac"], "hero.others_linux": words["hero.others_linux_mac"],
+        "facts.platforms_value": words["facts.platforms_value_mac"]}
+
+
 def weekly(series, keep=()):
     """A running total of more than DAILY days by the week, so a chart and its table grow by a point a week: the first
     day, the last, every seventh day back from the last, and the days in keep (a release's)."""
@@ -529,9 +549,11 @@ def weekly(series, keep=()):
 
 
 def platform_of(asset):
-    """Which system a release file is for, by its name: the installer is Windows', the archive Linux's."""
+    """Which system a release file is for, by its name: the installer is Windows', the archive Linux's, the disk image
+    macOS's."""
     name = asset.lower()
-    return "windows" if name.endswith((".exe", ".msi")) else "linux" if "linux" in name else "other"
+    return "windows" if name.endswith((".exe", ".msi")) else "linux" if "linux" in name else \
+        "macos" if name.endswith(".dmg") else "other"
 
 
 def published(folder):
@@ -611,7 +633,7 @@ def github(folder, out_on=None):
                   releases=[(v, by_release[tag]) for v, tag in zip(versions, stable)],
                   previews=sum(n for tag, n in by_release.items() if not version_key(tag)),
                   marks=sorted(marks.items()), out_on={v: out_on[v] for v in versions if v in out_on},
-                  platforms=[(p, platforms[p]) for p in ("windows", "linux", "other") if platforms.get(p)])
+                  platforms=[(p, platforms[p]) for p in ("windows", "linux", "macos", "other") if platforms.get(p)])
     repo = stats_rows(folder, "repo.csv")
     if repo:
         stars = {r["date"]: r["stars"] for r in sorted(repo, key=lambda r: r["date"])}
@@ -1698,6 +1720,7 @@ def build(out=ROOT / "_site", counts_key=COUNTS_KEY, counts_host=COUNTS_HOST, st
                       benchmarks=benchmarks(words[lang], lang, cards, clips), numbers=numbers(words[lang], lang, gh, totals),
                       file_windows=release_file(rel, "windows", words[lang], lang),
                       file_linux=release_file(rel, "linux", words[lang], lang))
+        values.update(mac_offer(rel, words[lang], lang))
         values.update({f"shot_{name}": shot(name, words[lang][alt], root) for name, alt in SHOTS.items()})
         values.update({f"shot_{name}_size": shot_size(name) for name in SHOTS})
         (out / page["folder"]).mkdir(parents=True, exist_ok=True)

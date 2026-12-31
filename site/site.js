@@ -82,24 +82,30 @@
   else wire();
 })();
 
-/* The hero's download is for the reader's own system: Linux's on a Linux computer, its label and its file, and
-   Windows' anywhere else, as it is without this file. The link beside it names the other one and the source. */
+/* The hero's download is for the reader's own system: Linux's on a Linux computer and macOS's on a Mac, its label and
+   its file, and Windows' anywhere else, as it is without this file. The page has macOS's only when the latest release
+   has a file for it. The link beside the button names the others and the source. An iPad says it is a Mac, but it has a
+   touch screen, which no Mac has. */
 (function () {
   "use strict";
   var agent = navigator.userAgent || "", data = navigator.userAgentData;
   var platform = data && data.platform ? data.platform : navigator.platform || agent;
-  if (!/linux/i.test(platform) || /android|cros/i.test(agent)) return;
+  var os = /linux/i.test(platform) && !/android|cros/i.test(agent) ? "linux"
+    : /^mac/i.test(platform) && !(navigator.maxTouchPoints > 1) ? "macos" : "";
+  if (!os) return;
 
-  function linux() {
+  function own() {
+    var links = document.querySelectorAll("[data-href-" + os + "]");
+    if (!links.length) return;  // no file for this system in the latest release
     Array.prototype.forEach.call(document.querySelectorAll("[data-os]"), function (label) {
-      label.hidden = label.getAttribute("data-os") !== "linux";
+      label.hidden = label.getAttribute("data-os") !== os;
     });
-    Array.prototype.forEach.call(document.querySelectorAll("[data-href-linux]"), function (link) {
-      link.setAttribute("href", link.getAttribute("data-href-linux"));
+    Array.prototype.forEach.call(links, function (link) {
+      link.setAttribute("href", link.getAttribute("data-href-" + os));
     });
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", linux);
-  else linux();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", own);
+  else own();
 })();
 
 /* The page's one motion. The hero's transcript arrives line by line, as the app shows a transcript while it is

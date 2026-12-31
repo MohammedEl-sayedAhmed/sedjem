@@ -32,8 +32,13 @@ h1 = "Meetings don’t speak one language."
 lead = '<span translate="no">Sedjem</span> turns Egyptian Arabic–English meetings and calls into transcripts on your own computer. The English words stay in English, and each speaker is told apart by voice.'
 windows = "Download for Windows"
 linux = "Download for Linux"
+macos = "Download for Mac"
 others_windows = "Linux, and the source"  # beside the Windows button
 others_linux = "Windows, and the source"  # beside the Linux button
+# the same when the latest release has a file for macOS, and the one beside its button
+others_windows_mac = "macOS, Linux, and the source"
+others_linux_mac = "Windows, macOS, and the source"
+others_macos = "Windows, Linux, and the source"
 caption = 'A made-up sprint planning as <span translate="no">Sedjem</span> writes it<span class="with-srt">, and its first lines exported as subtitles</span>.'
 
 [english]
@@ -94,6 +99,7 @@ download = "Download"
 download_value = "About 90&nbsp;MB, then a model of 778&nbsp;MB or 1.6&nbsp;GB"
 platforms = "Platforms"
 platforms_value = "Windows&nbsp;10 and&nbsp;11, Linux on&nbsp;x64"
+platforms_value_mac = "Windows&nbsp;10 and&nbsp;11, Linux on&nbsp;x64, macOS&nbsp;14 on Apple&nbsp;silicon"  # with a file for macOS
 assistants = "Assistants"
 assistants_value = '<span translate="no">Claude</span>, <span translate="no">Cursor</span> and <span translate="no">VS Code</span>, over&nbsp;MCP'
 licence = "Licence"
@@ -158,12 +164,13 @@ downloads = "Downloads, all releases"
 releases_title = "Downloads by release"
 release = "Release"
 previews = "Previews"
-platforms_title = "Windows and Linux"
+platforms_title = "Downloads by system"
 platform_share = "of downloads are for {{platform}}"
 platform = "System"
 share = "Share"
 windows = "Windows"
 linux = "Linux"
+macos = "macOS"
 other = "Other"
 views_title = "Repository page views"
 stars_title = "Stars"
@@ -315,6 +322,9 @@ windows = "Windows"
 windows_text = "Windows&nbsp;10 and&nbsp;11. The installer is about 90&nbsp;MB and installs for your user, without admin rights. It isn’t signed yet, so Windows SmartScreen warns about an unknown publisher: choose More info, then Run anyway."
 linux = "Linux"
 linux_text = 'Linux on x64. Unpack the archive and run <span translate="no" dir="ltr">Sedjem/Sedjem</span>.'
+# shown when the latest release has a file for macOS
+macos = "macOS"
+macos_text = "macOS&nbsp;14 or later, on a Mac with Apple silicon (M1 or newer). Open the file and drag Sedjem onto Applications. It isn’t signed by an Apple developer account, so macOS blocks the first start: open System Settings, then Privacy &amp; Security, and choose Open Anyway."
 source = "From source"
 source_text = "With Python 3.12, Git and uv:"
 code_alt = "The commands that run Sedjem from its source"

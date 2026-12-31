@@ -105,13 +105,16 @@ class SiteInBrowserTest(unittest.TestCase):
                               latest=fixture.write_release(tmp / "release"))
         # the same site counting on this computer's address, with a stand-in key
         cls.counting = build.build(tmp / "counting", counts_key=STAND_IN_KEY, counts_host="127.0.0.1")
+        # and one whose release has a file for macOS
+        cls.mac = build.build(tmp / "mac", latest=fixture.write_release(tmp / "mac-release", fixture.release_json(files=fixture.MAC_FILES)))
         # and without numbers: no stats, and no totals yet
         cls.plain = build.build(tmp / "plain", usage=tmp / "no-usage.json")
         cls.servers = [SiteServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(out)))
-                       for out in (cls.out, cls.counting, cls.plain)]
+                       for out in (cls.out, cls.counting, cls.plain, cls.mac)]
         for server in cls.servers:
             threading.Thread(target=server.serve_forever, daemon=True).start()
-        cls.base, cls.counting_base, cls.plain_base = (f"http://127.0.0.1:{server.server_address[1]}" for server in cls.servers)
+        cls.base, cls.counting_base, cls.plain_base, cls.mac_base = (
+            f"http://127.0.0.1:{server.server_address[1]}" for server in cls.servers)
         cls.playwright = sync_playwright().start()
         try:
             cls.browser = launch(cls.playwright, args=[NO_APTABASE])
@@ -323,6 +326,23 @@ class SiteInBrowserTest(unittest.TestCase):
                     labels = page.locator(".actions [data-os]")
                     on_show = labels.evaluate_all("ls => ls.filter(l => l.getClientRects().length).map(l => l.dataset.os)")
                     self.assertEqual(on_show, [shown, shown])
+
+    def test_a_mac_gets_its_own_download_when_the_release_has_one(self):
+        """The hero's button is the disk image on a Mac, and Windows' or Linux's elsewhere. An iPad says it is a Mac, but it
+        has a touch screen, and gets no disk image."""
+        touch = "Object.defineProperty(navigator, 'maxTouchPoints', {get: () => 5});"
+        for path in PAGES:
+            for platform, before, shown in (("macOS", (), "macos"), ("MacIntel", (), "macos"), ("MacIntel", (touch,), "windows"),
+                                            ("Linux x86_64", (), "linux"), ("Windows", (), "windows")):
+                with self.subTest(path, platform=platform, touch=bool(before)):
+                    page = self.open(path, 1440, platform=platform, base=self.mac_base, scripts_before=before)
+                    labels = page.locator(".actions [data-os]")
+                    on_show = labels.evaluate_all("ls => ls.filter(l => l.getClientRects().length).map(l => l.dataset.os)")
+                    self.assertEqual(on_show, [shown, shown])
+                    self.assertRegex(page.locator(".actions .btn").get_attribute("href"),
+                                     {"macos": r"\.dmg$", "windows": r"\.exe$", "linux": r"\.tar\.gz$"}[shown])
+            for width in (390, 1440):
+                self.assert_no_sideways_scroll(self.open(path, width, platform="macOS", base=self.mac_base), width)
 
     def test_the_phone_menu_opens_without_scripts(self):
         for path in PAGES:

@@ -100,7 +100,7 @@ COUNTED = {"page_view": {"page": ["en", "ar", "404"], "device": ["phone", "table
                          "theme": ["light", "dark", "system"], "referrer": None,
                          "source": ["none", "linkedin", "x", "facebook", "reddit", "youtube", "telegram", "whatsapp",
                                     "email"]},
-           "download": {"platform": ["windows", "linux", "source"], "place": ["hero", "get"], "page": ["en", "ar", "404"]}}
+           "download": {"platform": ["windows", "linux", "macos", "source"], "place": ["hero", "get"], "page": ["en", "ar", "404"]}}
 SYSTEM_PROPS = ["locale", "appVersion", "isDebug", "sdkVersion", "osName"]
 ENDPOINT = "https://eu.aptabase.com/api/v0/event"
 PAGE_OF = {"index.html": "en", "ar/index.html": "ar", "404.html": "404"}  # each page's name in the counts
@@ -678,7 +678,7 @@ class SiteTest(unittest.TestCase):
         source = (ROOT / "site" / "build.py").read_text(encoding="utf-8")
         numbers = {f"numbers.{key}" for key in re.findall(r'say\(["\'](\w+)["\'][,)]', source)}
         numbers |= {"numbers.months"} | {f"numbers.model_{engine}" for engine in build.ENGINES}
-        numbers |= {f"numbers.{system}" for system in ("windows", "linux", "other")}
+        numbers |= {f"numbers.{system}" for system in ("windows", "linux", "macos", "other")}
         # the census names its groups, breakdowns and values by the keys of its table in build.py
         numbers |= {f"numbers.{key}" for key in ("under", "over", "gb", "min", "visit_count", "visit_count_one")}
         # a count's forms, which form_of() picks by the number
@@ -691,7 +691,7 @@ class SiteTest(unittest.TestCase):
             "kind": ("installer", "linux_build", "source"), "gpu": ("none", "intel", "amd", "nvidia"),
             "hosted": ("local", "hosted"), "languages": ("ar", "en", "auto"), "devices": ("phone", "tablet", "desktop"),
             "referrers": ("none",), "sources": ("none",)}.items() for v in values}
-        numbers |= set(re.findall(r'words\["(get\.\w+)"\]', source))
+        numbers |= set(re.findall(r'words\["((?:get|hero|facts)\.\w+)"\]', source))
         numbers |= {f"benchmarks.{key}" for key in re.findall(r'tell\(["\'](\w+)["\'][,)]', source)}
         cards, _ = build.measured(build.bench_sources())
         numbers |= {f"benchmarks.{key}{end}" for key in build.BENCHMARKS for end in ("", "_line", "_table")}
@@ -985,7 +985,7 @@ class SiteTest(unittest.TestCase):
                 self.assertEqual(len(hrefs), 3)
                 self.assertTrue(any("docs" in h for h in hrefs) and any(h.endswith("/sedjem") for h in hrefs))
         script = (self.out / "site.js").read_text(encoding="utf-8")
-        self.assertIn('label.getAttribute("data-os") !== "linux"', script)
+        self.assertIn('label.getAttribute("data-os") !== os', script)
 
     def test_the_pictures_of_the_app_come_from_its_generator(self):
         """Every picture of the app is a capture made by docs/images/make/screenshots.py's "site" shot, in a
@@ -2780,7 +2780,45 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("var(--mono)", rule)
         self.assertIn("user-select: all", rule)
         script = (ROOT / "site" / "site.js").read_text(encoding="utf-8")
-        self.assertIn('link.setAttribute("href", link.getAttribute("data-href-linux"))', script)
+        self.assertIn('link.setAttribute("href", link.getAttribute("data-href-" + os))', script)
+
+    def test_macos_is_offered_only_with_a_file_for_it(self):
+        """A release with a disk image puts macOS in the hero, beside its button, in the facts and in a way of its own with
+        the file, its size and its SHA256. Without one, or without the release's details, no page names a download for it."""
+        name, size, sha = fixture.MAC_FILES["macos"]
+        url = f"https://github.com/MohammedEl-sayedAhmed/sedjem/releases/download/{fixture.TAG}/{name}"
+        pages, log = self.build(fixture.release_json(files=fixture.MAC_FILES))
+        self.assertEqual(log, "")
+        for lang, root in pages.items():
+            with self.subTest(lang):
+                (hero,) = root.find(lambda n: n.attrs.get("data-place") == "hero")
+                self.assertEqual(hero.attrs["data-href-macos"], url)
+                (actions,) = root.find(lambda n: "actions" in n.classes())
+                for link in actions.find(lambda n: n.tag == "a"):
+                    labels = {n.attrs["data-os"]: n for n in link.find(lambda n: "data-os" in n.attrs)}
+                    self.assertEqual(set(labels), {"windows", "linux", "macos"})
+                    self.assertIn("hidden", labels["macos"].attrs)
+                self.assertIn("macOS", labels["windows"].text(), "beside Windows' button")
+                self.assertIn("macOS", labels["linux"].text(), "and Linux's")
+                (way,) = root.find(lambda n: "way" in n.classes() and n.find(lambda c: c.attrs.get("data-download") == "macos"))
+                (link,) = way.find(lambda n: n.attrs.get("data-download") == "macos")
+                self.assertEqual((link.attrs["href"], link.attrs["data-place"]), (url, "get"))
+                self.assertEqual(way.find(lambda n: "file-name" in n.classes())[0].text(), name)
+                self.assertEqual(way.find(lambda n: n.tag == "code")[0].text(), sha)
+                self.assertIn("Open Anyway", way.text())
+                (facts,) = [n for n in root.find(lambda n: n.tag == "dd") if "Windows" in n.text() and "x64" in n.text()]
+                self.assertIn("macOS", facts.text())
+        for release in (None, False):
+            for lang, root in self.build(release)[0].items():
+                with self.subTest(lang, release=release):
+                    self.assertFalse(root.find(lambda n: "data-href-macos" in n.attrs or n.attrs.get("data-os") == "macos"
+                                               or n.attrs.get("data-download") == "macos"))
+                    self.assertFalse([n for n in root.find(lambda n: n.tag == "dd") if "x64" in n.text() and "macOS" in n.text()])
+
+    def test_a_disk_image_counts_as_macos(self):
+        self.assertEqual([build.platform_of(a) for a in ("Sedjem-0.10.0-macos-arm64.dmg", "Sedjem-0.10.0-setup.exe",
+                                                         "Sedjem-0.10.0-linux-x64.tar.gz", "notes.pdf")],
+                         ["macos", "windows", "linux", "other"])
 
     def test_the_sums_come_from_the_release(self):
         """SHA256SUMS.txt gives each file's SHA256 when the folder has it, and GitHub's digest otherwise; a file whose

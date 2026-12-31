@@ -1457,7 +1457,7 @@ class Totals(unittest.TestCase):
         self.assertEqual(site["sources"], {"none": 8, "tags": {"linkedin": 3, "other": 5}},
                          "a page view from before the tag counts as none; reddit (4 views by 2 visitors) and email "
                          "(1 by 1) are folded, since a tag needs 3 visitors, not 3 views")
-        self.assertEqual(site["downloads"], {"clicks": 5, "platforms": {"windows": 3, "linux": 1, "source": 1}})
+        self.assertEqual(site["downloads"], {"clicks": 5, "platforms": {"windows": 3, "linux": 1, "macos": 0, "source": 1}})
         self.assertEqual(site["skipped"], 6, "a tag the pages never send is left out with the rest")
         published = json.dumps(site)
         for private in ("E1", "S1", "D1", "intranet.example.corp", "github.com", '"SA"', '"DE"', "9F86D081884C7D65"):

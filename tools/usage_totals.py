@@ -146,7 +146,7 @@ WEBSITE = {"page_view": {"page": ("en", "ar", "404"), "device": ("phone", "table
                          "theme": ("light", "dark", "system"), "referrer": None,
                          "source": ("none", "linkedin", "x", "facebook", "reddit", "youtube", "telegram", "whatsapp",
                                     "email")},
-           "download": {"platform": ("windows", "linux", "source"), "place": ("hero", "get"), "page": ("en", "ar", "404")}}
+           "download": {"platform": ("windows", "linux", "macos", "source"), "place": ("hero", "get"), "page": ("en", "ar", "404")}}
 HOST = re.compile(r"[a-z0-9._:\[\]-]{1,60}")
 # What the month so far may hold of each part: its headline numbers, by their place in the month's totals, and
 # nothing else

@@ -646,9 +646,13 @@ and, in the menu, its name on show.
 
 ## The download
 
-The hero has one download, for the reader's own system: site.js shows Linux's on a Linux computer and Windows'
-anywhere else, which is also what the page shows without JavaScript. The link beside it names the other system and
-the source, and goes to the downloads section, where both are, with the licence and version line.
+The hero has one download, for the reader's own system: site.js shows Linux's on a Linux computer, macOS's on a Mac and
+Windows' anywhere else, which is also what the page shows without JavaScript. The link beside it names the other systems
+and the source, and goes to the downloads section, where all are, with the licence and version line.
+
+macOS is on the page only when the latest release has a disk image for it. Until then nothing names it, and a Mac sees
+Windows' button. A browser on a Mac doesn't say which processor it has, so the section says that the file is for Apple
+silicon.
 
 Each download is the latest release's file itself, which pages.yml reads through the API when it builds, and the
 version line is that release's. Under each button go the file's name and size, as GitHub's release page gives it,

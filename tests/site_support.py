@@ -109,6 +109,8 @@ USAGE_SO_FAR = {**USAGE, "so_far": SO_FAR}
 TAG = "v0.10.0"
 FILES = {"windows": ("Sedjem-0.10.0-setup.exe", 91924074, "d4e1374575e5b9c9c9f6cc727ee51e753646526cd4975318289bb8258a31291c"),
          "linux": ("Sedjem-0.10.0-linux-x64.tar.gz", 199486407, "663b79805b8c17d1243d30af02497b02a8c716650145966732fbe1c986f7f2a7")}
+# the same release with a disk image for macOS too
+MAC_FILES = {**FILES, "macos": ("Sedjem-0.10.0-macos-arm64.dmg", 104857600, "0f343b0931126a20f133d67c2b018a3b5e1a7f0a9b8c7d6e5f4a3b2c1d0e9f8a")}
 SUMS = "".join(f"{sha}  {name}\n" for name, _, sha in FILES.values())
 
 
