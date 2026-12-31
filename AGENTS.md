@@ -9,7 +9,7 @@ every change.
 Sedjem makes transcripts of Egyptian Arabic–English meetings and calls on the user's own computer, and labels each
 speaker by voice. It is a Python 3.12 app: a local web server with a plain HTML, CSS and JavaScript UI, shown in a
 desktop window (pywebview) or a browser tab. Local models run in a separate worker process, and nine hosted services
-can be used with the user's own API key. It ships for Windows and Linux; macOS is untested.
+can be used with the user's own API key. It ships for Windows and Linux, and for macOS on Apple silicon.
 [How Sedjem fits together](docs/16-architecture.md) has diagrams of the parts.
 
 ## Set up
@@ -91,7 +91,8 @@ The Linux tray's tests (`tests/test_tray_linux.py`) skip without `dbus-daemon` o
   `transcribe.py`. Only `transcribe.py` runs from the command line, and it reaches the other three through
   `--speakers`, `--voiceprint-model` and `--align`.
 - `tests/`: the unittest suites. `tests/test_ui*.py` drive a browser with Playwright.
-- `desktop/`: the PyInstaller build (`desktop/build.py`) and the Windows installer (`desktop/installer.iss`).
+- `desktop/`: the PyInstaller build (`desktop/build.py`), the Windows installer (`desktop/installer.iss`) and the disk image
+  for macOS (`desktop/dmg.py`).
 - `site/`: the website, built by `site/build.py` and published by the Pages workflow.
 - `docs/`: the numbered pages, the decision records in `docs/adr/` and `docs/agdr/`, and raw material in
   `docs/research/`.

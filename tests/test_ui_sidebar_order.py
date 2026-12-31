@@ -6,6 +6,7 @@ each port), and newest first when what was kept is unknown; and the choice by ke
 with demo transcripts (see tests/ui_support.py).
 Run: .venv/bin/python -m unittest discover -s tests -p "test_ui_sidebar_order.py" -v
 """
+import sys
 import time
 import unittest
 from datetime import datetime, timedelta
@@ -206,10 +207,13 @@ class SidebarOrder(UiTestCase):
         self.page.focus("#jobSearch")
         self.page.keyboard.press("Tab")  # the search, then the order
         self.assertEqual(self.page.evaluate("() => document.activeElement.id"), "jobSort")
-        self.page.keyboard.press("Enter")  # opens its list
-        self.page.keyboard.press("ArrowDown")
-        self.page.keyboard.press("ArrowDown")  # Title A to Z
-        self.page.keyboard.press("Enter")
+        if sys.platform == "darwin":  # the open list is macOS's own menu, which gets no keys from Playwright
+            self.page.keyboard.type("Title")
+        else:
+            self.page.keyboard.press("Enter")  # opens its list
+            self.page.keyboard.press("ArrowDown")
+            self.page.keyboard.press("ArrowDown")  # Title A to Z
+            self.page.keyboard.press("Enter")
         self.page.wait_for_function("() => document.getElementById('jobSort').value === 'title'")
         self.assertEqual(self.shown(), BY_TITLE)
         self.assertEqual(self.kept(), "title")

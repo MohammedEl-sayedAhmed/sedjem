@@ -47,7 +47,7 @@ All of this runs offline from the command line:
 
 Sedjem wraps the same pipeline in an app (`./app.sh`) that runs any of three local models,
 or one of nine hosted services with your own key, shows progress, and lets you play back, search, correct and
-export the transcript ([the app](09-app.md)). It also runs as a desktop app on Windows and Linux,
+export the transcript ([the app](09-app.md)). It also runs as a desktop app on Windows, Linux and macOS,
 with the local models downloaded from inside the app ([desktop app](10-desktop.md)).
 
 ## Main results
@@ -90,7 +90,7 @@ the usual measure (DER) and the charts are in [speaker labels](04-speaker-labels
 | [Recommendation](07-recommendation.md) | what to use when, and what to try next |
 | [Disk space and cleanup](08-disk-and-cleanup.md) | what the project puts on disk and how to remove it |
 | [The app](09-app.md) | using Sedjem, the model settings in `app/config.toml`, API keys, privacy |
-| [Desktop app](10-desktop.md) | Sedjem on Windows and Linux: running, building, the installer, what has been verified |
+| [Desktop app](10-desktop.md) | Sedjem on Windows, Linux and macOS: running, building, the installer, what has been verified |
 | [Assistants](11-assistants.md) | connecting Claude, Cursor or VS Code over MCP, also over HTTP on the same computer, the tools, resources and prompts, what assistants may see and do, starting transcriptions, the log |
 | [Updates](12-updates.md) | the two channels, the first-start question and what is sent to GitHub, *Update now* for each kind of install, updating by hand, nightly previews |
 | [The pipeline](14-pipeline.md) | what runs when for each change and release, reading a failed run, cutting and undoing a release, the security checks, the rules for public text, signing |

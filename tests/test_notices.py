@@ -148,7 +148,7 @@ class Installed(unittest.TestCase):
                 options = [o for o in re.findall(rb"[^\0]*--enable-[^\0]*", data) if b"--enable-version3" in o][0].decode().split()
                 self.assertIn("--enable-version3", options)
                 self.assertFalse({"--enable-gpl", "--enable-nonfree", "--enable-libx264", "--enable-libx265"} & set(options))
-                self.assertNotRegex(data, rb"libx26[45][\w.-]*\.(?:so|dll)", "no library that it loads")
+                self.assertNotRegex(data, rb"libx26[45][\w.-]*\.(?:so|dll|dylib)", "no library that it loads")
         self.assertFalse([f.name for f in dist.files or [] if re.match(r"libx26[45]", f.name)])
         # the release of our wheels, which has the source of every library in them
         self.assertRegex(notices.table()["packages"]["av"]["source"],

@@ -38,6 +38,7 @@ the packages those need in turn, for Linux and Windows on Python 3.12 (the workf
 """
 import argparse
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -60,8 +61,9 @@ LOCKS = [
     ("clicks.txt", [f"{FOLDER}/clicks.in"], []),
 ]
 # The systems the workflows run on, as uv names them for --python-platform, with their sys_platform: ubuntu-24.04
-# (glibc 2.39) and windows-latest
-SYSTEMS = {"x86_64-manylinux_2_39": "linux", "x86_64-pc-windows-msvc": "win32"}
+# (glibc 2.39), windows-latest and macos-15 (Apple silicon)
+SYSTEMS = {"x86_64-manylinux_2_39": "linux", "x86_64-pc-windows-msvc": "win32", "aarch64-apple-darwin": "darwin"}
+OLDEST_MACOS = "14.0"  # as in desktop/build.py: uv would take 13, which onnxruntime has no wheel for
 CHECK = re.compile(r"# Made from (.+); check sha256:([0-9a-f]{64})")
 # NAME==VERSION, or NAME @ ADDRESS with the address of a wheel
 PACKAGE = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)(?:==| @ )([^\s;\\]+)(?:\s*;\s*([^\\]+?))?\s*\\?")
@@ -207,7 +209,8 @@ def compile_lock(uv, name, inputs, constraints, extra, flags, root, system=None)
     stdin = [*([] if inputs else ["setuptools"]), *extra]
     command += [*(inputs or []), *(["-"] if stdin else [])]
     done = subprocess.run(command, cwd=root, input="".join(f"{line}\n" for line in stdin), text=True,
-                          stdout=subprocess.PIPE if system else None)
+                          stdout=subprocess.PIPE if system else None,
+                          env={**os.environ, "MACOSX_DEPLOYMENT_TARGET": OLDEST_MACOS})
     if done.returncode != 0:
         sys.exit(f"uv pip compile failed for {FOLDER}/{name}{f' on {system}' if system else ''} "
                  f"(exit code {done.returncode})")

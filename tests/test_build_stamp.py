@@ -109,7 +109,8 @@ class Bundle(unittest.TestCase):
                     mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__,
                                                   "notices": notices}), \
                     mock.patch.dict(build.os.environ, {"SEDJEM_VERSION": "0.2.1-preview.20261021", "SEDJEM_CHANNEL": "preview"}), \
-                    mock.patch.object(build, "put_back") as put_back, mock.patch("builtins.print"):
+                    mock.patch.object(build, "put_back") as put_back, mock.patch.object(build, "finish_app"), \
+                    mock.patch("builtins.print"):
                 build.main()
                 self.assertFalse(stamp_file.exists(), "a source checkout never keeps a stamp")
                 self.assertEqual(put_back.mock_calls, [mock.call(root / "dist" / "Sedjem" / "_internal")]

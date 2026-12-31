@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the desktop app with PyInstaller into dist/Sedjem/ (Sedjem.exe on Windows).
+"""Build the desktop app with PyInstaller into dist/Sedjem/ (Sedjem.exe on Windows), and on macOS also dist/Sedjem.app.
 
   python desktop/build.py              windowed build (no console window)
   python desktop/build.py --console    with a console, to see errors while debugging
@@ -7,7 +7,7 @@
 Build on the system you build for (Windows builds on Windows): PyInstaller does not cross-compile.
 The models are not bundled; the app downloads them (Settings → Models). Needs the
 packages in .github/locks/source.txt (docs/10-desktop.md, Build it). The Windows installer is made from the
-result with Inno Setup: iscc desktop/installer.iss
+result with Inno Setup: iscc desktop/installer.iss, and the disk image for macOS with python desktop/dmg.py
 
 Every build carries a stamp, app/_build.json, so that the app knows what it is running (for updates):
   {"version": "0.2.1-preview.20261021", "commit": "<sha>", "date": "<commit date>",
@@ -32,11 +32,16 @@ On Windows, Sedjem.exe also gets a version resource (PyInstaller's --version-fil
 Windows shows in the file's properties: Sedjem as the product and the description, the author as the company, the
 copyright, Sedjem.exe as the original file name, the version in full as the product version
 (0.3.1-preview.20261030), and as the four numbers an .exe holds (0.3.1.0).
+
+On macOS, Sedjem.app gets what PyInstaller's options can't say (finish_app): the version, the oldest macOS it runs on,
+the copyright and THIRD-PARTY-NOTICES. Any change breaks the app's signature, and a Mac with Apple silicon starts no
+app without one, so it is signed again: ad hoc, which names no author (docs/10-desktop.md, The disk image for macOS).
 """
 import argparse
 import importlib.metadata
 import json
 import os
+import plistlib
 import re
 import shutil
 import struct
@@ -54,6 +59,8 @@ AUTHOR = "Mohammed El-sayed Ahmed"
 # a package, and its file with Intel's MKL and NVIDIA's CUDA runtime inside: their licences let it be passed on only as
 # it is (desktop/licences/mkl and cuda)
 UNCHANGED = ("ctranslate2", "ctranslate2.libs/libctranslate2-*")
+BUNDLE_ID = "app.sedjem.Sedjem"  # macOS keeps permissions and settings by this name, so it never changes
+OLDEST_MACOS = "14.0"  # what PyAV's and onnxruntime's libraries for Apple silicon are built for
 
 
 def utc(moment):
@@ -135,6 +142,24 @@ def tray_options(platform, sep=os.pathsep):
     elif platform.startswith("linux"):
         opts += ["--hidden-import", "jeepney.io.blocking"]
     return opts
+
+
+def finish_app(app, notices_file, version):
+    """dist/Sedjem.app as it is given out (see the top): its Info.plist and the notices, and then a new signature. The
+    notices go where PyInstaller puts data files, Contents/Resources, with a link in Contents/Frameworks, where the app
+    looks for them."""
+    plist = app / "Contents" / "Info.plist"
+    info = plistlib.loads(plist.read_bytes())
+    info.update(CFBundleShortVersionString=version, CFBundleVersion=".".join(map(str, version_numbers(version)[:3])),
+                LSMinimumSystemVersion=OLDEST_MACOS, NSHumanReadableCopyright=f"Copyright (C) 2026 {AUTHOR}")
+    plist.write_bytes(plistlib.dumps(info))
+    shutil.copyfile(notices_file, app / "Contents" / "Resources" / notices_file.name)
+    link = app / "Contents" / "Frameworks" / notices_file.name
+    link.unlink(missing_ok=True)
+    link.symlink_to(Path("..", "Resources", notices_file.name))
+    # the libraries inside have PyInstaller's ad hoc signatures already; this one is for the app around them
+    subprocess.run(["codesign", "--force", "--sign", "-", str(app)], check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
 
 
 def tests_only(locks=LOCKS):
@@ -232,6 +257,8 @@ def main():
     icon = ROOT / "desktop" / "sedjem.ico"
     if sys.platform == "win32" and icon.exists():
         opts += ["--icon", str(icon)]
+    if sys.platform == "darwin":
+        opts += ["--icon", str(ROOT / "desktop" / "sedjem.icns"), "--osx-bundle-identifier", BUNDLE_ID]
     if sys.platform == "win32":  # the version resource (see the top), kept in build/ with PyInstaller's other files
         resource_file = ROOT / "build" / "version-info.txt"
         resource_file.parent.mkdir(parents=True, exist_ok=True)
@@ -261,6 +288,10 @@ def main():
         sys.exit(f"desktop/build.py: Linux can't load these files after strip: {', '.join(broken)}")
     listed, projects = notices.write(work, ROOT / "dist" / "Sedjem" / "_internal", ROOT)
     exe = ROOT / "dist" / "Sedjem" / ("Sedjem.exe" if sys.platform == "win32" else "Sedjem")
+    if sys.platform == "darwin":
+        bundle = ROOT / "dist" / "Sedjem.app"
+        finish_app(bundle, listed, info["version"])
+        exe = bundle / "Contents" / "MacOS" / "Sedjem"
     print(f"\nbuilt {exe}: Sedjem {info['version']} ({info['channel']}), commit {info['commit'] or 'unknown'}")
     print(f"with the licences of the {projects} other projects in it, in {listed}")
     print(f"check it with: {exe} --self-test --report selftest.json")

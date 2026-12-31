@@ -1,11 +1,12 @@
-# The desktop app (Windows and Linux)
+# The desktop app (Windows, Linux and macOS)
 
 Sedjem ([the app](09-app.md)) also runs as a desktop application, with its own window, a Start menu
-or application menu entry, models downloaded from inside the app, and a Windows build and installer.
+or application menu entry, models downloaded from inside the app, a Windows build and installer, and an app for macOS.
 It is the same code, the local server and the web interface, shown in a native window, so every
 feature works the same way in the browser and on the desktop.
 
-It builds, installs and runs on both systems, and the checks below pass. It can update itself
+It builds, installs and runs on Windows and Linux, and the checks below pass. macOS is newer and has
+[less](#the-disk-image-for-macos). It can update itself
 ([updates](12-updates.md)), and on Windows it is on winget too
 ([winget](#winget)). Code signing, updating the Linux build in place and Linux packages are not done yet (see the
 end of this page).
@@ -16,6 +17,7 @@ end of this page).
 |---|---|---|
 | Linux | `./app.sh --desktop` | `dist/Sedjem/Sedjem` |
 | Windows | `.\app.cmd` (after the one-time setup below) | Start menu → Sedjem (installer), or `Sedjem.exe` |
+| macOS | `./app.sh --desktop` | Sedjem in *Applications*, from the [disk image](#the-disk-image-for-macos) |
 
 To set up on Windows from source, once: install Python 3.12, then in the project folder, in PowerShell
 or the Command Prompt, run `py -3.12 -m venv .venv` and
@@ -203,6 +205,8 @@ the screen and a shut-down; the packaged Linux build; and KDE Plasma, which was 
   `~/.local/share/applications/sedjem.desktop`, the menu entry that Sedjem keeps, and
   `~/.config/autostart/sedjem.desktop`, the start-up entry, when *Start Sedjem when you sign in* was on. The data
   folder, `~/.local/share/sedjem`, stays until it is deleted.
+- macOS build: quit Sedjem and move it from *Applications* to the Bin. The data folder,
+  `~/Library/Application Support/Sedjem`, stays until it is deleted.
 - From source: delete the project folder, which holds the data too
   ([disk space and cleanup](08-disk-and-cleanup.md)).
 
@@ -241,6 +245,7 @@ pip install --require-hashes --no-build-isolation -r .github/locks/source.txt
 python desktop/build.py              # dist/Sedjem/ (Sedjem.exe on Windows); --console to debug
 dist/Sedjem/Sedjem --self-test     # on Windows add --report selftest.json (a windowed app has no console)
 iscc desktop/installer.iss           # Windows only (Inno Setup 6): dist/Sedjem-<version>-setup.exe
+python desktop/dmg.py               # macOS only: dist/Sedjem-<version>-macos-arm64.dmg
 ```
 
 Build on the system you are building for, since PyInstaller doesn't cross-compile. The build is one
@@ -251,7 +256,8 @@ runs the model worker (`Sedjem --transcribe …`), so each transcription still g
 and the assistants' MCP server (`Sedjem --mcp`).
 
 The two locks are made for Python 3.12 and have the packages of the released app. A setup from source with `requirements.txt`
-can't build it, because PyAV's own wheel has x264 and x265 ([FFmpeg in PyAV](#ffmpeg-in-pyav)).
+can't build it, because PyAV's own wheel has x264 and x265 ([FFmpeg in PyAV](#ffmpeg-in-pyav)). On macOS the locks still
+have that wheel, so the build stops at the licence check until there is one of our own for macOS.
 
 Build in an environment without the packages of `requirements-dev.txt`. PyInstaller follows every import it can:
 with the tests' MCP SDK installed, huggingface_hub would bring it into the app, with pydantic, starlette and others.
@@ -273,7 +279,7 @@ with the two locks, in PowerShell: with pip, checking that `.\app.cmd` starts it
 that its self-test passes. [The pipeline](14-pipeline.md) describes all the workflows.
 
 The GitHub Actions workflow [`.github/workflows/desktop.yml`](../.github/workflows/desktop.yml)
-builds and checks the app on Windows and Linux. It runs the unit tests, then, in another environment
+builds and checks the app on Windows, Linux and macOS. It runs the unit tests, then, in another environment
 without the test tools ([locks](14-pipeline.md#locks)), a self-test from source and the build, and a
 self-test of the build; on Windows also the real-model test, a native-window test and the installer,
 which it uploads and keeps for 7 days. It runs when started by hand
@@ -281,8 +287,34 @@ which it uploads and keeps for 7 days. It runs when started by hand
 changes how the app is built or started, for a release from the Release workflow
 ([cutting a release](14-pipeline.md#cutting-a-release)) or a version tag pushed by hand, and for the
 nightly previews below, so it doesn't use Actions minutes on every push. A release or a preview also
-publishes the Windows installer, the Linux archive and `SHA256SUMS.txt` on GitHub, as a release or a
+publishes the Windows installer, the Linux archive, the disk image for macOS and `SHA256SUMS.txt` on GitHub, as a release or a
 pre-release.
+
+## The disk image for macOS
+
+On macOS `desktop/build.py` also makes `dist/Sedjem.app`, and `desktop/dmg.py` packs it into
+`Sedjem-<version>-macos-arm64.dmg`. Open the image and drag Sedjem onto the *Applications* folder in it. It is for Macs
+with Apple silicon and macOS 14 or later, which is what the libraries of PyAV and ONNX Runtime are built for.
+
+The app isn't signed with an Apple developer account, nor checked by Apple (notarised). So when the image comes from a
+browser, macOS blocks the first start and says that it could not verify the app. To open it anyway, choose *Done*, open
+*System Settings → Privacy & Security*, and choose *Open Anyway* beside Sedjem. That is needed once for each version. The
+build signs the app ad hoc, without a name, since a Mac with Apple silicon starts no program without a signature.
+
+macOS may also ask whether Sedjem can receive the keys you press in other apps (*Input Monitoring*). Sedjem doesn't need
+it, and works when you refuse.
+
+What the app doesn't have on macOS yet:
+
+- a tray icon, so closing the window quits Sedjem, and stops a transcription that is running;
+- notifications, and *Start Sedjem when you sign in*;
+- *Update now*: download the new image, and replace the app in *Applications*. The data folder stays.
+
+Cohere can run on the Mac's GPU, through Metal. Whisper runs on the processor, since CTranslate2 has no support for
+Apple's GPUs.
+
+The icon, `desktop/sedjem.icns`, is `docs/brand/sedjem-icon-colour.svg` at 824 of 1024 pixels, the margin of macOS's own
+icons, in the ten sizes that `iconutil` takes.
 
 ## Third-party notices
 
@@ -514,7 +546,8 @@ hand. The tray has [a section of its own](#what-was-checked-and-what-not-yet).
   changed ([updates](12-updates.md)).
 - Updating in place on Linux. *Update now* runs the new installer on Windows, but on Linux it unpacks the
   new build beside the old one ([updates](12-updates.md)).
-- macOS. pywebview and PyInstaller support it, but it hasn't been built or tested by the project.
+- macOS: a signature of an Apple developer account, a tray icon, notifications, the start at sign-in, *Update now*, and a
+  build for Intel processors ([the disk image for macOS](#the-disk-image-for-macos)).
 - Linux packages. There is no AppImage or .deb yet.
 - Windows before 10 may lack WebView2, and the installer doesn't bundle its bootstrapper; Sedjem
   then opens in a browser window.

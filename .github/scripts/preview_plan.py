@@ -221,7 +221,9 @@ def notes(repo, version, commit, base):
         f"- Windows 10 and 11: `Sedjem-{version}-setup.exe` installs for your user, without admin rights. It isn't "
         "signed, so SmartScreen warns about an unknown publisher: choose More info, then Run anyway.",
         f"- Linux (x64): unpack `Sedjem-{version}-linux-x64.tar.gz` and run `Sedjem/Sedjem`.",
-        "- `SHA256SUMS.txt` has the checksums of both.",
+        f"- macOS 14 or later, on Apple silicon: open `Sedjem-{version}-macos-arm64.dmg` and drag Sedjem onto "
+        "Applications. macOS blocks the first start: open System Settings, then Privacy & Security, and choose Open Anyway.",
+        "- `SHA256SUMS.txt` has the checksums of all three.",
         "",
         f"A new preview is built each night when {BRANCH} has changed and its tests have passed. Previews are "
         f"removed after {KEEP_DAYS} days, except the newest.",

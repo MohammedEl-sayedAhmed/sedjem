@@ -84,14 +84,14 @@ texts = ["bwlame/LICENSE.txt"]
 name = "Opus"
 version = "1.6.1"
 licence = "BSD-3-Clause"
-files = ["libopus-*"]
+files = ["libopus-*", "libopus.*.dylib"]
 texts = ["opus/COPYING.txt"]
 
 [[packages.av.libraries]]
 name = "dav1d"
 version = "1.5.4"
 licence = "BSD-2-Clause"
-files = ["libdav1d-*"]
+files = ["libdav1d-*", "libdav1d.*.dylib"]
 texts = ["dav1d/COPYING.txt", "libvpx/x86inc-LICENSE.txt"]
 note = "With x264's x86inc.asm (ISC)."
 
@@ -99,7 +99,7 @@ note = "With x264's x86inc.asm (ISC)."
 name = "SVT-AV1"
 version = "4.3.0"
 licence = "BSD-3-Clause-Clear, with the Alliance for Open Media Patent License 1.0"
-files = ["libsvtav1enc-*"]
+files = ["libsvtav1enc-*", "libsvtav1enc.*.dylib"]
 texts = [
     "svt-av1/LICENSE.txt", "svt-av1/LICENSE-BSD2.txt", "svt-av1/PATENTS.txt", "svt-av1/fastfeat-LICENSE.txt",
     "svt-av1/safestringlib-LICENSE.txt", "svt-av1/vector.c.txt", "dav1d/COPYING.txt", "libvpx/x86inc-LICENSE.txt",
@@ -112,7 +112,7 @@ Peter Goldsborough's vector.c (MIT) and x264's x86inc.asm (ISC)."""
 name = "libvpx"
 version = "1.17.0"
 licence = "BSD-3-Clause"
-files = ["libvpx-*"]
+files = ["libvpx-*", "libvpx.*.dylib"]
 texts = ["libvpx/LICENSE.txt", "libvpx/PATENTS.txt", "libvpx/x86inc-LICENSE.txt"]
 note = "With x264's x86inc.asm (ISC)."
 
@@ -120,14 +120,14 @@ note = "With x264's x86inc.asm (ISC)."
 name = "libwebp"
 version = "1.6.0"
 licence = "BSD-3-Clause"
-files = ["libwebp-*", "libwebpmux-*", "libsharpyuv-*"]
+files = ["libwebp-*", "libwebpmux-*", "libsharpyuv-*", "libwebp.*.dylib", "libwebpmux.*.dylib", "libsharpyuv.*.dylib"]
 texts = ["libwebp/COPYING.txt", "libwebp/PATENTS.txt"]
 
 [[packages.av.libraries]]
 name = "VMAF"
 version = "3.2.1"
 licence = "BSD-2-Clause-Patent"
-files = ["libvmaf-*"]
+files = ["libvmaf-*", "libvmaf.*.dylib"]
 texts = [
     "vmaf/LICENSE.txt", "vmaf/svm.h.txt", "vmaf/iqa-convolve.c.txt", "vmaf/psnr_hvs.c.txt", "vmaf/pdjson-UNLICENSE.txt",
     "vmaf/mkdirp-Readme.txt", "libvpx/x86inc-LICENSE.txt",
@@ -260,25 +260,30 @@ texts = ["openssl/LICENSE.txt"]
 [packages.ctranslate2]
 version = "4.8.4"
 texts = ["ctranslate2/LICENSE.txt"]
-own = ["libctranslate2-*", "ctranslate2.dll"]
-# From its recipe at v4.8.4 (python/tools/prepare_build_environment_*.sh, .gitmodules and CMakeLists.txt)
+own = ["libctranslate2-*", "ctranslate2.dll", "libctranslate2.*.dylib"]
+# From its recipe at v4.8.4 (python/tools/prepare_build_environment_*.sh, .gitmodules and CMakeLists.txt). The library
+# for Apple silicon has ruy and macOS's own Accelerate in place of MKL, oneDNN and CUDA, and none of the code for AVX and
+# CUDA, so those entries name the libraries for x64
 
 [[packages.ctranslate2.libraries]]
 name = "Intel oneAPI Math Kernel Library"
 version = "2025.3.0"
 licence = "Intel Simplified Software License"
+files = ["libctranslate2-*", "ctranslate2.dll"]
 texts = ["mkl/LICENSE.txt", "mkl/third-party-programs.txt"]
 
 [[packages.ctranslate2.libraries]]
 name = "oneDNN"
 version = "3.1.1"
 licence = "Apache-2.0"
+files = ["libctranslate2-*", "ctranslate2.dll"]
 texts = ["onednn/LICENSE.txt", "onednn/THIRD-PARTY-PROGRAMS.txt"]
 
 [[packages.ctranslate2.libraries]]
 name = "NVIDIA CUDA runtime"
 version = "12.8"
 licence = "NVIDIA CUDA Toolkit End User License Agreement"
+files = ["libctranslate2-*", "ctranslate2.dll"]
 texts = ["cuda/License.txt"]
 note = "The other CUDA libraries are not bundled; Sedjem downloads them when asked."
 
@@ -306,6 +311,7 @@ texts = ["gcc/COPYING.RUNTIME.txt", "ffmpeg/COPYING.GPLv3.txt"]
 [[packages.ctranslate2.libraries]]
 name = "Thrust, CUB and libcu++ (CCCL)"
 licence = "Apache-2.0 WITH LLVM-exception, and others for parts"
+files = ["libctranslate2-*", "ctranslate2.dll"]
 texts = ["cccl/LICENSE.txt"]
 
 [[packages.ctranslate2.libraries]]
@@ -327,12 +333,14 @@ texts = ["bs-thread-pool/LICENSE.txt"]
 [[packages.ctranslate2.libraries]]
 name = "avx_mathfun"
 licence = "MIT AND Zlib"
+files = ["libctranslate2-*", "ctranslate2.dll"]
 texts = ["avx_mathfun/avx_mathfun.h.txt"]
 
 [[packages.ctranslate2.libraries]]
 name = "avx512_mathfun (SIMD_Utils)"
 version = "0.2.5"
 licence = "BSD-2-Clause"
+files = ["libctranslate2-*", "ctranslate2.dll"]
 texts = ["ctranslate2/simd_utils-LICENSE.txt"]
 
 [[packages.ctranslate2.libraries]]
@@ -356,12 +364,21 @@ texts = ["pybind11/LICENSE.txt"]
 [[packages.ctranslate2.libraries]]
 name = "PyTorch and Caffe2, their softmax and layer norm kernels"
 licence = "BSD-3-Clause"
+files = ["libctranslate2-*", "ctranslate2.dll"]
 texts = ["ctranslate2/layer_norm_gpu.cu.txt"]
 
 [[packages.ctranslate2.libraries]]
 name = "FasterTransformer and Marian, their top-k kernels"
 licence = "Apache-2.0 AND MIT"
+files = ["libctranslate2-*", "ctranslate2.dll"]
 texts = ["ctranslate2/topk_gpu.cu.txt", "sherpa-onnx/LICENSE.txt"]
+
+[[packages.ctranslate2.libraries]]
+name = "ruy"
+version = "363f252289fb7a1fba1703d99196524698cb884d"
+licence = "Apache-2.0"
+files = ["libctranslate2.*.dylib"]
+texts = ["sherpa-onnx/LICENSE.txt"]
 
 [packages.faster-whisper]
 version = "1.2.1"
@@ -386,7 +403,7 @@ licence = "BSD-3-Clause, BSD-3-Clause-Open-MPI, and GPL-3.0-or-later WITH GCC-ex
 files = ["libscipy_openblas*"]
 
 [packages.onnxruntime]
-own = ["libonnxruntime*", "onnxruntime*.dll"]
+own = ["libonnxruntime*", "onnxruntime*.dll", "onnxruntime_pybind11_state.so"]
 
 [packages.proxy-tools]
 version = "0.1.0"
@@ -401,7 +418,15 @@ version = "2.1.1"
 name = "libffi"
 licence = "MIT"
 texts = ["libffi/LICENSE.txt", "libffi/cffi-LICENSE.txt"]
-note = "Version 3.4.6 on Linux, with the first text. On Windows, cffi's own older copy, with the second."
+note = "Version 3.4.6 on Linux, with the first text. On Windows, cffi's own older copy, with the second. On macOS it is the system's."
+
+[packages.pyobjc-framework-security]
+version = "13.0"
+texts = ["pyobjc/License.txt"]
+
+[packages.pyobjc-framework-uniformtypeidentifiers]
+version = "13.0"
+texts = ["pyobjc/License.txt"]
 
 [packages.pyyaml]
 version = "6.0.5"
@@ -501,7 +526,7 @@ own = ["libsherpa-onnx-*", "sherpa-onnx-*.dll"]
 name = "ONNX Runtime"
 version = "1.28.2"
 licence = "MIT"
-files = ["libonnxruntime.so", "onnxruntime.dll"]
+files = ["libonnxruntime.so", "onnxruntime.dll", "libonnxruntime.dylib"]
 texts = ["onnxruntime/LICENSE.txt", "onnxruntime/ThirdPartyNotices.txt"]
 
 [[packages.sherpa-onnx-core.libraries]]
@@ -616,7 +641,7 @@ name = "mpg123"
 version = "1.32.3"
 licence = "LGPL-2.1"
 source = "https://sourceforge.net/projects/mpg123/files/mpg123/1.32.3/mpg123-1.32.3.tar.bz2"
-files = ["libsndfile_*.so"]
+files = ["libsndfile_*.so", "libsndfile_*.dylib"]
 texts = ["gnutls/COPYING.LESSERv2.txt"]
 
 [[packages.soundfile.libraries]]
@@ -634,7 +659,7 @@ texts = ["tokenizers/LICENSE.txt"]
 
 [packages.transcribe-cpp-native]
 version = "0.6.0"
-own = ["libtranscribe.so", "transcribe.dll"]
+own = ["libtranscribe.so", "transcribe.dll", "libtranscribe.dylib"]
 
 [[packages.transcribe-cpp-native.libraries]]
 name = "ggml"
@@ -771,6 +796,7 @@ note = "The text is the one Python for Windows gives for the same files."
 "opus/COPYING.txt" = "https://ftp.osuosl.org/pub/xiph/releases/opus/opus-1.6.1.tar.gz, COPYING"
 "proxy-tools/LICENSE.txt" = "https://raw.githubusercontent.com/jtushman/proxy_tools/master/LICENSE.txt (the project has no tag for 0.1.0, and its archive on PyPI has no licence file)"
 "pybind11/LICENSE.txt" = "https://raw.githubusercontent.com/pybind/pybind11/v3.0.0/LICENSE"
+"pyobjc/License.txt" = "https://raw.githubusercontent.com/ronaldoussoren/pyobjc/v13.0/pyobjc-framework-UniformTypeIdentifiers/License.txt (the same file in pyobjc-framework-Security)"
 "python/Hacl_Hash_SHA2.c.txt" = "https://raw.githubusercontent.com/python/cpython/v3.12.10/Modules/_hacl/Hacl_Hash_SHA2.c, the licence at its top (the same in v3.12.16)"
 "python/blake2b.c.txt" = "https://raw.githubusercontent.com/python/cpython/v3.12.10/Modules/_blake2/impl/blake2b.c, the notice at its top (the same in v3.12.16)"
 "python/cc0-1.0.txt" = "https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt"
