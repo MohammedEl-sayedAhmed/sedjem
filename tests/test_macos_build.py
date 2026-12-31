@@ -137,7 +137,7 @@ class Workflow(unittest.TestCase):
         (step,) = [s for s in self.jobs["build"]["steps"] if s.get("name") == "Self-test the build (macOS)"]
         self.assertEqual(step["if"], "runner.os == 'macOS'")
         order = ('"$BUILD_PYTHON" desktop/dmg.py', dmg.image_name("$VERSION", "arm64"), "codesign --verify --deep --strict",
-                 "--self-test")
+                 "--self-test --window")
         places = [step["run"].index(part) for part in order]
         self.assertEqual(places, sorted(places))
 

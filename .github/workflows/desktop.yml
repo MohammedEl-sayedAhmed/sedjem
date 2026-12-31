@@ -210,7 +210,7 @@ jobs:
         run: dist/Sedjem/Sedjem --self-test --report selftest-build.json
 
       - name: Self-test the build (macOS)
-        # the app itself, from the disk image: what a person drags onto Applications
+        # the app itself, from the disk image: what a person drags onto Applications. With its window, in WebKit
         if: runner.os == 'macOS'
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -225,7 +225,7 @@ jobs:
           app="$RUNNER_TEMP/Sedjem.app"
           codesign --verify --deep --strict "$app"
           test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION"
-          "$app/Contents/MacOS/Sedjem" --self-test --report selftest-build.json
+          "$app/Contents/MacOS/Sedjem" --self-test --window --report selftest-build.json
 
       - name: Self-test the build (Windows)
         if: runner.os == 'Windows'
