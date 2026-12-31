@@ -14,6 +14,8 @@ import unittest
 
 from ui_support import UiTestCase
 
+from app import desktop
+
 
 class Session(UiTestCase):
     def fresh_page(self):
@@ -49,6 +51,34 @@ class Session(UiTestCase):
         self.assertNotIn(200, statuses)
         self.assertEqual(page.evaluate("fetch('/api/status').then(r => r.status)"), 401)
 
+
+    def native_page(self, before, between):
+        """The desktop window's page, with a stand-in for pywebview's bridge that comes as the real one does: the object
+        without functions `before` ms after the page loads, and the functions with the event `between` ms later."""
+        _, page = self.fresh_page()
+        page.add_init_script(f"""window.addEventListener("load", () => setTimeout(() => {{
+            window.pywebview = {{ api: {{}} }};
+            setTimeout(() => {{
+              window.pywebview.api.session = async () => {json.dumps(self.app.session.secret)};
+              window.dispatchEvent(new CustomEvent("pywebviewready"));
+            }}, {between});
+          }}, {before}));""")
+        return page
+
+    def test_the_desktop_window_waits_for_the_functions_of_its_bridge(self):
+        """The API refuses the page's first requests while the bridge has no functions yet, or none at all for longer than a
+        browser's page would wait. The page waits for them, and never says that it has no access."""
+        for name, before, between in (("refused between the two steps", 0, 700), ("a slow computer", 2500, 0)):
+            with self.subTest(name):
+                page = self.native_page(before, between)
+                if between:  # hold the answers to the first requests until the bridge is there without its functions
+                    def hold(route):
+                        page.wait_for_function("() => window.pywebview")
+                        route.continue_()
+                    page.route("**/api/**", hold, times=1)
+                page.goto(desktop.native_address(f"{self.base}/"))
+                page.wait_for_function("() => typeof S !== 'undefined' && S.status", timeout=15_000)
+                self.assertEqual(page.locator("#noAccess").count(), 0)
 
     def test_the_preferences_in_the_data_folder_are_shown_and_kept(self):
         prefs = self.app.cfg.storage / "page.json"

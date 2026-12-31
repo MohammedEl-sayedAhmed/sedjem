@@ -111,9 +111,16 @@ const TOKEN_KEY = "sedjem-token";
 let token = (() => { try { return sessionStorage.getItem(TOKEN_KEY); } catch (e) { return null; } })();
 const authHeaders = () => (token ? { "X-Sedjem-Token": token } : {});
 
+// The bridge appears a moment after the page loads, in two steps: window.pywebview without functions, and then its
+// functions and the event. So only the function says that it is ready. The desktop window (its address says so, app/desktop.py)
+// always gets one, on a slow computer late; a browser never does.
+const NATIVE = new URLSearchParams(location.search).get("window") === "native";
 async function signIn() {
-  if (!window.pywebview) {  // the bridge appears a moment after the page loads
-    await new Promise((resolve) => { window.addEventListener("pywebviewready", resolve, { once: true }); setTimeout(resolve, 1500); });
+  if (!window.pywebview?.api?.session) {
+    await new Promise((resolve) => {
+      window.addEventListener("pywebviewready", resolve, { once: true });
+      setTimeout(resolve, NATIVE ? 30000 : 1500);
+    });
   }
   let secret = null;
   try { secret = await window.pywebview?.api?.session?.(); } catch (e) { secret = null; }
