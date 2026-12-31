@@ -195,6 +195,35 @@ def shown_address(host, port):
     return host if port == PORT else f"{host}:{port}"
 
 
+class NameLookup:
+    """The addresses that this computer's own name stands for. The system can take many seconds to say that it doesn't
+    know the name, as a Mac does in a network without a name server for it, and nothing can stop the question. So it is
+    asked in a thread, one at a time, and whoever wants the answer waits for a moment only: until a late one is there,
+    the one before counts."""
+    WAIT = 1.0  # seconds
+
+    def __init__(self):
+        self.lock, self.thread, self.found = threading.Lock(), None, frozenset()
+
+    def ask(self):
+        try:
+            self.found = frozenset(str(info[4][0]) for info in socket.getaddrinfo(socket.gethostname(), None))
+        except OSError:
+            self.found = frozenset()
+
+    def addresses(self):
+        with self.lock:
+            thread = self.thread
+            if thread is None or not thread.is_alive():
+                thread = self.thread = threading.Thread(target=self.ask, daemon=True, name="sedjem-own-name")
+                thread.start()
+        thread.join(self.WAIT)
+        return self.found
+
+
+OWN_NAME = NameLookup()
+
+
 def own_addresses():
     """This computer's private addresses, to show on the serving side. Connecting a UDP socket only picks the route:
     no packet is sent."""
@@ -206,10 +235,7 @@ def own_addresses():
                 found.add(s.getsockname()[0])
         except OSError:
             pass
-    try:
-        found.update(info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None))
-    except OSError:
-        pass
+    found.update(OWN_NAME.addresses())
     order = lambda a: (ipaddress.ip_address(a.split("%")[0]) in NETWORKS[-1] if ":" not in a else True, ":" in a, a)
     return sorted((a for a in found if private(a) and "%" not in a), key=order)
 
