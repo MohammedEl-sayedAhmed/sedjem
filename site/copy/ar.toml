@@ -34,8 +34,12 @@ h1 = "الاجتماعات مش بتتكلم لغة واحدة."
 lead = "Sedjem بيحوّل اجتماعاتك ومكالماتك اللي بالمصري والإنجليزي لنص مكتوب على جهازك انت. الكلمات الإنجليزي بتفضل بالإنجليزي، وكل متكلم بيتعرف من صوته."
 windows = "تحميل لـ Windows"
 linux = "تحميل لـ Linux"
+macos = "تحميل لـ Mac"  # new
 others_windows = "Linux، والكود"  # new
 others_linux = "Windows، والكود"  # new
+others_windows_mac = "macOS وLinux، والكود"  # new
+others_linux_mac = "Windows وmacOS، والكود"  # new
+others_macos = "Windows وLinux، والكود"  # new
 caption = 'اجتماع sprint planning متألّف زي ما Sedjem بيكتبه<span class="with-srt">، وأول سطوره متصدّرة كترجمة</span>.'  # new
 
 [english]
@@ -96,6 +100,7 @@ download = "التحميل"
 download_value = "حوالي 90&nbsp;MB، وبعدين موديل 778&nbsp;MB أو 1.6&nbsp;GB"  # new
 platforms = "الأنظمة"  # new
 platforms_value = "Windows 10 و11، وLinux على&nbsp;x64"  # trimmed
+platforms_value_mac = "Windows 10 و11، وLinux على&nbsp;x64، وmacOS 14 على Apple&nbsp;silicon"  # new
 assistants = "المساعدين"  # new
 assistants_value = "Claude وCursor وVS Code، عن طريق&nbsp;MCP"  # trimmed
 licence = "الرخصة"
@@ -152,12 +157,13 @@ downloads = "التحميلات، كل الإصدارات"  # new
 releases_title = "التحميلات حسب الإصدار"  # new
 release = "الإصدار"  # new
 previews = "الإصدارات التجريبية"  # new
-platforms_title = "Windows وLinux"  # new
+platforms_title = "التحميلات حسب النظام"  # new
 platform_share = "من التحميلات لـ {{platform}}"  # new
 platform = "النظام"  # new
 share = "النسبة"  # new
 windows = "Windows"  # new
 linux = "Linux"  # new
+macos = "macOS"  # new
 other = "غيرهم"  # new
 views_title = "مشاهدات صفحات المشروع"  # new
 stars_title = "النجوم"  # new
@@ -309,6 +315,8 @@ windows = "Windows"
 windows_text = "Windows 10 و11. الـ installer حوالي 90&nbsp;MB وبيتسطّب لحسابك انت، من غير صلاحيات admin. لسه مش موقّع، فـ Windows SmartScreen هيحذرك من ناشر مش معروف: اختار More info وبعدين Run anyway."
 linux = "Linux"
 linux_text = "Linux على x64. فك الملف المضغوط وشغّل Sedjem/Sedjem."
+macos = "macOS"  # new
+macos_text = 'macOS 14 أو أحدث، على Mac بمعالج Apple silicon (M1 أو أحدث). افتح الملف واسحب Sedjem على Applications. لسه مش موقّع بحساب مطوّر من Apple، فـ macOS هيمنعه أول مرة: افتح System Settings وبعدين <span dir="ltr">Privacy &amp; Security</span>، واختار Open Anyway.'  # new
 source = "من الكود"  # new
 source_text = "بـ Python 3.12 وGit وuv:"
 code_alt = "الأوامر اللي بتشغّل Sedjem من الكود"  # new

@@ -85,12 +85,13 @@
         <h1 id="hero-title">{{hero.h1}}</h1>
         <p class="lead">{{hero.lead}}</p>
         <!-- the button is for the reader's own system once site.js has looked, its label and its file (data-href-linux);
-             Windows' without it. Each download link is the latest release's file, or the release's page when build.py
+             Windows' without it. macOS has its button only when the latest release has a file for it (build.py, mac_offer),
+             and so has its way below. Each download link is the latest release's file, or the release's page when build.py
              has no details of it. data-download and data-place say what a download link is for the counts; the hero's
              platform is the label on show -->
         <p class="actions">
-          <a class="btn btn-primary btn-large" href="{{href_windows}}" data-href-linux="{{href_linux}}" data-download data-place="hero"><span data-os="windows">{{hero.windows}}</span><span data-os="linux" hidden>{{hero.linux}}</span></a>
-          <a class="others" href="#download"><span data-os="windows">{{hero.others_windows}}</span><span data-os="linux" hidden>{{hero.others_linux}}</span></a>
+          <a class="btn btn-primary btn-large" href="{{href_windows}}" data-href-linux="{{href_linux}}"{{mac_href}} data-download data-place="hero"><span data-os="windows">{{hero.windows}}</span><span data-os="linux" hidden>{{hero.linux}}</span>{{mac_button}}</a>
+          <a class="others" href="#download"><span data-os="windows">{{hero.others_windows}}</span><span data-os="linux" hidden>{{hero.others_linux}}</span>{{mac_others}}</a>
         </p>
       </div>
 {{ear}}
@@ -267,6 +268,7 @@
           <a class="btn" href="{{href_linux}}" data-download="linux" data-place="get">{{hero.linux}}</a>
           {{file_linux}}
         </div>
+{{mac_way}}
       </div>
       <div class="proof">
         <div class="way">

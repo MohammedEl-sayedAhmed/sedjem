@@ -124,8 +124,8 @@ What is counted:
   in `?src=linkedin` (or `utm_source=linkedin`), since many apps don't say which site a visit came from. The tag is
   sent as `source`, only when it is one of `linkedin`, `x` (`twitter` counts as `x`), `facebook`, `reddit`,
   `youtube`, `telegram`, `whatsapp` or `email`, and as `none` otherwise
-- `download`, when a download button or link is clicked: `windows`, `linux` or `source`, where it was, at the top of
-  the page (`hero`) or in the *Get Sedjem* section (`get`), and which page
+- `download`, when a download button or link is clicked: `windows`, `linux`, `macos` or `source`, where it was, at the
+  top of the page (`hero`) or in the *Get Sedjem* section (`get`), and which page
 
 Each event also has its time, a session number, the browser's language (such as `ar-EG`), the system in one word
 (Windows, macOS, Linux, Android, iOS or other) and the version of Sedjem the page offers. The session number is the

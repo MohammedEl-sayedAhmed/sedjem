@@ -25,7 +25,7 @@
                   "theme": ["light", "dark", "system"], "referrer": null,
                   "source": ["none", "linkedin", "x", "facebook", "reddit", "youtube", "telegram", "whatsapp",
                              "email"]},
-    "download": {"platform": ["windows", "linux", "source"], "place": ["hero", "get"], "page": ["en", "ar", "404"]}
+    "download": {"platform": ["windows", "linux", "macos", "source"], "place": ["hero", "get"], "page": ["en", "ar", "404"]}
   };
   var HOST = /^[a-z0-9._:\[\]-]{1,60}$/;
 
