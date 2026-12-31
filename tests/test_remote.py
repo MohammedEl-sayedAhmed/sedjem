@@ -204,6 +204,47 @@ def flac(path, seconds=1.0, rate=16000, channels=1):
     return Path(path).read_bytes()
 
 
+class OwnName(unittest.TestCase):
+    """The addresses of the computer's own name, for the Settings page: a lookup that hangs holds nothing up."""
+
+    def lookup(self, answer):
+        names = remote.NameLookup()
+        names.WAIT = 0.2
+        patch = mock.patch.object(remote.socket, "getaddrinfo", side_effect=answer)
+        self.addCleanup(patch.stop)
+        return names, patch.start()
+
+    def test_its_addresses(self):
+        names, _ = self.lookup(lambda *a: [(2, 1, 6, "", ("192.168.1.20", 0)), (30, 1, 6, "", ("fd7a::1", 0, 0, 0))])
+        self.assertEqual(names.addresses(), {"192.168.1.20", "fd7a::1"})
+
+    def test_a_name_that_nobody_knows(self):
+        names, _ = self.lookup(socket.gaierror(8, "nodename nor servname provided, or not known"))
+        self.assertEqual(names.addresses(), set())
+
+    def test_a_lookup_that_hangs_is_waited_for_a_moment_and_asked_once(self):
+        go = threading.Event()
+        self.addCleanup(go.set)
+
+        def hang(*args):
+            go.wait(30)
+            return [(2, 1, 6, "", ("192.168.1.20", 0))]
+        names, asked = self.lookup(hang)
+        started = time.monotonic()
+        self.assertEqual((names.addresses(), names.addresses()), (set(), set()))
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(asked.call_count, 1, "one question at a time")
+        go.set()
+        names.thread.join(10)
+        self.assertEqual(names.found, {"192.168.1.20"}, "a late answer is there for the next page")
+
+    def test_the_page_shows_the_other_addresses_meanwhile(self):
+        with mock.patch.object(remote, "OWN_NAME", mock.Mock(addresses=lambda: frozenset({"192.168.77.7", "8.8.8.8", "127.0.0.1"}))):
+            found = remote.own_addresses()
+        self.assertIn("192.168.77.7", found)
+        self.assertNotIn("8.8.8.8", found, "only private addresses")
+
+
 class Limits(unittest.TestCase):
     """What the serving side takes: FLAC whose header says at most 48 kHz, two channels and LONGEST_HOURS, decoded no
     further than that whatever the header says, and errors in fixed words."""
