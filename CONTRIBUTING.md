@@ -38,6 +38,10 @@ The name and the logo are the author's trademarks; [their page](TRADEMARKS.md) s
 ## A pull request
 
 - One change per pull request, from a branch of your fork.
+- The description links its issue: "Closes #N", or "Part of #N" when the issue has more steps. A small fix without an
+  issue, such as a typo, needs no link.
+- The description ends with a short glossary, a table of the technical terms in the change and what they mean, so that
+  someone new to the code can follow it.
 - Commit titles start with the area they change, such as "Docs: ...", "Models: ..." or "Website: ...", because the
   release notes are drafted from them.
 - Tests come with the change, and every check in [Test and check](AGENTS.md#test-and-check) passes. CI runs them again,
