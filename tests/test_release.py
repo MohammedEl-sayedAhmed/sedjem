@@ -265,6 +265,7 @@ class Notes(unittest.TestCase):
         self.assertTrue(text.startswith("Sedjem 0.3.0, with the changes since 0.2.0.\n\n## Download\n"))
         for part in ("`Sedjem-0.3.0-setup.exe` installs for your user", "*More info*, then *Run anyway*",
                      "Installing over 0.2.0 keeps", "`Sedjem-0.3.0-linux-x64.tar.gz`", "`SHA256SUMS.txt`",
+                     "`Sedjem-0.3.0-macos-arm64.dmg`", "*Open Anyway*",
                      "free software under the AGPL-3.0", "commercial licences are available from the author"):
             self.assertIn(part, text)
         self.assertNotIn("can update itself", text, "0.2.0 can't")

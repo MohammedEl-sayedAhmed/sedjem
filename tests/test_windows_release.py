@@ -141,12 +141,13 @@ class VersionResource(unittest.TestCase):
             with mock.patch.object(build, "ROOT", root), mock.patch.object(build, "STAMP", stamp_file), \
                     mock.patch.object(build, "sys", types.SimpleNamespace(platform=platform, exit=sys.exit)), \
                     mock.patch.object(build, "git", lambda *args: None), mock.patch.object(sys, "argv", ["build.py"]), \
-                    mock.patch.object(build, "put_back"), \
+                    mock.patch.object(build, "put_back"), mock.patch.object(build, "finish_app") as finish, \
                     mock.patch.dict(sys.modules, {"PyInstaller": pyinstaller, "PyInstaller.__main__": pyinstaller.__main__,
                                                   "notices": notices}), \
                     mock.patch.dict(build.os.environ, {"SEDJEM_VERSION": version, "SEDJEM_CHANNEL": ""}), \
                     mock.patch("builtins.print"):
                 build.main()
+            self.assertEqual(finish.call_count, platform == "darwin", "only macOS has an app to finish")
         return seen["opts"], seen.get("text")
 
     def test_the_build_passes_it_to_pyinstaller_on_windows(self):
@@ -155,6 +156,10 @@ class VersionResource(unittest.TestCase):
         self.assertTrue(opts[opts.index("--version-file") + 1].endswith(str(Path("build") / "version-info.txt")))
         opts, text = self.run_build("linux")
         self.assertNotIn("--version-file", opts, "only an .exe has a version resource")
+        opts, text = self.run_build("darwin")
+        self.assertNotIn("--version-file", opts)
+        self.assertEqual(opts[opts.index("--osx-bundle-identifier") + 1], "app.sedjem.Sedjem", "it never changes")
+        self.assertTrue(opts[opts.index("--icon") + 1].endswith("sedjem.icns"))
 
     def test_a_version_an_exe_cant_hold_stops_the_build(self):
         with self.assertRaises(SystemExit) as stop:

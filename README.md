@@ -106,12 +106,21 @@ uv pip install --python .venv -r requirements.txt
 ./app.sh --desktop    # or in a window of its own
 ```
 
+### macOS
+
+For Macs with Apple silicon and macOS 14 or later. Download `Sedjem-<version>-macos-arm64.dmg` from the
+[latest release](https://github.com/MohammedEl-sayedAhmed/sedjem/releases/latest), open it and drag Sedjem onto
+*Applications*. The app isn't signed by an Apple developer account, so macOS blocks its first start: open
+*System Settings → Privacy & Security* and choose *Open Anyway*. There is no tray icon on macOS yet, so closing the window
+quits Sedjem ([what else is missing](docs/10-desktop.md#the-disk-image-for-macos)). From source, use the commands for
+Linux.
+
 ### First start
 
 Open *Settings → Models* and download whisper-medium (778 MB) or Cohere (1.6 GB). TitaNet-small, the speaker
 model (40 MB), comes with the first one. The desktop app opens in a native window where it can, else in a
 browser window; the details are in [the desktop notes](docs/10-desktop.md), and so is
-[how to uninstall it](docs/10-desktop.md#uninstall) on Windows and Linux.
+[how to uninstall it](docs/10-desktop.md#uninstall) on Windows, Linux and macOS.
 
 ## Two models, one transcript
 

@@ -12,9 +12,9 @@ keys, under your own accounts with them.
 ## What stays on the computer
 
 Recordings, transcripts and their versions, speaker names, API keys, settings and logs stay in Sedjem's data folder
-on the computer: `%LOCALAPPDATA%\Sedjem` on Windows, `~/.local/share/sedjem` for the Linux build, and the project
-folder when Sedjem runs from source ([where things are kept](10-desktop.md#where-things-are-kept)). The models it
-downloads are kept there too. Its server answers only on the computer itself (127.0.0.1), and its interface loads
+on the computer: `%LOCALAPPDATA%\Sedjem` on Windows, `~/.local/share/sedjem` for the Linux build,
+`~/Library/Application Support/Sedjem` for the macOS build, and the project folder when Sedjem runs from source
+([where things are kept](10-desktop.md#where-things-are-kept)). The models it downloads are kept there too. Its server answers only on the computer itself (127.0.0.1), and its interface loads
 nothing from the internet, except YouTube's player when you play a video that you chose to stream from YouTube
 ([below](#what-sedjem-contacts-and-when)). It listens on the network only if you let it run jobs for
 [another computer of yours](#another-computer-of-yours). Uninstalling keeps the data folder; deleting the folder removes everything.

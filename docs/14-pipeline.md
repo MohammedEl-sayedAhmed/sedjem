@@ -11,7 +11,7 @@ the rules for public text, and the choices still open.
 | Workflow | When | What |
 |---|---|---|
 | Tests (`tests.yml`) | every push to main and every pull request | the quick checks, then the test suite on Linux and Windows and the setup from source on Windows |
-| Desktop build (`desktop.yml`) | pull requests that change how the app is built or started, by hand, and when Release or Nightly preview calls it | the tests again, both builds with their self-tests, the installer and its update tests, and [clicks on the installed app](#clicks-on-the-tray); publishes only when called or for a pushed tag |
+| Desktop build (`desktop.yml`) | pull requests that change how the app is built or started, by hand, and when Release or Nightly preview calls it | the tests again, the three builds with their self-tests, the installer and its update tests, the disk image for macOS, and [clicks on the installed app](#clicks-on-the-tray); publishes only when called or for a pushed tag |
 | Release (`release.yml`) | by hand, with the version | checks the version and the commit, tags it, has the Desktop build publish it, and then starts Pages on main |
 | Nightly preview (`preview.yml`) | once a day | a pre-release of main's newest tested commit ([updates](12-updates.md#nightly-preview-builds)) |
 | CodeQL (`codeql.yml`) | every push to main and pull request, and on Mondays | CodeQL's security queries on the Python, the JavaScript and the workflows; a pull request fails only on findings that main doesn't have (`codeql-ratchet`), and main's findings are written to the `security-baseline` branch ([the ratchet](#the-codeql-ratchet)) |
@@ -156,7 +156,7 @@ The Release workflow ([`.github/scripts/release.py`](../.github/scripts/release.
   notes as they will be published;
 - tags the commit `v0.3.2`;
 - calls the Desktop build workflow with the version and the commit, since a tag made with a workflow's token
-  starts no other workflow. That builds and tests both systems, installs the Windows build over itself and over
+  starts no other workflow. That builds and tests all three systems, installs the Windows build over itself and over
   the newest release, both the way *Update now* does, and publishes the release with its files, its notes and a
   link to the privacy policy. Without a notes file, the draft is published as it is. Publishing also opens the
   release's post in the Discussions' Announcements, where users follow new versions (a preview opens none), so
@@ -331,8 +331,8 @@ A new version is set by hand: Bandit and zizmor in `.github/locks/tools.in` ([Lo
 
 The requirement files name the packages Sedjem needs, at the versions it wants. The locks in
 [`.github/locks/`](../.github/locks/) add every package those need in turn, each pinned to a version and to the
-SHA-256 of each of its files, for Linux and Windows on Python 3.12, the workflows' Python.
-[`.github/scripts/locks.py`](../.github/scripts/locks.py) makes them with uv, in one resolution for both systems
+SHA-256 of each of its files, for Linux, Windows and macOS (Apple silicon) on Python 3.12, the workflows' Python.
+[`.github/scripts/locks.py`](../.github/scripts/locks.py) makes them with uv, in one resolution for all systems
 (`uv pip compile --universal --generate-hashes`), then resolves them again for each system and adds what one needs
 that the first resolution missed: sherpa-onnx's wheels need sherpa-onnx-core, which its source archive doesn't name
 ([AgDR-0012](agdr/AgDR-0012-locks-from-uv-universal-checked-per-system.md)). The workflows install only from the

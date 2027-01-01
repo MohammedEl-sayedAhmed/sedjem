@@ -167,7 +167,10 @@ def draft(version, previous, commit_titles, repo=REPO):
     if since:
         lines.append(f"  Installing over {since} keeps your transcriptions, keys and models.")
     lines += [f"- Linux (x64): unpack `Sedjem-{version}-linux-x64.tar.gz` and run `Sedjem/Sedjem`.",
-              "- `SHA256SUMS.txt` has the checksums of both.", ""]
+              f"- macOS 14 or later, on Apple silicon: open `Sedjem-{version}-macos-arm64.dmg` and drag Sedjem onto",
+              "  Applications. It isn't signed by an Apple developer account, so macOS blocks the first start: open",
+              "  *System Settings*, then *Privacy & Security*, and choose *Open Anyway*.",
+              "- `SHA256SUMS.txt` has the checksums of all three.", ""]
     if since and pp.order(since)[:3] >= UPDATES_FROM:
         lines += [f"{since} can update itself: *Settings → Updates*, then *Update now*.", ""]
     lines += ["## Changes", ""]

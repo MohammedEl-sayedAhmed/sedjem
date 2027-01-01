@@ -1031,7 +1031,8 @@ class Locks(unittest.TestCase):
                                                 "    # via -r requirements.txt\n", encoding="utf-8")
             answers = {"x86_64-manylinux_2_39": "numpy==2.5.3\nsherpa-onnx-core==1.13.8\n    # via sherpa-onnx\n",
                        "x86_64-pc-windows-msvc": "numpy==2.5.3\nsherpa-onnx-core==1.13.8\n    # via sherpa-onnx\n"
-                                                 "pywin32==312\n    # via mcp\n"}
+                                                 "pywin32==312\n    # via mcp\n",
+                       "aarch64-apple-darwin": "numpy==2.5.3\nsherpa-onnx-core==1.13.8\n    # via sherpa-onnx\n"}
             real = locks.compile_lock
             locks.compile_lock = lambda uv, name, inputs, constraints, extra, flags, root, system=None: answers[system]
             try:

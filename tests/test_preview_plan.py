@@ -274,7 +274,7 @@ class Notes(unittest.TestCase):
         self.assertIn("nobody has tried this build by hand", text)
         self.assertIn(f"({url}/releases/latest)", text)
         for name in ("Sedjem-0.2.1-preview.20261021-setup.exe", "Sedjem-0.2.1-preview.20261021-linux-x64.tar.gz",
-                     "SHA256SUMS.txt"):
+                     "Sedjem-0.2.1-preview.20261021-macos-arm64.dmg", "SHA256SUMS.txt"):
             self.assertIn(f"`{name}`", text)
         self.assertNotIn("—", text)
         self.assertNotIn("**", text)
