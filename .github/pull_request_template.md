@@ -1,4 +1,5 @@
-<!-- What changes and why, in a few sentences, and the issue it closes ("Closes #N"). -->
+<!-- What changes and why, in a few sentences, and its issue ("Closes #N", or "Part of #N"). A small fix without an
+     issue, such as a typo, needs no link. -->
 
 - [ ] The commit titles start with the area they change ("Updates: ...", "Website: ..."), since the release notes
       are drafted from them.
@@ -9,3 +10,11 @@
 - [ ] On a first pull request: a comment says "I have read the Contributor Licence Agreement (CLA.md) and I agree
       to it." The agreement lets the change be distributed under both the AGPL and the commercial licence
       (CONTRIBUTING.md says why).
+
+## Glossary
+
+<!-- The technical terms in this change, for a reader who is new to the code. -->
+
+| Term | Definition |
+|------|------------|
+|      |            |
