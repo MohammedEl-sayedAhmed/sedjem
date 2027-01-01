@@ -55,5 +55,5 @@ The name and the logo are the author's trademarks; [their page](TRADEMARKS.md) s
   with" note, in a commit or in the pull request ([ADR 15](docs/adr/0015-no-ai-tool-attribution-in-the-history.md)).
   The `footprints` check fails a pull request that has one.
 
-The pull request template has these as a checklist. A pull request is merged by squashing, once CI passes and its
-review is done.
+The pull request template asks for the link and the glossary, and has a checklist of the main points. A pull request
+is merged by squashing, once CI passes and its review is done.

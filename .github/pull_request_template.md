@@ -1,4 +1,5 @@
-<!-- What changes and why, in a few sentences, and its issue ("Closes #N", or "Part of #N"). -->
+<!-- What changes and why, in a few sentences, and its issue ("Closes #N", or "Part of #N"). A small fix without an
+     issue, such as a typo, needs no link. -->
 
 - [ ] The commit titles start with the area they change ("Updates: ...", "Website: ..."), since the release notes
       are drafted from them.
