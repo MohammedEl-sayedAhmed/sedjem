@@ -38,6 +38,10 @@ The name and the logo are the author's trademarks; [their page](TRADEMARKS.md) s
 ## A pull request
 
 - One change per pull request, from a branch of your fork.
+- The description links its issue: "Closes #N", or "Part of #N" when the issue has more steps. A small fix without an
+  issue, such as a typo, needs no link.
+- The description ends with a short glossary, a table of the technical terms in the change and what they mean, so that
+  someone new to the code can follow it.
 - Commit titles start with the area they change, such as "Docs: ...", "Models: ..." or "Website: ...", because the
   release notes are drafted from them.
 - Tests come with the change, and every check in [Test and check](AGENTS.md#test-and-check) passes. CI runs them again,
@@ -51,5 +55,5 @@ The name and the logo are the author's trademarks; [their page](TRADEMARKS.md) s
   with" note, in a commit or in the pull request ([ADR 15](docs/adr/0015-no-ai-tool-attribution-in-the-history.md)).
   The `footprints` check fails a pull request that has one.
 
-The pull request template has these as a checklist. A pull request is merged by squashing, once CI passes and its
-review is done.
+The pull request template asks for the link and the glossary, and has a checklist of the main points. A pull request
+is merged by squashing, once CI passes and its review is done.
